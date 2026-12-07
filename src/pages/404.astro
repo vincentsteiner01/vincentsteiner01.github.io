@@ -1,0 +1,200 @@
+---
+/**
+ * Fehlerseite 404 – freundlich, kurz, mit den wichtigsten Wegen zurück.
+ * Wird als /404.html ausgeliefert (Webspace: als Fehlerdokument eintragen).
+ *
+ * Aufbau: SeitenKopf mit kleinem Ginkgo-Motiv (ein Blatt, das vom Weg
+ * abgekommen ist) → Liste der wichtigsten Seiten → Telefon.
+ * Die Unterzeilen der Liste stammen aus den Inhaltsmodulen der Zielseiten.
+ */
+import Basis from '../layouts/Basis.astro';
+import SeitenKopf from '../components/SeitenKopf.astro';
+import Abschnitt from '../components/Abschnitt.astro';
+import Knopf from '../components/Knopf.astro';
+import Icon from '../components/Icon.astro';
+
+import { praxis } from '../data/praxis';
+import { geschuetzt } from '../lib/text';
+import { blattViewBox, BLATT_BOX } from '../lib/ginkgo';
+import { startseite } from '../inhalte/startseite';
+import { service } from '../inhalte/service';
+import { kontakt } from '../inhalte/kontakt';
+
+const telefon = geschuetzt(praxis.telefon.anzeige);
+
+const ziele = [
+  { titel: 'Startseite', href: '/', text: startseite.hero.titel },
+  { titel: 'Leistungen', href: '/leistungen/', text: startseite.leistungen.text },
+  { titel: 'Service', href: '/service/', text: service.kopf.titel },
+  { titel: 'Kontakt', href: '/kontakt/', text: kontakt.kopf.titel },
+];
+---
+
+<Basis
+  titel="Seite nicht gefunden"
+  beschreibung="Diese Seite gibt es nicht (mehr). Von hier aus kommen Sie zur Startseite, zu den Leistungen, zum Service und zum Kontakt der Praxis."
+  pfad="/404/"
+  noindex
+>
+  <SeitenKopf
+    dachzeile="Fehler 404"
+    titel="Diese Seite gibt es nicht (mehr)"
+    betonung="nicht (mehr)"
+    text="Vielleicht ist die Seite umgezogen, oder in der Adresse steckt ein Tippfehler. Von hier aus finden Sie schnell wieder zurück."
+    deko={false}
+    class="fehlerkopf"
+  >
+    <svg slot="motiv" class="fehler__motiv" viewBox="0 0 280 250" aria-hidden="true" focusable="false">
+      <path class="fehler__bahn" d="M8 62C28 18 98 4 113 44C125 76 50 84 55 127C59 161 110 189 151 187"></path>
+      <g transform="translate(186 150) rotate(34)">
+        <svg x="-86" y="-88" width="172" height="144" viewBox={blattViewBox} overflow="visible">
+          <use href="#ginkgo-linie-ruhig" x={BLATT_BOX.x} y={BLATT_BOX.y} width={BLATT_BOX.w} height={BLATT_BOX.h}></use>
+        </svg>
+      </g>
+    </svg>
+    <Knopf href="/" icon="haus">Zur Startseite</Knopf>
+    <a class="anruf" href={praxis.telefon.href}>
+      <span class="anruf__icon"><Icon name="telefon" /></span>
+      <span class="anruf__text">
+        <span class="anruf__wort">Anrufen</span>
+        <span class="anruf__nummer">{telefon}</span>
+      </span>
+    </a>
+  </SeitenKopf>
+
+  <Abschnitt grund="hell" abstand="klein" titelId="ziele-titel">
+    <nav class="ziele" aria-labelledby="ziele-titel">
+      <h2 id="ziele-titel" class="etikett">Hier geht es weiter</h2>
+      <ul>
+        {
+          ziele.map((ziel) => (
+            <li class="ziel">
+              <a class="ziel__titel titel-3" href={ziel.href}>
+                {ziel.titel}
+              </a>
+              <p class="ziel__text">{ziel.text}</p>
+              <span class="ziel__pfeil" aria-hidden="true">
+                <Icon name="pfeil" />
+              </span>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+  </Abschnitt>
+</Basis>
+
+<style>
+  /* ---------- Kopf mit Ginkgo-Motiv (Slot „motiv“ im SeitenKopf) ---------- */
+  .fehler__motiv {
+    overflow: visible;
+    color: var(--tuerkis-500);
+  }
+  .fehler__bahn {
+    fill: none;
+    stroke: var(--sand-400);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-dasharray: 0.1 8;
+    vector-effect: non-scaling-stroke;
+  }
+  /* Ohne Brotkrumen fehlt oben die Krumenzeile: dem Kopf mehr Luft geben.
+     (Den Platz für das Motiv samt Versatz und Luft hält der SeitenKopf selbst frei.) */
+  :global(.seitenkopf.fehlerkopf) {
+    padding-top: clamp(2rem, 6vw, 5.5rem);
+  }
+
+  /* ---------- Wege zurück ---------- */
+  .ziele ul {
+    margin-top: 1.1rem;
+    border-top: 1px solid var(--text);
+  }
+  .ziel {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 2.75rem;
+    column-gap: 1rem;
+    row-gap: 0.3rem;
+    align-items: center;
+    padding-block: 1.25rem;
+    border-bottom: 1px solid var(--linie);
+  }
+  /* weiche Fläche hinter der Zeile bei Hover und Fokus – wie in der Leistungsliste */
+  .ziel::before {
+    content: '';
+    position: absolute;
+    inset: 0 calc(var(--rand) * -0.4);
+    z-index: -1;
+    border-radius: var(--r-m);
+    background: var(--tuerkis-50);
+    opacity: 0;
+    transition: opacity var(--dauer) var(--kurve);
+  }
+  .ziel:hover::before,
+  .ziel:focus-within::before {
+    opacity: 1;
+  }
+  .ziel__titel {
+    text-decoration: none;
+  }
+  /* ganze Zeile als Linkfläche */
+  .ziel__titel::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .ziel__titel:focus-visible {
+    outline: none;
+  }
+  .ziel:has(.ziel__titel:focus-visible)::before {
+    opacity: 1;
+    outline: 3px solid var(--fokus);
+    outline-offset: -3px;
+  }
+  .ziel__text {
+    grid-column: 1;
+    max-width: 38em;
+    font-size: var(--fs-klein);
+    line-height: 1.5;
+    color: var(--text-weich);
+    text-wrap: pretty;
+  }
+  .ziel__pfeil {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    justify-self: end;
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px var(--linie);
+    transition:
+      background-color var(--dauer) var(--kurve),
+      color var(--dauer) var(--kurve),
+      box-shadow var(--dauer) var(--kurve),
+      transform var(--dauer) var(--kurve);
+  }
+  .ziel:hover .ziel__pfeil,
+  .ziel:focus-within .ziel__pfeil {
+    background: var(--petrol-700);
+    box-shadow: none;
+    color: #fff;
+    transform: translateX(3px);
+  }
+  @media (min-width: 860px) {
+    .ziel {
+      grid-template-columns: minmax(0, 4fr) minmax(0, 7fr) 2.75rem;
+      column-gap: var(--spalt);
+      padding-block: 1.6rem;
+    }
+    .ziel__text {
+      grid-column: 2;
+    }
+    .ziel__pfeil {
+      grid-column: 3;
+      grid-row: 1;
+    }
+  }
+</style>

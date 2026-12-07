@@ -1,0 +1,32 @@
+---
+/**
+ * Icon – Linien-Icon aus dem eigenen Satz (src/lib/icons.ts).
+ * Erbt die Textfarbe. Ohne `titel` ist es rein dekorativ (aria-hidden).
+ *
+ * <Icon name="telefon" />
+ * <Icon name="pfeil" groesse="1.5rem" />
+ */
+import { ICONS } from '../lib/icons';
+import type { IconName } from '../lib/icons';
+
+interface Props {
+  name: IconName;
+  /** CSS-Länge, Standard 1.25rem */
+  groesse?: string;
+  /** Nur setzen, wenn das Icon allein eine Bedeutung trägt */
+  titel?: string;
+  class?: string;
+}
+const { name, groesse, titel, class: klasse } = Astro.props;
+---
+
+<svg
+  class:list={['icon', klasse]}
+  viewBox="0 0 24 24"
+  style={groesse ? `width:${groesse};height:${groesse}` : undefined}
+  aria-hidden={titel ? undefined : 'true'}
+  role={titel ? 'img' : undefined}
+  aria-label={titel}
+  focusable="false"
+  set:html={ICONS[name]}
+/>

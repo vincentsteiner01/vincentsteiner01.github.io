@@ -1,0 +1,330 @@
+---
+/**
+ * Lageplan – Karte mit Adresse und einem Button „Anfahrt“ (Routenplanung bei Google Maps).
+ *
+ * Karte: zuerst immer die eigene Lageskizze (SVG) mit „Karte laden“ und einem Satz zum
+ * Datenschutz. Das statische HTML enthält nie ein iframe – die interaktive Karte von Google Maps
+ * (praxis.karten.einbettung; die .htaccess erlaubt dafür frame-src www.google.com) setzt erst
+ * das Skript ein, und nur mit Zustimmung:
+ *   - Klick auf „Karte laden“: Karte für diesen Seitenaufruf (nichts wird gespeichert).
+ *   - praxis.karten.laden = 'einwilligung' und im Banner „Erlauben“ gewählt (Baustein Einwilligung,
+ *     scripts/einwilligung.ts): Die Karte lädt von selbst (lazy) – auch sofort nach der Wahl, ohne
+ *     Neuladen. Wird die Einwilligung widerrufen, verschwindet sie wieder und die Skizze steht da.
+ *   - laden = 'klick': nur der Klick.
+ * Je Lageplan höchstens ein iframe; mehrere Lagepläne auf einer Seite funktionieren.
+ * Der Satz neben „Karte laden“ nennt, was dabei an Google geht (IP-Adresse, Cookies, USA) – er ist die
+ * Information zur Einwilligung per Klick und gehört deshalb direkt an den Knopf.
+ * Mit JavaScript ist „Karte laden“ ein Knopf (role="button", auch per Leertaste); ohne JavaScript ein
+ * Link, der Google Maps in einem neuen Tab öffnet.
+ * Knopf und Satz stehen unter der Skizze (nicht darüber – so bleiben Marke und Schild frei). Skizze 16 : 11,
+ * in schmalen Karten (Lageplan unter 35rem, Container-Abfrage) 4 : 3; die Google-Karte füllt dieselbe Fläche.
+ *
+ * <Lageplan />
+ * <Lageplan karte={false} />   nur Adresse und Button, ohne Karte
+ */
+import { praxis, anfahrt } from '../data/praxis';
+import { geschuetzt } from '../lib/text';
+import Signet from './Signet.astro';
+import Icon from './Icon.astro';
+
+interface Props {
+  karte?: boolean;
+  class?: string;
+}
+const { karte = true, class: klasse } = Astro.props;
+const { adresse, karten } = praxis;
+const kartenTitel = `Karte von Google Maps: Lage der Praxis am ${adresse.strasse}`;
+---
+
+<figure class:list={['lageplan', klasse]}>
+  {
+    karte && (
+      <div class="lageplan__karte" data-lageplan={karten.laden}>
+        <div
+          class="lageplan__skizze"
+          role="img"
+          aria-label={`Lageskizze: Die Praxis liegt am ${adresse.strasse} in ${adresse.plz} ${adresse.ort}-${adresse.stadtteil}, an der Ecke Heschredder und Etzestraße.`}
+        >
+        <svg viewBox="0 0 640 500" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <rect width="640" height="500" fill="#fbf8f2" />
+          {/* Grün und Wasser, nur angedeutet */}
+          <path d="M-20 372C70 338 150 404 262 382s176 62 150 178H-20Z" fill="#d5ece8" />
+          <path d="M452-20c44 70 128 92 208 60V-20Z" fill="#e6f2ee" />
+          <path d="M-20 60c60 14 96-8 130-80H-20Z" fill="#efe7d8" />
+          {/* Straßennetz */}
+          <g fill="none" stroke="#e9dfcc" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M-20 118C120 140 240 96 360 150s200 96 320 80" stroke-width="20" />
+            <path d="M118-20c14 110-22 212 22 318s28 150 54 222" stroke-width="13" />
+            <path d="M520-20c-22 118 12 214-28 316s24 150 76 224" stroke-width="13" />
+            <path d="M-20 300c110-16 232 6 342-2s234 28 338 12" stroke-width="15" />
+            <path d="M322-20c8 96-10 190 0 318s-6 150-22 222" stroke-width="13" />
+            <path d="M-20 216c96-10 180 14 300 2" stroke-width="8" />
+            <path d="M360 150c76-36 176-40 320-74" stroke-width="8" />
+            <path d="M140 298c40 86 20 150 54 222" stroke-width="8" />
+            <path d="M-20 440c120-22 232 12 344-4" stroke-width="8" />
+            <path d="M492 312c62-10 120 14 188 4" stroke-width="8" />
+            <path d="M424 304c10 72-12 132 8 216" stroke-width="7" />
+            <path d="M214-20c10 60-8 96 6 136" stroke-width="7" />
+          </g>
+          {/* Heschredder hervorgehoben */}
+          <path d="M-20 300c110-16 232 6 342-2s234 28 338 12" fill="none" stroke="#3fa7a3" stroke-width="3.5" stroke-linecap="round" />
+          <g font-family="'Figtree Variable', sans-serif" font-weight="650">
+            <text x="140" y="282" font-size="17" letter-spacing=".05em" fill="#176b6d">Heschredder</text>
+            <text font-size="13.5" letter-spacing=".04em" fill="#45566f" transform="translate(346 96) rotate(88)">Etzestraße</text>
+          </g>
+          {/* Umkreis um die Praxis */}
+          <g fill="none" stroke="#14263f" stroke-opacity=".14">
+            <circle cx="322" cy="298" r="64" />
+            <circle cx="322" cy="298" r="124" />
+            <circle cx="322" cy="298" r="190" />
+          </g>
+        </svg>
+        <span class="lageplan__marke" aria-hidden="true">
+          <Signet variante="invers-klein" groesse="2.4rem" />
+        </span>
+        <span class="lageplan__schild" aria-hidden="true">Praxis</span>
+        </div>
+        <div class="lageplan__laden">
+          <a
+            class="knopf knopf--primaer knopf--klein"
+            href={karten.google}
+            target="_blank"
+            rel="noopener"
+            data-karte-laden={karten.einbettung}
+            data-karte-titel={kartenTitel}
+          >
+            <Icon name="route" />
+            <span>Karte laden</span>
+            <span class="nur-vorlesen" data-ohne-js> (Google Maps, öffnet in neuem Tab)</span>
+          </a>
+          <p class="lageplan__laden-hinweis">
+            Lädt Google&nbsp;Maps: Google erhält dabei Ihre IP-&#8288;Adresse, kann Cookies setzen und Daten in den USA
+            verarbeiten.{' '}
+            <a href="/datenschutz/#karte-und-link-zum-kartendienst">Mehr&nbsp;dazu<span class="nur-vorlesen"> zur Karte in der Datenschutzerklärung</span></a>
+          </p>
+        </div>
+      </div>
+    )
+  }
+
+  <figcaption class="lageplan__karte-text">
+    <div class="lageplan__adresse">
+      <p class="lageplan__strasse">{geschuetzt(adresse.strasse)}</p>
+      <p>
+        {adresse.plz}&nbsp;{adresse.ort}-{adresse.stadtteil}
+      </p>
+      <p class="lageplan__orientierung">{anfahrt.orientierung}</p>
+    </div>
+    <div class="lageplan__links">
+      <a class="knopf knopf--sekundaer lageplan__route" href={karten.route} target="_blank" rel="noopener">
+        <Icon name="route" />
+        <span>Anfahrt</span>
+        <span class="nur-vorlesen"> (Routenplanung bei Google Maps, öffnet in neuem Tab)</span>
+      </a>
+    </div>
+  </figcaption>
+</figure>
+
+<script>
+  import { GEAENDERT, leseEinwilligung, type GeaendertDetail } from '../scripts/einwilligung';
+
+  /* Google-Karte erst mit Zustimmung einbetten – je Lageplan höchstens ein iframe */
+  const lageplaene = [...document.querySelectorAll<HTMLElement>('[data-lageplan]')].flatMap((karte) => {
+    const knopf = karte.querySelector<HTMLAnchorElement>('[data-karte-laden]');
+    const ziel = knopf?.dataset.karteLaden;
+    if (!knopf || !ziel) return [];
+    const rahmenVon = () => karte.querySelector<HTMLIFrameElement>(':scope > .lageplan__einbettung');
+
+    const zeige = (fokus: boolean) => {
+      let rahmen = rahmenVon();
+      if (!rahmen) {
+        rahmen = document.createElement('iframe');
+        rahmen.src = ziel;
+        rahmen.title = knopf.dataset.karteTitel || 'Karte von Google Maps';
+        rahmen.className = 'lageplan__einbettung';
+        rahmen.referrerPolicy = 'no-referrer-when-downgrade';
+        rahmen.setAttribute('loading', 'lazy');
+        karte.append(rahmen);
+      }
+      karte.classList.add('lageplan__karte--geladen');
+      if (fokus) rahmen.focus({ preventScroll: true });
+    };
+    /* Einwilligung widerrufen: Karte entfernen, Skizze und „Karte laden“ stehen wieder da */
+    const entferne = () => {
+      const rahmen = rahmenVon();
+      if (!rahmen) return;
+      const hatteFokus = document.activeElement === rahmen;
+      rahmen.remove();
+      karte.classList.remove('lageplan__karte--geladen');
+      if (hatteFokus) knopf.focus({ preventScroll: true });
+    };
+
+    /* „Karte laden“: Zustimmung nur für diesen Seitenaufruf. Mit Skript ein Knopf (lädt hier, auch per
+       Leertaste); Strg-/Cmd-Klick o. Ä. öffnet weiter Google Maps in einem neuen Tab. */
+    knopf.setAttribute('role', 'button');
+    knopf.querySelector('[data-ohne-js]')?.remove();
+    knopf.addEventListener('click', (e) => {
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      zeige(true);
+    });
+    knopf.addEventListener('keydown', (e) => {
+      if (e.key !== ' ') return;
+      e.preventDefault();
+      zeige(true);
+    });
+    return karte.dataset.lageplan === 'einwilligung' ? [{ zeige, entferne }] : [];
+  });
+
+  /* Mit Einwilligung aus dem Banner lädt die Karte von selbst – auch gleich nach der Wahl */
+  if (lageplaene.length) {
+    if (leseEinwilligung()?.karte) lageplaene.forEach((l) => l.zeige(false));
+    document.addEventListener(GEAENDERT, (e) => {
+      const erlaubt = (e as CustomEvent<GeaendertDetail>).detail?.karte === true;
+      lageplaene.forEach((l) => (erlaubt ? l.zeige(false) : l.entferne()));
+    });
+  }
+</script>
+
+<style>
+  .lageplan {
+    /* Container für die Abfrage „schmale Karte“ (unten) – die Breite kommt immer von außen */
+    container: lageplan / inline-size;
+    display: grid;
+    gap: 0;
+    border-radius: var(--r-l);
+    background: var(--sand-50);
+    box-shadow: var(--schatten-karte);
+    /* feine Kontur – auf hellem Grund verschwimmt die Karte sonst mit der Fläche */
+    outline: 1px solid var(--linie-zart);
+    outline-offset: -1px;
+  }
+  .lageplan__karte {
+    position: relative;
+    display: grid;
+    overflow: hidden;
+    isolation: isolate;
+    border-radius: var(--r-l) var(--r-l) 0 0;
+  }
+  .lageplan__skizze {
+    position: relative;
+    aspect-ratio: 16 / 11;
+  }
+  .lageplan__skizze > svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  /* „Karte laden“ und der Satz dazu: ruhig unter der Skizze – über ihr verdeckten sie Marke und Schild
+     „Praxis“, und der Satz (die Information zur Einwilligung) bliebe schlecht lesbar. Links bündig mit der Adresse. */
+  .lageplan__laden {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem 1rem;
+    padding: clamp(0.9rem, 2vw, 1.25rem) clamp(1.25rem, 2.4vw, 1.9rem) 0;
+  }
+  .lageplan__laden-hinweis {
+    flex: 1 1 14rem;
+    font-size: var(--fs-mini);
+    line-height: 1.4;
+    color: var(--text-weich);
+  }
+  .lageplan__laden-hinweis a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  /* geladen (nur per Skript, mit Zustimmung): die Google-Karte füllt die Fläche der Skizze, Knopf und Satz treten ab */
+  .lageplan__karte :global(.lageplan__einbettung) {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    /* etwas ruhiger, damit die bunte Google-Karte zur sandigen Gestaltung passt */
+    filter: saturate(0.75);
+  }
+  .lageplan__karte--geladen .lageplan__laden {
+    display: none;
+  }
+  .lageplan__marke {
+    position: absolute;
+    left: 50.3%;
+    top: 59.6%;
+    transform: translate(-50%, -50%);
+    display: grid;
+    place-items: center;
+    width: 3.5rem;
+    height: 3.5rem;
+    border-radius: 50%;
+    background: var(--blau-900);
+    box-shadow:
+      0 0 0 6px rgb(251 248 242 / 0.75),
+      0 14px 24px -10px rgb(20 38 63 / 0.55);
+  }
+  .lageplan__schild {
+    position: absolute;
+    left: 50.3%;
+    top: calc(59.6% + 2.6rem);
+    transform: translateX(-50%);
+    padding: 0.2rem 0.75rem;
+    border-radius: var(--r-pille);
+    background: var(--blau-900);
+    color: var(--sand-100);
+    font-size: var(--fs-mini);
+    font-weight: 650;
+    line-height: 1.4;
+  }
+  .lageplan__karte-text {
+    display: grid;
+    gap: 1rem;
+    padding: clamp(1.25rem, 2.4vw, 1.9rem);
+  }
+  .lageplan__adresse {
+    line-height: 1.45;
+  }
+  .lageplan__strasse {
+    font-family: var(--schrift-serif);
+    font-size: var(--fs-h4);
+    font-weight: 420;
+  }
+  .lageplan__orientierung {
+    margin-top: 0.5rem;
+    font-size: var(--fs-klein);
+    color: var(--text-weich);
+    max-width: 32em;
+  }
+  .lageplan__links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 1.5rem;
+  }
+  /* „Anfahrt“ öffnet einen Kartendienst: Zeichen „extern“ hinter dem Text */
+  .lageplan__links .knopf::after {
+    content: '';
+    flex: none;
+    width: 1.05rem;
+    height: 1.05rem;
+    background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13.5 5H19v5.5M19 5l-8 8M17 14v3.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 5 17.5v-9A1.5 1.5 0 0 1 6.5 7H10'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13.5 5H19v5.5M19 5l-8 8M17 14v3.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 5 17.5v-9A1.5 1.5 0 0 1 6.5 7H10'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+  }
+  /* Schmale Karte: etwas höherer Ausschnitt, „Heschredder“ bleibt ganz zu sehen */
+  @container lageplan (max-width: 35rem) {
+    .lageplan__skizze {
+      aspect-ratio: 4 / 3;
+    }
+  }
+  /* Gedruckt zählt die Skizze – ohne Knopf und Verlauf */
+  @media print {
+    .lageplan__laden {
+      display: none;
+    }
+  }
+</style>

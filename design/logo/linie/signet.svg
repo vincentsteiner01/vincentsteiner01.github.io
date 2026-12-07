@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-labelledby="signet-titel signet-beschreibung"
+     fill="none" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+  <title id="signet-titel">Signet der Internistischen Hausarztpraxis Fuhlsbüttel</title>
+  <desc id="signet-beschreibung">Ginkgo-Blatt als feine Linienzeichnung in einem Kreisring. Der Stiel tritt unten durch eine Öffnung im Ring.</desc>
+
+  <!-- Ring: Kreis r = 52 um (60,60), unten 11 Einheiten für den Stiel geöffnet -->
+  <path stroke="#14263F" d="M65.1,111.7 A52,52 0 1 0 54.1,111.7"/>
+
+  <g stroke="#1F7F80">
+    <!-- Blattspreite: Fächer aus dem Stielansatz (59.3,77), 6° nach rechts geneigt;
+         links drei, rechts zwei flache Bögen, dazwischen die Kerbe -->
+    <path d="M59.3,77
+             C51.5,68.9 36.5,62.6 22.6,59.1
+             C19.7,58.4 18,56.2 19.6,53.6
+             C22.3,48.9 23.2,43 28.4,41.4
+             C30.6,36.6 35.3,33 40.6,33.1
+             C44.4,29 50,29.6 55.5,29.2
+             C59.4,28.9 61.6,39.4 62,49.6
+             C64.5,39.7 69.1,30.3 72.8,31.4
+             C79.5,33.4 86.7,34.5 89.7,40.7
+             C97.7,43 98.6,52.7 101.6,60.3
+             C102.7,63.2 100.4,64.9 97.3,65.4
+             C83.2,67.4 68.6,70.7 59.3,77Z"/>
+    <!-- Adern: vier, fächerförmig, berühren den Rand nicht -->
+    <path d="M48,62.5 Q40.9,53.5 33.5,47.4
+             M55.8,60.5 Q53.2,48.5 49.1,39.1
+             M66,61.6 Q71.2,49.7 77.3,40.9
+             M73.1,64.8 Q81.2,57.6 89.2,53.2"/>
+    <!-- Stiel: leicht geschwungen, ragt knapp über den Ring hinaus -->
+    <path d="M59.3,77 C58,89.2 58.2,104 60,115.5"/>
+  </g>
+</svg>

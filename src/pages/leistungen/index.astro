@@ -1,0 +1,527 @@
+---
+/**
+ * Leistungen – Übersicht der sechs Leistungsbereiche.
+ *
+ * Aufbau:
+ *   SeitenKopf · die sechs Bereiche als Bildkacheln (LeistungsKacheln, 3 × 2, ganze Kachel führt
+ *   auf /leistungen/<slug>/) · „Von A bis Z“: alle einzelnen Leistungen als Register mit
+ *   Suchfeld (Sprunglinks auf /leistungen/<slug>/#<leistung>) · Hinweiszeile · TerminBand.
+ * Fotos der Kacheln: fotos.leistungen (src/data/fotos.ts, Schlüssel = slug). Fehlt ein Foto,
+ * zeigt die Kachel eine ruhige Fläche mit Ginkgo-Linie.
+ * Anker: /leistungen/#vorsorge … #akut springen zur Kachel des Bereichs (Skript unten),
+ * /leistungen/#a-z zum Register.
+ * Texte: src/inhalte/leistungen/ (Kopf und SEO: leistungenUebersicht in index.ts).
+ */
+import Basis from '../../layouts/Basis.astro';
+import SeitenKopf from '../../components/SeitenKopf.astro';
+import Abschnitt from '../../components/Abschnitt.astro';
+import AbschnittsKopf from '../../components/AbschnittsKopf.astro';
+import LeistungsKacheln from '../../components/LeistungsKacheln.astro';
+import TerminBand from '../../components/TerminBand.astro';
+import Icon from '../../components/Icon.astro';
+
+import { praxis } from '../../data/praxis';
+import { fotos } from '../../data/fotos';
+import { fest, trennstellen } from '../../lib/text';
+import { seitenSchema, brotkrumenSchema } from '../../lib/schema';
+import { leistungsbereiche, leistungenUebersicht } from '../../inhalte/leistungen';
+
+const { kopf, seo } = leistungenUebersicht;
+
+/* Umbruch-Feinheiten (wie auf den Bereichsseiten; ändern nur, wo umbrochen werden darf):
+ * titel() – weiche Trennstellen nur in sehr langen Wörtern (ab `ab` Buchstaben), ein kurzes
+ * Schlusswort („J1“) bleibt beim Wort davor, ein kurzes Wortende nach Bindestrich auch („Check-up“
+ * bricht nie vor „up“). fest() setzt das geschützte Leerzeichen vor „ – “ selbst. */
+const titel = (text: string, ab = 20) =>
+  fest(
+    text
+      .replace(new RegExp(`\\p{L}{${ab},}`, 'gu'), (wort) => trennstellen(wort))
+      .replace(/ (\S{1,2})$/u, '\u00a0$1')
+      .replace(/-(\p{Ll}{1,3})(?![\p{L}\p{N}])/gu, '-\u2060$1'),
+  );
+const telefon = fest(praxis.telefon.anzeige);
+
+/* ---------- Kacheln ----------
+ * Nur wenn alle Leistungen eines Bereichs Selbstzahlerleistungen sind, steht der Verweis zur
+ * Kostenübersicht auf der Kachel (heute: Eignungsuntersuchungen und Atteste). */
+const bereiche = leistungsbereiche.map((b) => ({
+  slug: b.slug,
+  nummer: b.nummer,
+  titel: b.titel,
+  claim: b.claim,
+  stichworte: b.stichworte,
+  verweis:
+    b.leistungen.length > 0 && b.leistungen.every((l) => l.kosten === 'selbstzahler')
+      ? { label: 'Selbstzahlerleistung – zur Kostenübersicht', href: '/selbstzahler/' }
+      : undefined,
+}));
+
+/* ---------- Register „Von A bis Z“ ----------
+ * Jede Leistung einmal (gleicher Titel in zwei Bereichen, z. B. „Hausbesuche“: der erste
+ * Eintrag zählt – bei Akut steht nur eine Kurzfassung mit Verweis auf Behandlung).
+ * `suche`: Titel, Bereich und Kurztext – das Suchfeld findet so auch „Blut“ oder „Herz“. */
+const gesehen = new Set<string>();
+const eintraege = leistungsbereiche
+  .flatMap((b) =>
+    b.leistungen.map((l) => ({
+      titel: l.titel,
+      href: `/leistungen/${b.slug}/#${l.slug}`,
+      nummer: b.nummer,
+      bereich: b.titel,
+      suche: [l.titel, b.titel, l.kurz].join(' '),
+    })),
+  )
+  .filter((e) => (gesehen.has(e.titel) ? false : (gesehen.add(e.titel), true)))
+  .sort((a, b) => a.titel.localeCompare(b.titel, 'de'));
+
+/* nach Anfangsbuchstaben gruppiert (Umlaute zählen zum Grundbuchstaben) */
+const gruppen: { buchstabe: string; eintraege: typeof eintraege }[] = [];
+for (const e of eintraege) {
+  const buchstabe = e.titel.normalize('NFD').charAt(0).toUpperCase();
+  const gruppe = gruppen.at(-1);
+  if (gruppe?.buchstabe === buchstabe) gruppe.eintraege.push(e);
+  else gruppen.push({ buchstabe, eintraege: [e] });
+}
+const anzahlText = `${eintraege.length} Leistungen`;
+
+/* SEO/GEO 25.11.2026: Seitenknoten (CollectionPage) verknüpft die Übersicht mit Praxis und Website */
+const schema = [
+  seitenSchema({ pfad: '/leistungen/', name: seo.title, beschreibung: seo.description, art: 'CollectionPage' }),
+  ...brotkrumenSchema([
+    { titel: 'Startseite', href: '/' },
+    { titel: 'Leistungen', href: '/leistungen/' },
+  ]),
+];
+---
+
+<Basis titel={seo.title} beschreibung={seo.description} schema={schema}>
+  <SeitenKopf
+    brotkrumen={[{ titel: 'Leistungen' }]}
+    dachzeile={kopf.dachzeile}
+    titel={kopf.titel}
+    betonung="Leistungen"
+    untertitel={kopf.untertitel}
+    text={kopf.text}
+  />
+
+  <Abschnitt grund="hell" abstand="klein" label="Unsere sechs Leistungsbereiche">
+    <LeistungsKacheln bereiche={bereiche} bilder={fotos.leistungen} ebene="h2" ton="sand" anker data-uebersicht-kacheln />
+  </Abschnitt>
+
+  <Abschnitt id="a-z" titelId="a-z-titel">
+    <AbschnittsKopf
+      dachzeile="Von A bis Z"
+      titel="Direkt zur Leistung"
+      betonung="Leistung"
+      text="Sie suchen etwas Bestimmtes? Hier steht jede Leistung einzeln – ein Klick führt direkt zur Beschreibung."
+      id="a-z-titel"
+      anordnung="geteilt"
+    >
+      <div slot="rechts" class="suche" data-register-suche hidden>
+        <label class="suche__label" for="leistung-suchen">Leistung suchen</label>
+        <div class="suche__feld">
+          <Icon name="lupe" class="suche__lupe" />
+          <input
+            id="leistung-suchen"
+            class="eingabe suche__eingabe"
+            type="search"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            enterkeyhint="search"
+            placeholder={fest('z. B. EKG oder Impfung')}
+            aria-controls="register"
+            aria-describedby="leistung-suchen-status"
+            data-suche-eingabe
+          />
+          <button class="suche__leeren" type="button" aria-label="Suche leeren" hidden data-suche-leeren>
+            <Icon name="schliessen" />
+          </button>
+        </div>
+        <p class="suche__status" id="leistung-suchen-status" aria-live="polite" data-suche-status data-gesamt={anzahlText}>
+          {anzahlText}
+        </p>
+      </div>
+    </AbschnittsKopf>
+
+    <div class="register" id="register" data-register>
+      {
+        gruppen.map((g) => (
+          <div class="register__gruppe" data-register-gruppe>
+            <span class="register__buchstabe" aria-hidden="true">
+              {g.buchstabe}
+            </span>
+            <ul class="register__liste">
+              {g.eintraege.map((e) => (
+                <li class="register__eintrag" data-suche={e.suche}>
+                  <a href={e.href}>
+                    <span class="register__titel">{titel(e.titel, 25)}</span>
+                    <span class="nur-vorlesen">{fest(`, ${e.bereich}`)}</span>
+                    <span class="register__nr" aria-hidden="true">
+                      {e.nummer}
+                    </span>
+                    <Icon name="winkel" groesse="1.1rem" />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))
+      }
+    </div>
+
+    <p class="register__leer" hidden data-register-leer>
+      Dazu haben wir keinen Eintrag gefunden. Rufen Sie uns gern an:{' '}
+      <a class="link" href={praxis.telefon.href}>{telefon}</a>
+    </p>
+
+    <div class="uebersicht-fuss">
+      <p>
+        Nicht sicher, ob Sie bei uns richtig sind?{' '}
+        <a class="link" href={praxis.telefon.href}>Rufen Sie uns an: {telefon}</a>
+      </p>
+      <a class="textlink" href="/selbstzahler/">
+        <span>Kostenübersicht für <span class="link-ende">Selbstzahlerleistungen<Icon name="pfeil" /></span></span>
+      </a>
+    </div>
+  </Abschnitt>
+
+  <TerminBand />
+</Basis>
+
+<script>
+  /*
+   * 1. Anker der Bereiche: /leistungen/#vorsorge … führt zur Kachel. Die Kachel bekommt die id
+   *    ihres Bereichs (aus dem Linkziel /leistungen/<slug>/), sofern es die id noch nicht gibt.
+   */
+  document.querySelectorAll<HTMLElement>('[data-uebersicht-kacheln]').forEach((raster) => {
+    raster.querySelectorAll<HTMLAnchorElement>('a[href^="/leistungen/"]').forEach((link) => {
+      const slug = link.pathname.split('/').filter(Boolean)[1];
+      const kachel = link.closest('li');
+      if (!slug || !kachel || kachel.id || document.getElementById(slug)) return;
+      kachel.id = slug;
+    });
+    const hash = location.hash.length > 1 ? decodeURIComponent(location.hash.slice(1)) : '';
+    const ziel = hash ? document.getElementById(hash) : null;
+    if (ziel && raster.contains(ziel)) ziel.scrollIntoView({ block: 'start' });
+  });
+
+  /*
+   * 2. Suche im Register: filtert beim Tippen nach Titel, Bereich und Kurztext.
+   *    Groß/klein, Umlaute, ß und Bindestriche spielen keine Rolle („Führerschein“, „Fuehrerschein“
+   *    und „Fuhrerschein“ finden dasselbe); mehrere Wörter müssen alle vorkommen.
+   *    Ohne Skript bleibt das Feld verborgen und die Liste vollständig.
+   */
+  const normal = (text: string) =>
+    text
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '') /* ä → a */
+      .replace(/ß/g, 'ss')
+      .replace(/([aou])e/g, '$1') /* ae → a, oe → o, ue → u (auf beiden Seiten gleich) */
+      .replace(/[^a-z0-9\s]+/g, '');
+
+  document.querySelectorAll<HTMLElement>('[data-register-suche]').forEach((suche) => {
+    const abschnitt = suche.closest('section') ?? document;
+    const eingabe = suche.querySelector<HTMLInputElement>('[data-suche-eingabe]');
+    const leeren = suche.querySelector<HTMLButtonElement>('[data-suche-leeren]');
+    const status = suche.querySelector<HTMLElement>('[data-suche-status]');
+    const leer = abschnitt.querySelector<HTMLElement>('[data-register-leer]');
+    const gruppen = Array.from(abschnitt.querySelectorAll<HTMLElement>('[data-register-gruppe]'));
+    if (!eingabe || !status || !gruppen.length) return;
+
+    const eintraege = gruppen.flatMap((gruppe) =>
+      Array.from(gruppe.querySelectorAll<HTMLElement>('[data-suche]')).map((li) => ({
+        li,
+        gruppe,
+        /* ohne Leerzeichen: „check up“ findet „Check-up“ */
+        text: normal(li.dataset.suche ?? '').replace(/\s+/g, ''),
+      })),
+    );
+    const gesamt = status.dataset.gesamt ?? '';
+    let zeitgeber = 0;
+
+    const filtern = () => {
+      const woerter = normal(eingabe.value).split(/\s+/).filter(Boolean);
+      let treffer = 0;
+      eintraege.forEach((e) => {
+        const passt = woerter.every((w) => e.text.includes(w));
+        e.li.hidden = !passt;
+        if (passt) treffer++;
+      });
+      gruppen.forEach((g) => {
+        g.hidden = !g.querySelector('[data-suche]:not([hidden])');
+      });
+      if (leer) leer.hidden = treffer > 0;
+      if (leeren) leeren.hidden = eingabe.value === '';
+      /* Ansage erst, wenn das Tippen kurz ruht */
+      window.clearTimeout(zeitgeber);
+      zeitgeber = window.setTimeout(() => {
+        status.textContent = !woerter.length
+          ? gesamt
+          : treffer === 0
+            ? 'Keine passende Leistung gefunden'
+            : `${treffer} ${treffer === 1 ? 'Leistung' : 'Leistungen'} gefunden`;
+      }, 350);
+    };
+
+    eingabe.addEventListener('input', filtern);
+    eingabe.addEventListener('keydown', (ereignis) => {
+      if (ereignis.key === 'Escape' && eingabe.value) {
+        ereignis.preventDefault();
+        eingabe.value = '';
+        filtern();
+      }
+    });
+    leeren?.addEventListener('click', () => {
+      eingabe.value = '';
+      filtern();
+      eingabe.focus();
+    });
+    suche.hidden = false;
+    /* zurück im Verlauf: der Browser kann den alten Suchtext wiederherstellen */
+    if (eingabe.value) filtern();
+  });
+</script>
+
+<style>
+  /* ---------- Kacheln ---------- */
+  /* Anker /leistungen/#<bereich>: etwas Luft unter der Kopfzeile (zusätzlich zu scroll-padding-top) */
+  [data-uebersicht-kacheln] :global(li[id]) {
+    scroll-margin-top: 1rem;
+  }
+
+  /* ---------- Suchfeld (rechts im Abschnittskopf) ---------- */
+  .suche {
+    display: grid;
+    gap: 0.5rem;
+    width: 100%;
+    max-width: 30rem;
+  }
+  .suche[hidden] {
+    display: none;
+  }
+  .suche__label {
+    font-size: var(--fs-klein);
+    font-weight: 650;
+    line-height: 1.35;
+  }
+  .suche__feld {
+    position: relative;
+  }
+  .suche__eingabe {
+    padding-inline: 3rem 3.25rem;
+    border-radius: var(--r-pille);
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  /* leer: kein Platz für den Leeren-Knopf nötig – der Beispieltext passt auch bei 320 px */
+  .suche__eingabe:placeholder-shown {
+    padding-right: 1rem;
+  }
+  /* eigener Leeren-Knopf statt des kleinen Browser-Kreuzes */
+  .suche__eingabe::-webkit-search-cancel-button,
+  .suche__eingabe::-webkit-search-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .suche__feld :global(.suche__lupe) {
+    position: absolute;
+    left: 1.1rem;
+    top: 50%;
+    translate: 0 -50%;
+    color: var(--petrol-700);
+    pointer-events: none;
+  }
+  .suche__leeren {
+    position: absolute;
+    right: 0.3rem;
+    top: 50%;
+    translate: 0 -50%;
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--blau-500);
+    cursor: pointer;
+    transition:
+      background-color var(--dauer) var(--kurve),
+      color var(--dauer) var(--kurve);
+  }
+  .suche__leeren[hidden] {
+    display: none;
+  }
+  .suche__leeren:hover,
+  .suche__leeren:focus-visible {
+    background: var(--tuerkis-50);
+    color: var(--petrol-800);
+  }
+  .suche__leeren:focus-visible {
+    outline: 3px solid var(--fokus);
+    outline-offset: -3px;
+  }
+  .suche__status {
+    min-height: 1.5em;
+    padding-left: 1.1rem;
+    font-size: var(--fs-mini);
+    line-height: 1.5;
+    color: var(--text-weich);
+  }
+
+  /* ---------- Register ----------
+   * Spalten erst, wenn lange Namen („Strukturierte Behandlungsprogramme (DMP)“) in höchstens zwei
+   * Zeilen passen: 2 Spalten ab 720 px, 3 ab 1280 px. Ein Buchstabe bleibt in einer Spalte. */
+  .register {
+    --register-rinne: 2.25rem; /* Spalte für den Anfangsbuchstaben */
+    --register-luecke: 0.75rem;
+    columns: 1;
+    column-gap: calc(var(--spalt) * 1.5);
+  }
+  @media (max-width: 399px) {
+    .register {
+      --register-rinne: 1.875rem;
+      --register-luecke: 0.5rem;
+      font-size: var(--fs-klein);
+    }
+  }
+  @media (min-width: 720px) {
+    .register {
+      columns: 2;
+    }
+  }
+  @media (min-width: 1280px) {
+    .register {
+      columns: 3;
+    }
+  }
+  .register__gruppe {
+    display: grid;
+    grid-template-columns: var(--register-rinne) minmax(0, 1fr);
+    break-inside: avoid;
+    border-top: 1px solid var(--linie);
+  }
+  .register__gruppe[hidden] {
+    display: none;
+  }
+  .register__buchstabe {
+    padding-top: 0.55rem;
+    font-family: var(--schrift-serif);
+    font-style: italic;
+    font-weight: 400;
+    font-size: 1.375rem;
+    line-height: 1.2;
+    color: var(--akzent);
+  }
+  .register__eintrag + .register__eintrag {
+    border-top: 1px solid var(--linie-zart);
+  }
+  .register__eintrag[hidden] {
+    display: none;
+  }
+  /* Zeile ragt seitlich etwas in die Rinne: Platz für die weiche Fläche bei Hover und Fokus */
+  .register__eintrag a {
+    display: flex;
+    align-items: center;
+    gap: var(--register-luecke);
+    min-height: 3rem;
+    margin-inline: -0.6rem;
+    padding: 0.6rem;
+    line-height: 1.35;
+    text-decoration: none;
+    border-radius: var(--r-s);
+    transition:
+      color var(--dauer) var(--kurve),
+      background-color var(--dauer) var(--kurve);
+  }
+  /* lange Namen trennen an der Wortfuge (titel()), nicht nach Wörterbuch */
+  .register__titel {
+    flex: 1;
+    min-width: 0;
+    text-wrap: pretty;
+    hyphens: manual;
+    overflow-wrap: break-word;
+  }
+  /* Nummer des Bereichs wie auf den Kacheln (01–06) */
+  .register__nr {
+    flex: none;
+    font-family: var(--schrift-serif);
+    font-style: italic;
+    font-size: 1rem;
+    line-height: 1;
+    font-variant-numeric: lining-nums;
+    color: var(--text-weich);
+  }
+  .register__eintrag a :global(.icon) {
+    flex: none;
+    color: var(--akzent);
+    transition: transform var(--dauer) var(--kurve);
+  }
+  /* Hover (nur mit Maus – auf Touch bliebe die Fläche nach dem Antippen stehen), Tastaturfokus
+     und Antippen: weiche Türkisfläche wie in der Leistungsliste, Text in Petrol, Winkel rückt */
+  .register__eintrag a:focus-visible,
+  .register__eintrag a:active {
+    background: var(--tuerkis-50);
+    color: var(--akzent-stark);
+  }
+  .register__eintrag a:focus-visible {
+    outline: 3px solid var(--fokus);
+    outline-offset: 0;
+  }
+  @media (hover: hover) {
+    .register__eintrag a:hover {
+      background: var(--tuerkis-50);
+      color: var(--akzent-stark);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .register__eintrag a:focus-visible :global(.icon) {
+      transform: translateX(3px);
+    }
+  }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .register__eintrag a:hover :global(.icon) {
+      transform: translateX(3px);
+    }
+  }
+
+  .register__leer {
+    max-width: 36em;
+    padding: 1.25rem 1.5rem;
+    border-radius: var(--r-l);
+    background: var(--sand-50);
+    box-shadow: inset 0 0 0 1px var(--linie-zart);
+    color: var(--text-weich);
+  }
+  .register__leer[hidden] {
+    display: none;
+  }
+
+  /* ---------- Hinweiszeile ---------- */
+  .uebersicht-fuss {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 2rem;
+    margin-top: clamp(2rem, 4vw, 3rem);
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--linie);
+  }
+  .uebersicht-fuss p a {
+    display: inline-block;
+    padding-block: 0.5rem;
+  }
+  /* Zweizeiliger Textlink: der Pfeil bleibt am letzten Wort statt abgelöst am Rand */
+  .link-ende {
+    white-space: nowrap;
+  }
+  .link-ende :global(.icon) {
+    display: inline-block;
+    margin-left: 0.5rem;
+    vertical-align: -0.2em;
+  }
+</style>

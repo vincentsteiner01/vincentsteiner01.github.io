@@ -1,0 +1,133 @@
+---
+/**
+ * Basis – HTML-Gerüst für alle Seiten: <head> mit Titel, Beschreibung,
+ * Canonical, Open Graph (Vorschaubild public/og/praxis.png) und Favicon; Sprunglink, Einwilligungsbanner für die Google-Karte
+ * (nur bei praxis.karten.laden = 'einwilligung'), Kopfzeile, <main id="inhalt">,
+ * Fußzeile, mobile Aktionsleiste und ServicePille.
+ *
+ * <Basis titel="Leistungen" beschreibung="…">
+ *   …Inhalt…
+ * </Basis>
+ *
+ * titel         Seitentitel; „ | Hausarztpraxis Fuhlsbüttel“ wird angehängt – außer
+ *               „Fuhlsbüttel“ steht schon im Titel. Ziel: höchstens 60 Zeichen (gerendert;
+ *               bewusste Ausnahme /leistungen/eignung-atteste/ mit 61, pruefe-build meldet ab 65).
+ * beschreibung  Meta-Description, 120–155 Zeichen
+ * pfad          Pfad für Canonical und aktiven Navigationspunkt (Standard: aktuelle Adresse)
+ * noindex       Seite nicht indexieren (404, Danke- und Fehlerseite): dann auch kein Canonical
+ *               und kein og:url – die Seite soll nirgends als „die“ Adresse gelten
+ * schema        JSON-LD: ein Objekt oder mehrere, z. B. praxisSchema() aus src/lib/schema.ts
+ * aktionsleiste false = fixe Leiste unten auf Mobilgeräten ausblenden
+ * servicePille  false = schwebendes Service-Dock (ab 600 px) ausblenden. Auf /service/ und
+ *               den Unterseiten erscheint es nie – dort steht das Formular schon auf der Seite.
+ *
+ * Solange ENTWURF in src/data/praxis.ts true ist, tragen alle Seiten noindex, nofollow und
+ * <html data-entwurf> (daran erkennt design/pruefe-build.mjs den Entwurf). Ein sichtbares
+ * Entwurfs-Banner gibt es nicht mehr; die gepunkteten Marken „noch zu bestätigen“ bleiben.
+ */
+import '../styles/tokens.css';
+import '../styles/basis.css';
+import '../styles/bausteine.css';
+import frauncesUrl from '../assets/schriften/fraunces-weich-normal.woff2?url';
+import figtreeUrl from '@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2?url';
+import { ENTWURF, PRUEFHINWEISE, BILDMARKEN, BROTKRUMEN, DACHZEILEN, praxis } from '../data/praxis';
+import GinkgoSprite from '../components/GinkgoSprite.astro';
+import Kopfzeile from '../components/Kopfzeile.astro';
+import Fusszeile from '../components/Fusszeile.astro';
+import Aktionsleiste from '../components/Aktionsleiste.astro';
+import ServicePille from '../components/ServicePille.astro';
+import Einwilligung from '../components/Einwilligung.astro';
+
+interface Props {
+  titel: string;
+  beschreibung: string;
+  pfad?: string;
+  noindex?: boolean;
+  schema?: Record<string, unknown> | Record<string, unknown>[];
+  aktionsleiste?: boolean;
+  /** Service-Dock unten rechts (ab 600 px) mit Dialogen für Termin und Anfrage; nie auf /service/ */
+  servicePille?: boolean;
+}
+const { titel, beschreibung, pfad, noindex = false, schema, aktionsleiste = true, servicePille = true } = Astro.props;
+
+const aktuellerPfad = pfad ?? Astro.url.pathname;
+const kanonisch = new URL(aktuellerPfad, Astro.site ?? praxis.url).href;
+const vorschaubild = new URL('/og/praxis.png', Astro.site ?? praxis.url).href;
+/* Kurzer Zusatz, und nur wenn der Ort nicht schon im Titel steht – so bleibt der Titel
+   in den Suchergebnissen vollständig sichtbar (rund 60 Zeichen). */
+const seitentitel = titel.includes(praxis.adresse.stadtteil) ? titel : `${titel} | ${praxis.kurzname}`;
+const schemata = schema ? (Array.isArray(schema) ? schema : [schema]) : [];
+const gesperrt = ENTWURF || noindex;
+/* Höchstens ein Anfrage-Formular pro Seite: Auf /service/ (und darunter) steht es schon im Inhalt */
+const mitServicePille = servicePille && !/^\/service(\/|$)/.test(Astro.url.pathname);
+/* Banner für die Google-Karte: früh im Quelltext (Screenreader treffen es gleich), zu sehen unten */
+const mitEinwilligung = praxis.karten.laden === 'einwilligung';
+---
+
+<!doctype html>
+<html
+  lang="de"
+  data-entwurf={ENTWURF ? '' : undefined}
+  class:list={[
+    !PRUEFHINWEISE && 'ohne-pruefhinweise',
+    !BILDMARKEN && 'ohne-bildmarken',
+    !BROTKRUMEN && 'ohne-brotkrumen',
+    !DACHZEILEN && 'ohne-dachzeilen',
+  ]}
+>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{seitentitel}</title>
+    <meta name="description" content={beschreibung} />
+    {!noindex && <link rel="canonical" href={kanonisch} />}
+    {/* Im Entwurf alles gesperrt; nach dem Livegang folgen Suchmaschinen den Links auf 404, Danke und Fehler weiter */}
+    {gesperrt && <meta name="robots" content={ENTWURF ? 'noindex, nofollow' : 'noindex, follow'} />}
+    <meta name="theme-color" content="#f6f0e6" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preload" href={frauncesUrl} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={figtreeUrl} as="font" type="font/woff2" crossorigin />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="de_DE" />
+    <meta property="og:site_name" content={praxis.name} />
+    <meta property="og:title" content={seitentitel} />
+    <meta property="og:description" content={beschreibung} />
+    {!noindex && <meta property="og:url" content={kanonisch} />}
+    {/* Vorschaubild für geteilte Links: rein typografisch (Vorlage /entwurf/vorschaubild/), später ein echtes Praxisfoto */}
+    <meta property="og:image" content={vorschaubild} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={`${praxis.name}, ${praxis.adresse.strasse}, ${praxis.adresse.plz} ${praxis.adresse.ort}`} />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    {schemata.map((eintrag) => <script type="application/ld+json" set:html={JSON.stringify(eintrag)} />)}
+    <script is:inline>
+      document.documentElement.classList.add('js');
+    </script>
+  </head>
+
+  <body>
+    <a class="sprunglink" href="#inhalt">Zum Inhalt springen</a>
+    {mitEinwilligung && <Einwilligung />}
+    <GinkgoSprite />
+    <Kopfzeile pfad={aktuellerPfad} />
+    <main id="inhalt" tabindex="-1">
+      <slot />
+    </main>
+    <Fusszeile />
+    {aktionsleiste && <Aktionsleiste />}
+    {mitServicePille && <ServicePille />}
+    <script>
+      import '../scripts/seite.ts';
+    </script>
+  </body>
+</html>
+
+<style>
+  main:focus {
+    outline: none;
+  }
+</style>

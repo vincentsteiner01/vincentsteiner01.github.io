@@ -1,0 +1,1092 @@
+---
+/**
+ * Startseite – aufgebaut aus den Bausteinen (src/components/LIESMICH.md).
+ * Texte: src/inhalte/, Praxisdaten: src/data/praxis.ts, Fotos: src/data/fotos.ts.
+ *
+ * Reihenfolge: Hero (mit Sprechzeiten-Zeile) → Wie wir arbeiten (GinkgoSplit, bildschirmbreit) →
+ * Team → Leistungen (Bildkacheln mit wachsendem Ginkgo-Trieb) → Selbstzahler (Text und Foto) →
+ * Service → Häufige Fragen (alle zu) → So erreichen Sie uns → TerminBand → Praxis-Tafel
+ * (Sprechzeiten, Kontakt, Notfallband) als Letztes vor der Fußzeile.
+ */
+import Basis from '../layouts/Basis.astro';
+import Abschnitt from '../components/Abschnitt.astro';
+import AbschnittsKopf from '../components/AbschnittsKopf.astro';
+import PraxisTafel from '../components/PraxisTafel.astro';
+import GinkgoSplit from '../components/GinkgoSplit.astro';
+import GinkgoWachstum from '../components/GinkgoWachstum.astro';
+import LeistungsKacheln from '../components/LeistungsKacheln.astro';
+import Foto from '../components/Foto.astro';
+import Akkordeon from '../components/Akkordeon.astro';
+import KontaktBlock from '../components/KontaktBlock.astro';
+import Lageplan from '../components/Lageplan.astro';
+import TerminBand from '../components/TerminBand.astro';
+import Knopf from '../components/Knopf.astro';
+import Chip from '../components/Chip.astro';
+import Pruefen from '../components/Pruefen.astro';
+import Icon from '../components/Icon.astro';
+import type { IconName } from '../lib/icons';
+
+import { praxis, aerztinnen, team, anfahrt, termin, sprechzeiten } from '../data/praxis';
+import type { Sprechtag, Zeitblock } from '../data/praxis';
+import { fotos } from '../data/fotos';
+import { websiteSchema, praxisSchema } from '../lib/schema';
+import { aufzaehlung, spanne } from '../lib/zeiten';
+import { betone, geschuetzt, mailTeile, fest, fach, titelText } from '../lib/text';
+
+import { startseite } from '../inhalte/startseite';
+import { faqGruppen } from '../inhalte/faq';
+import { vorsorge } from '../inhalte/leistungen/vorsorge';
+import { diagnostik } from '../inhalte/leistungen/diagnostik';
+import { behandlung } from '../inhalte/leistungen/behandlung';
+import { impfungenReise } from '../inhalte/leistungen/impfungen-reise';
+import { eignungAtteste } from '../inhalte/leistungen/eignung-atteste';
+import { akut } from '../inhalte/leistungen/akut';
+
+const t = startseite;
+const telefon = geschuetzt(praxis.telefon.anzeige);
+
+/* ---------- Hero ---------- */
+const [heroDavor, heroBetont, heroDanach] = betone(t.hero.titel, 'ganzen');
+const heroPunkt = /[.!?…]$/.test(t.hero.titel) ? '' : '.';
+
+/* Sprechzeiten als leise Zeile unter den Knöpfen – immer aus praxis.ts, nichts abgetippt.
+   Je Zeitspanne die Tage, an denen sie gilt: „Mo–Fr 9:00–11:30 Uhr · Mo, Di, Do 16:00–18:00 Uhr“.
+   So bleibt die Zeile kurz (eine Zeile ab rund 430 px Breite, darunter zwei) und jede Spanne steht
+   nur einmal da. Drei und mehr aufeinanderfolgende Tage als Bereich („Mo–Fr“), sonst aufgezählt.
+   Reihenfolge: nach dem ersten Tag, dann nach Beginn. Montag bis Samstag – ein Samstag erscheint
+   von selbst, sobald er in `sprechzeiten` steht. Screenreader hören die Tage ausgeschrieben
+   („Montag bis Freitag“, „Montag, Dienstag und Donnerstag“). */
+const NBSP = '\u00a0';
+const spannenTage = new Map<string, { block: Zeitblock; tage: Sprechtag[] }>();
+for (const tag of sprechzeiten) {
+  if (tag.wochentag < 1 || tag.wochentag > 6) continue;
+  for (const block of tag.bloecke) {
+    const key = `${block.von}|${block.bis}`;
+    const eintrag = spannenTage.get(key) ?? { block, tage: [] };
+    eintrag.tage.push(tag);
+    spannenTage.set(key, eintrag);
+  }
+}
+const minuten = (zeit: string) => {
+  const [h, m] = zeit.split(':').map(Number);
+  return h * 60 + (m || 0);
+};
+const heroZeiten = [...spannenTage.values()]
+  .sort((a, b) => a.tage[0].wochentag - b.tage[0].wochentag || minuten(a.block.von) - minuten(b.block.von))
+  .map(({ block, tage }) => {
+    const folge = tage.length >= 3 && tage.every((d, i) => i === 0 || d.wochentag === tage[i - 1].wochentag + 1);
+    const erster = tage[0];
+    const letzter = tage[tage.length - 1];
+    return {
+      kurz: folge ? `${erster.kurz}–${letzter.kurz}` : tage.map((d) => d.kurz).join(`,${NBSP}`),
+      lang: folge ? `${erster.tag} bis ${letzter.tag}` : aufzaehlung(tage.map((d) => d.tag)),
+      zeit: spanne(block),
+    };
+  });
+
+/* ---------- Haltung: Zwei Hälften, ein Blatt ---------- */
+/* Fotos: fotos.split.innere / .natur. Jede Hälfte führt zum passenden Abschnitt auf /praxis/ – so ist sie auch per Tastatur erreichbar und hebt ihr Blatt hervor. */
+const [haelfteInnere, haelfteNatur] = t.haltung.haelften;
+
+/* ---------- Team ---------- */
+/** Breite der drei Bögen: unter 640 px schmal neben den Angaben, darüber drei nebeneinander
+ *  (Inhaltsbreite höchstens 80rem minus zwei Rasterabstände, durch drei) */
+const teamGroessen = '(min-width: 1360px) 25rem, (min-width: 640px) 30vw, calc(100vw - 2.5rem)';
+const zahlwort = ['', 'Eine', 'Zwei', 'Drei', 'Vier', 'Fünf', 'Sechs', 'Sieben', 'Acht'];
+const teamRolle = team.every((m) => m.rolle === team[0]?.rolle) ? team[0]?.rolle : 'Mitarbeitende';
+const teamZeile = `${zahlwort[team.length] ?? team.length} ${teamRolle}`;
+const teamPruefen = team.find((m) => m.pruefen)?.pruefen;
+const teamAbsatz = t.team.absaetze[0];
+
+/* ---------- Leistungen ---------- */
+const bereiche = [vorsorge, diagnostik, behandlung, impfungenReise, eignungAtteste, akut].map((b) => ({
+  slug: b.slug,
+  nummer: b.nummer,
+  titel: b.titel,
+  claim: b.claim,
+  stichworte: b.stichworte,
+  verweis:
+    b.slug === 'eignung-atteste'
+      ? { label: 'Selbstzahlerleistung – zur Kostenübersicht', href: '/selbstzahler/' }
+      : undefined,
+}));
+
+/* ---------- Selbstzahler: Foto in der Spalte neben dem Text ----------
+   Breite: ab 900 px die rechte Hälfte (6 von 11 Teilen, höchstens rund 41rem), darunter volle Breite */
+const selbstzahlerGroessen = '(min-width: 1424px) 41rem, (min-width: 900px) 47vw, calc(100vw - 2.5rem)';
+
+/* ---------- Service ---------- */
+const [mailLokal, mailDomain] = mailTeile(praxis.email.rezepte);
+const serviceAktionen: { icon: IconName; link: { label: string; href: string } }[] = [
+  /* „Rezept oder Überweisung“: ohne Vorauswahl – beides ist gemeint */
+  { icon: 'rezept', link: { label: 'Zum Formular', href: '/service/#anfrage' } },
+  { icon: 'upload', link: { label: 'Befund hochladen', href: '/service/?anliegen=befund#anfrage' } },
+  termin.extern
+    ? { icon: 'kalender', link: { label: termin.label, href: termin.href } }
+    : { icon: 'telefon', link: { label: `Anrufen: ${telefon}`, href: praxis.telefon.href } },
+];
+/* Link: das letzte Wort bleibt mit dem Pfeil zusammen (kein einsamer Pfeil am Zeilenanfang) */
+const ohneLetztes = (text: string): [string, string] => {
+  const i = text.lastIndexOf(' ');
+  return i < 0 ? ['', text] : [text.slice(0, i + 1), text.slice(i + 1)];
+};
+
+/* ---------- FAQ: Fragen mit `startseite: true`, die Checkliste zum ersten Termin zuerst ---------- */
+const fragen = faqGruppen
+  .flatMap((g) => g.fragen)
+  .filter((f) => f.startseite)
+  .sort((a, b) => Number(/mitbring|bringe/i.test(b.frage)) - Number(/mitbring|bringe/i.test(a.frage)));
+
+/* ---------- Anfahrt ---------- */
+const wege: { icon: IconName; titel: string; zeilen: { fett?: string; text: string }[]; pruefen?: string }[] = [
+  {
+    icon: 'bus',
+    titel: 'Bus und Bahn',
+    zeilen: anfahrt.oepnv.map((o) => ({ fett: o.titel, text: o.text })),
+    pruefen: anfahrt.pruefenOepnv,
+  },
+  { icon: 'parken', titel: 'Parken', zeilen: [{ text: anfahrt.parken }], pruefen: anfahrt.pruefenParken },
+  {
+    icon: 'rollstuhl',
+    titel: 'Barrierefreiheit',
+    zeilen: [
+      {
+        text:
+          anfahrt.zugang ||
+          'Bitte sprechen Sie uns vor Ihrem Besuch an, wenn Sie Unterstützung beim Zugang zur Praxis benötigen.',
+      },
+    ],
+    pruefen: anfahrt.pruefenZugang,
+  },
+];
+---
+
+<Basis titel={t.seo.title} beschreibung={t.seo.description} pfad="/" schema={[websiteSchema(), ...praxisSchema({ mitSprachen: false })]}>
+  <!-- ============ Hero ============ -->
+  <section class="auftakt" aria-labelledby="hero-titel">
+    <div class="huelle auftakt__raster">
+      <div class="auftakt__text">
+        <h1 id="hero-titel" class="titel-display">
+          {titelText(heroDavor)}{heroBetont && <em>{titelText(heroBetont)}</em>}{titelText(heroDanach)}{heroPunkt}
+        </h1>
+        <p class="vorspann">{fest(t.hero.text)}</p>
+        <div class="auftakt__aktionen">
+          <Knopf href={termin.href} iconEnde={termin.extern ? undefined : 'pfeil'} extern={termin.extern}>{termin.label}</Knopf>
+          <Knopf href="/service/?anliegen=rezept#anfrage" variante="sekundaer">Rezept anfragen</Knopf>
+          <a class="anruf" href={praxis.telefon.href}>
+            <span class="anruf__icon"><Icon name="telefon" /></span>
+            <span class="anruf__text">
+              <span class="anruf__wort">Anrufen</span>
+              <span class="anruf__nummer">{telefon}</span>
+            </span>
+          </a>
+        </div>
+        {
+          heroZeiten.length > 0 && (
+            <p class="auftakt__zeiten">
+              <a class="sprechzeit" href="/kontakt/#sprechzeiten">
+                <Icon name="uhr" />
+                <span class="sprechzeit__rahmen">
+                  <span class="sprechzeit__gruppen">
+                    <span class="nur-vorlesen">Sprechzeiten: </span>
+                    {heroZeiten.map((g, i) => (
+                      <span class="sprechzeit__gruppe">
+                        <span class="sprechzeit__trenner" aria-hidden="true">·</span>
+                        <span class="sprechzeit__tage" aria-hidden="true">{g.kurz}</span>
+                        <span class="nur-vorlesen">{`${g.lang} `}</span>
+                        <span class="zeit">{g.zeit}</span>
+                        {i < heroZeiten.length - 1 && <span class="nur-vorlesen">, </span>}
+                      </span>
+                    ))}
+                  </span>
+                </span>
+              </a>
+            </p>
+          )
+        }
+      </div>
+
+      <div class="auftakt__bild">
+        <Foto format="bogen" echo bild={fotos.hero} groessen="(min-width: 900px) 27rem, (min-width: 600px) 21rem, calc(100vw - 2.5rem)" vorrang />
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Haltung: Zwei Hälften, ein Blatt ============ -->
+  <Abschnitt id="praxis" grund="sandtief" titelId="praxis-titel" class="haltung">
+    <AbschnittsKopf
+      dachzeile={t.haltung.dachzeile}
+      titel={t.haltung.titel}
+      text={t.haltung.text}
+      id="praxis-titel"
+      anordnung="mitte"
+      class="haltung__kopf"
+    />
+    <GinkgoSplit
+      variante="bild"
+      ebene="h3"
+      links={{ ...haelfteInnere, bild: fotos.split.innere, href: '/praxis/#innere-medizin', linkLabel: 'Mehr zur Inneren Medizin' }}
+      rechts={{ ...haelfteNatur, bild: fotos.split.natur, href: '/praxis/#naturheilverfahren', linkLabel: 'Mehr zur Naturheilkunde' }}
+    />
+    <p class="haltung__mehr">
+      <a class="textlink" href="/praxis/">
+        Mehr über unsere Praxis
+        <Icon name="pfeil" />
+      </a>
+    </p>
+  </Abschnitt>
+
+  <!-- ============ Team ============ -->
+  <Abschnitt id="team" titelId="team-titel">
+    <div class="team__kopf">
+      <AbschnittsKopf dachzeile={t.team.dachzeile} titel={t.team.titel} text={t.team.text} id="team-titel" class="team__titel">
+        {teamAbsatz && <p class="team__absatz">{fest(teamAbsatz)}</p>}
+      </AbschnittsKopf>
+      <a class="textlink team__link" href="/praxis/#team">
+        Das Team kennenlernen
+        <Icon name="pfeil" />
+      </a>
+    </div>
+
+    <ul class="team__karten">
+      {
+        aerztinnen.map((a, i) => (
+          <li class="team__person" data-einblenden>
+            <Foto
+              format="portrait"
+              bild={fotos.portraits[a.slug]}
+              groessen={teamGroessen}
+              motiv={i === 0 ? 2 : 3}
+              alt={`Platzhalter: Hier folgt ein Porträt von ${a.name}.`}
+            />
+            <div class="team__angaben">
+              <h3 class="team__name">{a.name.replace('Dr. med.', 'Dr. med.')}</h3>
+              <p class="team__rolle">{fach(a.facharzt)}</p>
+              {a.zusatz.length > 0 && (
+                <p class="chips">
+                  {a.zusatz.map((z) => (
+                    <Chip ton="tuerkis">{z}</Chip>
+                  ))}
+                </p>
+              )}
+              <Pruefen text={a.pruefen} />
+            </div>
+          </li>
+        ))
+      }
+      <li class="team__person" data-einblenden>
+        <Foto format="portrait" bild={fotos.teamStart} groessen={teamGroessen} />
+        <div class="team__angaben">
+          <h3 class="team__name">Unser Praxisteam</h3>
+          <p class="team__rolle">{teamZeile}</p>
+          <Pruefen text={teamPruefen} />
+        </div>
+      </li>
+    </ul>
+  </Abschnitt>
+
+  <!-- ============ Leistungen ============ -->
+  <Abschnitt id="leistungen" grund="hell" titelId="leistungen-titel">
+    <AbschnittsKopf
+      dachzeile={t.leistungen.dachzeile}
+      titel={t.leistungen.titel}
+      betonung="Ihre Begleitung"
+      text={t.leistungen.text}
+      id="leistungen-titel"
+      anordnung="geteilt"
+    />
+    <LeistungsKacheln bereiche={bereiche} ton="sand">
+      <GinkgoWachstum slot="deko" variante="stiel" seite="links" blaetter={4} />
+    </LeistungsKacheln>
+    <div class="leistungen__fuss">
+      <p>
+        Nicht sicher, ob Sie bei uns richtig sind?{' '}
+        <a class="link" href={praxis.telefon.href}>Rufen Sie uns an: {telefon}</a>
+      </p>
+      <a class="textlink" href="/leistungen/">
+        Alle Leistungen im Überblick
+        <Icon name="pfeil" />
+      </a>
+    </div>
+  </Abschnitt>
+
+  <!-- ============ Selbstzahler ============ -->
+  <Abschnitt id="selbstzahler" titelId="selbstzahler-titel">
+    <div class="haelften selbstzahler">
+      <div class="stapel selbstzahler__text">
+        <p class="dachzeile">Selbstzahler</p>
+        <h2 id="selbstzahler-titel">{titelText(t.selbstzahler.titel)}</h2>
+        <p class="vorspann">
+          {/* \n im Text = Zeilenumbruch (<br>) */}
+          {t.selbstzahler.text.split('\n').map((zeile, i) => (
+            <>
+              {i > 0 && <br />}
+              {fest(zeile)}
+            </>
+          ))}
+        </p>
+        <Knopf href="/selbstzahler/" iconEnde="pfeil">Zur Kostenübersicht</Knopf>
+      </div>
+      {
+        fotos.selbstzahler && (
+          <div class="selbstzahler__bild" data-einblenden>
+            <Foto format="quer" bild={fotos.selbstzahler} groessen={selbstzahlerGroessen} />
+          </div>
+        )
+      }
+    </div>
+  </Abschnitt>
+
+  <!-- ============ Service ============ -->
+  <Abschnitt id="service" grund="tuerkis" gefasst abstand="kein" titelId="service-titel">
+    <AbschnittsKopf
+      dachzeile={t.service.dachzeile}
+      titel={t.service.titel}
+      text={t.service.text}
+      id="service-titel"
+      anordnung="geteilt"
+    />
+
+    <div class="postfach" data-einblenden>
+      <p class="etikett">{fest('E-Mail-Adresse für Rezepte und Überweisungen')}</p>
+      <a class="postfach__adresse" href={`mailto:${praxis.email.rezepte}`}>
+        <span>{mailLokal}</span><wbr /><span>{mailDomain}</span>
+      </a>
+      <div class="postfach__aktionen">
+        <Knopf href="/service/#anfrage" icon="dokument" iconEnde="pfeil">Formular öffnen</Knopf>
+        <Knopf variante="sekundaer" icon="kopieren" data-kopieren={praxis.email.rezepte} data-kopiert="Adresse kopiert">
+          Adresse kopieren
+        </Knopf>
+        <Pruefen text={praxis.email.pruefenRezepte} />
+      </div>
+    </div>
+
+    <ul class="aktionen">
+      {
+        t.service.karten.map((karte, i) => {
+          const aktion = serviceAktionen[i] ?? { icon: 'dokument' as IconName, link: { label: 'Mehr erfahren', href: '/service/' } };
+          const [linkAnfang, linkEnde] = ohneLetztes(aktion.link.label);
+          return (
+            <li class="aktion" data-einblenden>
+              <span class="aktion__icon" aria-hidden="true">
+                <Icon name={aktion.icon} />
+              </span>
+              <h3 class="aktion__titel">{titelText(karte.titel)}</h3>
+              <p class="aktion__text">{fest(karte.text)}</p>
+              <p class="aktion__fuss">
+                <a class="aktion__link" href={aktion.link.href}>
+                  {fest(linkAnfang)}
+                  <span class="aktion__ende">
+                    {fest(linkEnde)}
+                    <Icon name="pfeil" />
+                  </span>
+                </a>
+              </p>
+            </li>
+          );
+        })
+      }
+    </ul>
+  </Abschnitt>
+
+  <!-- ============ Häufige Fragen ============ -->
+  <Abschnitt id="faq" titelId="faq-titel">
+    <div class="faq">
+      <div class="faq__text">
+        <AbschnittsKopf dachzeile={t.faq.dachzeile} titel={t.faq.titel} text={t.faq.text} id="faq-titel" class="faq__kopf">
+          <a class="textlink" href="/faq/">
+            Alle Fragen und Antworten
+            <Icon name="pfeil" />
+          </a>
+        </AbschnittsKopf>
+      </div>
+      <Akkordeon eintraege={fragen} gruppe="faq-start" />
+    </div>
+  </Abschnitt>
+
+  <!-- ============ Kontakt und Anfahrt ============ -->
+  <Abschnitt id="kontakt" grund="sandtief" titelId="kontakt-titel">
+    <AbschnittsKopf
+      dachzeile={t.kontakt.dachzeile}
+      titel={t.kontakt.titel}
+      text={t.kontakt.text}
+      id="kontakt-titel"
+      anordnung="geteilt"
+    />
+    <div class="haelften haelften--gleich kontakt">
+      <div class="stapel stapel--weit stapel--gestreckt">
+        <KontaktBlock />
+        <div class="reihe">
+          <Knopf href={praxis.telefon.href} icon="telefon">Anrufen: {telefon}</Knopf>
+          <Knopf href="/service/?anliegen=rezept#anfrage" variante="sekundaer" icon="rezept">Rezept anfragen</Knopf>
+        </div>
+      </div>
+      <Lageplan />
+    </div>
+    <ul class="raster-3 wege">
+      {
+        wege.map((weg) => (
+          <li class="weg" data-einblenden>
+            <span class="karte__icon">
+              <Icon name={weg.icon} />
+            </span>
+            <h3 class="titel-4">{titelText(weg.titel)}</h3>
+            <div class="weg__text">
+              {weg.zeilen.map((z) => (
+                <p>
+                  {z.fett && <strong>{fest(z.fett)}: </strong>}
+                  {fest(z.text)}
+                </p>
+              ))}
+            </div>
+            <Pruefen text={weg.pruefen} offen />
+          </li>
+        ))
+      }
+    </ul>
+  </Abschnitt>
+
+  <TerminBand />
+
+  <!-- ============ Praxis-Tafel: Sprechzeiten, Kontakt, Notfall – zuletzt vor der Fußzeile ============ -->
+  <Abschnitt als="div" abstand="kein" class="schluss">
+    <PraxisTafel adressZiel="#kontakt" />
+  </Abschnitt>
+</Basis>
+
+<style>
+  /* ---------- Hero ---------- */
+  .auftakt {
+    padding-block: clamp(1.5rem, 2.8vw, 2.75rem) clamp(3rem, 6vw, 5.5rem);
+  }
+  .auftakt__raster {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: clamp(2.5rem, 7vw, 3rem);
+  }
+  .auftakt__text {
+    display: grid;
+    justify-items: start;
+    align-content: center;
+  }
+  .auftakt__text h1 {
+    max-width: 9.4em;
+  }
+  .auftakt__text .vorspann {
+    margin-top: clamp(1.25rem, 2.4vw, 2rem);
+    max-width: 31em;
+  }
+  .auftakt__aktionen {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 0.9rem;
+    margin-top: clamp(1.6rem, 3vw, 2.5rem);
+  }
+  /* Sprechzeiten: eine leise Zeile direkt unter den Knöpfen (ohne Linie, ohne Kasten), Link zur
+     Wochenübersicht auf /kontakt/. Breit genug (ab 27,5rem): Gruppen nebeneinander, getrennt durch „·“. Bricht die Zeile trotzdem
+     um, liegt der Trenner am Zeilenanfang links außerhalb des Rahmens (overflow: hidden) und
+     verschwindet. Schmaler: zwei Zeilen als kleine Tabelle – Tage links, Zeiten bündig rechts
+     daneben (subgrid). Zeitspannen und Tagesgruppen brechen nie um. */
+  .auftakt__zeiten {
+    container: zeiten / inline-size;
+    justify-self: stretch;
+    margin-top: clamp(0.9rem, 1.8vw, 1.35rem);
+  }
+  .sprechzeit {
+    --trenner: 1.6em;
+    display: inline-flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+    max-width: 100%;
+    min-height: 2.75rem;
+    padding-block: 0.55rem;
+    font-size: var(--fs-mini);
+    line-height: 1.55;
+    color: var(--text-weich);
+    text-decoration: none;
+    text-underline-offset: 0.3em;
+    transition: color var(--dauer) var(--kurve);
+  }
+  .sprechzeit :global(.icon) {
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+    margin-top: 0.22em;
+    color: var(--petrol-700);
+  }
+  .sprechzeit__rahmen {
+    min-width: 0;
+    overflow: hidden;
+  }
+  .sprechzeit__gruppen {
+    display: flex;
+    flex-wrap: wrap;
+    margin-left: calc(-1 * var(--trenner));
+  }
+  .sprechzeit__gruppe {
+    position: relative;
+    min-width: 0;
+    padding-left: var(--trenner);
+  }
+  .sprechzeit__trenner {
+    position: absolute;
+    left: 0;
+    width: var(--trenner);
+    text-align: center;
+    color: var(--sand-600);
+  }
+  .sprechzeit__tage {
+    margin-right: 0.4em;
+    white-space: nowrap;
+    font-weight: 600;
+    color: var(--text);
+    transition: color var(--dauer) var(--kurve);
+  }
+  @container zeiten (max-width: 27.49rem) {
+    .sprechzeit__gruppen {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      column-gap: 0.75em;
+      margin-left: 0;
+    }
+    .sprechzeit__gruppe {
+      display: grid;
+      grid-column: 1 / -1;
+      grid-template-columns: subgrid;
+      padding-left: 0;
+    }
+    .sprechzeit__trenner {
+      display: none;
+    }
+    .sprechzeit__tage {
+      margin-right: 0;
+    }
+  }
+  .sprechzeit:hover,
+  .sprechzeit:hover .sprechzeit__tage {
+    color: var(--akzent);
+  }
+  .sprechzeit:hover .zeit {
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  }
+  .sprechzeit:focus-visible {
+    outline: 3px solid var(--fokus);
+    outline-offset: 0.3rem;
+    border-radius: var(--r-s);
+  }
+  .auftakt__bild {
+    justify-self: center;
+    width: min(100%, 22rem);
+  }
+  @media (max-width: 899px) {
+    .auftakt__bild :global(.foto) {
+      --form: 1;
+    }
+  }
+  @media (max-width: 599px) {
+    .auftakt__aktionen :global(.knopf) {
+      flex: 1 1 100%;
+    }
+  }
+  /* Handy: Bild als flacher Streifen (volle Breite, 150 px) zwischen Überschrift und Einleitung.
+     Die Textspalte löst sich dafür ins Raster auf (display: contents), die Reihenfolge setzt
+     order – im Quelltext bleibt alles wie auf dem Desktop. Die Sprechzeiten bilden den Schluss. */
+  @media (max-width: 599px) {
+    .auftakt__raster {
+      row-gap: 0;
+    }
+    .auftakt__text {
+      display: contents;
+    }
+    .auftakt__text h1 {
+      order: 1;
+      margin-top: 0;
+    }
+    .auftakt__bild {
+      order: 2;
+      width: 100%;
+      margin-top: 1.4rem;
+    }
+    .auftakt__bild :global(.foto-rahmen--echo) {
+      padding: 0;
+    }
+    .auftakt__bild :global(.foto-rahmen--echo)::before {
+      display: none;
+    }
+    .auftakt__bild :global(.foto) {
+      aspect-ratio: auto;
+      height: 150px;
+      border-radius: var(--r-l);
+    }
+    .auftakt__text .vorspann {
+      order: 3;
+      margin-top: 1.4rem;
+    }
+    .auftakt__aktionen {
+      order: 4;
+    }
+    .auftakt__zeiten {
+      order: 5;
+    }
+  }
+  @media (min-width: 900px) {
+    .auftakt__raster {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      column-gap: clamp(2rem, 4.5vw, 5rem);
+      align-items: center;
+    }
+    .auftakt__bild {
+      justify-self: end;
+      width: min(100%, 28rem);
+    }
+  }
+
+  /* ---------- Haltung: Kopf mittig über der Naht, Split bildschirmbreit, Link auf der Achse ---------- */
+  /* Selektoren mit Element und zwei Klassen: schlagen die Stile der Bausteine (Klasse + Attribut) sicher */
+  :global(section.abschnitt.haltung) {
+    padding-bottom: clamp(2rem, 1.5rem + 2vw, 3rem);
+  }
+  :global(.abschnitt.haltung .haltung__kopf) {
+    margin-bottom: clamp(2.25rem, 4.2vw, 3.5rem);
+  }
+  :global(.abschnitt.haltung .haltung__kopf .vorspann) {
+    max-width: 34em;
+  }
+  /* Die Naht des Splits läuft als feine Linie bis zum Link weiter */
+  .haltung__mehr {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .haltung__mehr::before {
+    content: '';
+    width: 1px;
+    height: clamp(1.25rem, 2.6vw, 2rem);
+    background: color-mix(in srgb, var(--petrol-700) 45%, transparent);
+  }
+
+  /* ---------- Team: Text oben in Lesebreite, drei Karten darunter ---------- */
+  .team__kopf {
+    display: grid;
+    gap: 0.5rem 2rem;
+    justify-items: start;
+    margin-bottom: clamp(2.25rem, 4.6vw, 3.75rem);
+  }
+  .team__kopf :global(.team__titel) {
+    margin-bottom: 0;
+    max-width: 40rem;
+  }
+  .team__absatz {
+    max-width: 36em;
+    color: var(--text-weich);
+    font-size: var(--fs-klein);
+    line-height: 1.6;
+    text-wrap: pretty;
+  }
+  @media (min-width: 900px) {
+    .team__kopf {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: end;
+    }
+    .team__link {
+      margin-bottom: -0.55rem; /* Grundlinie auf Höhe der letzten Textzeile */
+    }
+  }
+  .team__karten {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.75rem var(--spalt);
+  }
+  /* Immer senkrecht: Bild oben, Angaben darunter */
+  .team__person {
+    display: block;
+  }
+  .team__angaben {
+    display: grid;
+    justify-items: start;
+    gap: 0.35rem;
+    margin-top: 1.1rem;
+  }
+  /* Schmal: Bild über die volle Breite, quadratischer Bogen statt 4:5 – sonst drei sehr hohe Bilder untereinander */
+  @media (max-width: 639px) {
+    .team__person :global(.foto) {
+      --form: 1;
+    }
+  }
+  .team__name {
+    font-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem);
+    font-weight: 400;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  .team__rolle {
+    color: var(--text-weich);
+    font-size: var(--fs-klein);
+    line-height: 1.4;
+  }
+  .team__angaben :global(.chips) {
+    margin-top: 0.3rem;
+  }
+  @media (min-width: 640px) {
+    .team__karten {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  /* ---------- Leistungen ---------- */
+  .leistungen__fuss {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 2rem;
+    margin-top: clamp(1.75rem, 3vw, 2.5rem);
+  }
+  .leistungen__fuss p {
+    font-size: var(--fs-text);
+  }
+  .leistungen__fuss p a {
+    display: inline-block;
+    padding-block: 0.5rem;
+  }
+
+  /* ---------- Selbstzahler: Text links, Foto rechts ----------
+     Das Foto steht dort, wo früher die Vorschau der Kostenübersicht stand, und ist etwa so groß:
+     ab 1200 px 4:3 (bei 1440 px rund 660 × 490 px), 900–1199 px quadratisch (die Spalte ist
+     schmaler, der Text höher). Darunter steht es über dem Text – der Abschnitt beginnt mit dem
+     Bild und endet mit dem Knopf –, 600–899 px im Format 3:2, auf dem Handy 4:3.
+     Ausschnitt: fokus in fotos.ts (Kopf im oberen Drittel). */
+  .selbstzahler {
+    align-items: center;
+  }
+  .selbstzahler h2 {
+    max-width: 13em;
+  }
+  .selbstzahler__bild :global(.foto) {
+    --form: 4 / 3;
+  }
+  @media (max-width: 899px) {
+    .selbstzahler__bild {
+      order: -1;
+    }
+  }
+  @media (min-width: 600px) and (max-width: 899px) {
+    .selbstzahler__bild :global(.foto) {
+      --form: 3 / 2;
+    }
+  }
+  @media (min-width: 900px) and (max-width: 1199px) {
+    .selbstzahler__bild :global(.foto) {
+      --form: 1;
+    }
+  }
+
+  /* ---------- Service ---------- */
+  .postfach {
+    display: grid;
+    gap: 0.6rem;
+    padding: clamp(1.4rem, 3.2vw, 2.75rem);
+    border-radius: var(--r-l);
+    background: var(--sand-50);
+    box-shadow: var(--schatten-karte);
+  }
+  /* Die Adresse als Schlagzeile – Umbruch nur nach dem @ */
+  .postfach__adresse {
+    display: block;
+    padding-bottom: 0.85rem;
+    border-bottom: 1px solid var(--petrol-700);
+    font-family: var(--schrift-serif);
+    font-size: clamp(1.0625rem, 0.38rem + 3.75vw, 3.375rem);
+    font-weight: 360;
+    line-height: 1.12;
+    letter-spacing: -0.022em;
+    color: var(--blau-900);
+    text-decoration: none;
+    font-variant-numeric: lining-nums;
+  }
+  .postfach__adresse span {
+    white-space: nowrap;
+  }
+  .postfach__adresse:hover {
+    color: var(--petrol-700);
+  }
+  .postfach__aktionen {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 0.9rem;
+    margin-top: 1rem;
+  }
+  /* Schmal: die Adresse steht ohne Karte direkt auf der Türkis-Fläche und nutzt die volle Breite */
+  @media (max-width: 560px) {
+    .postfach {
+      padding: 0;
+      border-radius: 0;
+      background: none;
+      box-shadow: none;
+    }
+    .postfach__adresse {
+      font-size: clamp(min(1.0625rem, 5.4vw), 6.3vw - 0.2rem, 1.75rem);
+    }
+    .postfach__aktionen :global(.knopf) {
+      flex: 1 1 100%;
+    }
+  }
+
+  /* Drei Wege als ruhige Reihe: Icon, Titel, ein Satz, Link – ohne Kartenrahmen, nur feine Linien.
+     Die ganze Spalte ist klickbar (Link mit ::after), ein Tab-Halt je Weg. */
+  .aktionen {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: clamp(1.75rem, 3.6vw, 3rem);
+  }
+  .aktion {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 1.1rem;
+    row-gap: 0.4rem;
+    align-content: start;
+    padding-block: 1.4rem;
+    border-top: 1px solid var(--linie);
+  }
+  .aktion > :not(.aktion__icon) {
+    grid-column: 2;
+  }
+  .aktion__icon {
+    grid-row: 1 / span 3;
+    align-self: start;
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 50%;
+    background: var(--sand-50);
+    color: var(--petrol-700);
+    transition:
+      background-color var(--dauer) var(--kurve),
+      color var(--dauer) var(--kurve);
+  }
+  .aktion__titel {
+    font-size: var(--fs-h4);
+    font-weight: 400;
+    line-height: 1.22;
+    text-wrap: balance;
+    transition: color var(--dauer) var(--kurve);
+  }
+  .aktion__text {
+    max-width: 34em;
+    font-size: var(--fs-klein);
+    line-height: 1.55;
+    color: var(--text-weich);
+    text-wrap: pretty;
+  }
+  .aktion__fuss {
+    margin-top: 0.15rem;
+  }
+  .aktion__link {
+    display: inline-block;
+    padding-block: 0.6rem;
+    min-height: 2.75rem;
+    font-weight: 600;
+    line-height: 1.5;
+    color: var(--akzent);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+    text-underline-offset: 0.3em;
+  }
+  .aktion__ende {
+    white-space: nowrap;
+  }
+  .aktion__ende :global(.icon) {
+    display: inline-block;
+    margin-left: 0.55rem;
+    vertical-align: -0.2em;
+    transition: transform var(--dauer) var(--kurve);
+  }
+  .aktion__link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: var(--r-m);
+  }
+  .aktion__link:focus-visible {
+    outline: none;
+  }
+  .aktion__link:focus-visible::after {
+    outline: 3px solid var(--fokus);
+    outline-offset: 2px;
+  }
+  .aktion:focus-within .aktion__icon {
+    background: var(--petrol-700);
+    color: #fff;
+  }
+  .aktion:focus-within .aktion__titel,
+  .aktion:focus-within .aktion__link {
+    color: var(--akzent-stark);
+    text-decoration-color: currentColor;
+  }
+  @media (hover: hover) {
+    .aktion:hover .aktion__icon {
+      background: var(--petrol-700);
+      color: #fff;
+    }
+    .aktion:hover .aktion__titel,
+    .aktion:hover .aktion__link {
+      color: var(--akzent-stark);
+      text-decoration-color: currentColor;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .aktion:focus-within .aktion__ende :global(.icon) {
+      transform: translateX(3px);
+    }
+  }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .aktion:hover .aktion__ende :global(.icon) {
+      transform: translateX(3px);
+    }
+  }
+  /* Schmal (unter 640 px): Icon neben dem Titel, Text und Link über die volle Breite */
+  @media (max-width: 639px) {
+    .aktion {
+      column-gap: 0.9rem;
+      row-gap: 0.5rem;
+    }
+    .aktion__icon {
+      grid-row: 1;
+      align-self: center;
+      width: 2.75rem;
+      height: 2.75rem;
+    }
+    .aktion__titel {
+      align-self: center;
+    }
+    .aktion > :is(.aktion__text, .aktion__fuss) {
+      grid-column: 1 / -1;
+    }
+  }
+  /* Ab 960 px: drei Spalten nebeneinander, getrennt durch feine senkrechte Linien;
+     Titel, Text und Link stehen über alle drei auf gleicher Höhe (subgrid) */
+  @media (min-width: 960px) {
+    .aktionen {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-rows: auto auto 1fr auto;
+      border-top: 1px solid var(--linie);
+    }
+    .aktion {
+      grid-row: span 4;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: subgrid;
+      row-gap: 0.55rem;
+      padding: clamp(1.6rem, 2.6vw, 2.25rem) clamp(1.25rem, 2.6vw, 2.5rem) 0.5rem;
+      border-top: 0;
+    }
+    .aktion:first-child {
+      padding-left: 0;
+    }
+    .aktion:last-child {
+      padding-right: 0;
+    }
+    .aktion + .aktion {
+      border-left: 1px solid var(--linie);
+    }
+    .aktion > :not(.aktion__icon) {
+      grid-column: 1;
+    }
+    .aktion__icon {
+      grid-row: auto;
+      margin-bottom: 0.6rem;
+    }
+    .aktion__link::after {
+      inset: 0 calc(-1 * clamp(0.5rem, 1vw, 0.75rem));
+    }
+    .aktion:first-child .aktion__link::after {
+      left: -0.5rem;
+    }
+    .aktion:last-child .aktion__link::after {
+      right: -0.5rem;
+    }
+  }
+
+  /* ---------- Häufige Fragen ---------- */
+  .faq {
+    display: grid;
+    gap: clamp(1.5rem, 5vw, 5rem);
+    align-items: start;
+  }
+  .faq :global(.faq__kopf) {
+    margin-bottom: 0;
+  }
+  @media (min-width: 960px) {
+    .faq {
+      grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+    }
+    .faq__text {
+      position: sticky;
+      top: calc(var(--kopf-h) + 2rem);
+    }
+  }
+
+  /* ---------- Kontakt und Anfahrt ---------- */
+  .kontakt {
+    align-items: start;
+  }
+  /* Mobil wie im Auftakt: Knöpfe über die volle Breite */
+  @media (max-width: 599px) {
+    .kontakt .reihe :global(.knopf) {
+      flex: 1 1 100%;
+    }
+  }
+  .wege {
+    margin-top: clamp(2.5rem, 5vw, 4rem);
+    padding-top: clamp(1.75rem, 3vw, 2.5rem);
+    border-top: 1px solid var(--linie);
+  }
+  .weg {
+    display: grid;
+    align-content: start;
+    justify-items: start;
+    gap: 0.6rem;
+  }
+  .weg :global(.karte__icon) {
+    background: var(--sand-50);
+  }
+  .weg__text {
+    display: grid;
+    gap: 0.45rem;
+    font-size: var(--fs-klein);
+    line-height: 1.5;
+    color: var(--text-weich);
+    max-width: 30em;
+    text-wrap: pretty;
+  }
+  .weg__text strong {
+    color: var(--text);
+    font-weight: 650;
+  }
+  /* Bis zur Dreiteilung (860 px): Icon links wie bei den Service-Wegen – kürzer und ruhiger */
+  @media (min-width: 640px) and (max-width: 859px) {
+    .weg {
+      grid-template-columns: auto minmax(0, 1fr);
+      column-gap: 1.25rem;
+      row-gap: 0.5rem;
+    }
+    .weg > :global(:not(.karte__icon)) {
+      grid-column: 2;
+    }
+    .weg > :global(.karte__icon) {
+      grid-row: 1 / span 3;
+    }
+  }
+
+  /* ---------- Praxis-Tafel als Abschluss vor der Fußzeile ---------- */
+  :global(div.abschnitt.schluss) {
+    padding-block: var(--abschnitt-klein) clamp(3rem, 2rem + 4vw, 5.5rem);
+  }
+</style>

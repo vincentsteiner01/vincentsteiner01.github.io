@@ -1,0 +1,55 @@
+---
+/**
+ * GinkgoSprite – unsichtbare SVG-Vorlagen, einmal pro Seite (steht im Layout Basis).
+ * Stellt die Ginkgo-Zeichnungen bereit, auf die andere Bausteine per <use> verweisen:
+ *   #ginkgo-linie        feine Linienzeichnung mit Adern (Platzhalter im Baustein Foto, Dekor)
+ *   #ginkgo-linie-ruhig  dieselbe Zeichnung mit weniger Adern (kleine Flächen)
+ *   #ginkgo-marke        zweifarbige Kleinform; Farben über --marke-a, --marke-b, --marke-stiel
+ */
+import { blatt, blattRuhig, blattMarke, blattViewBox, markeViewBox } from '../lib/ginkgo';
+---
+
+<svg class="ginkgo-sprite" width="0" height="0" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="ginkgo-linie" viewBox={blattViewBox}>
+      <path class="gk-adern" d={blatt.adern}></path>
+      <path class="gk-umriss" d={blatt.umriss}></path>
+      <path class="gk-stiel" d={blatt.stiel}></path>
+    </symbol>
+    <symbol id="ginkgo-linie-ruhig" viewBox={blattViewBox}>
+      <path class="gk-adern" d={blattRuhig.adern}></path>
+      <path class="gk-umriss" d={blattRuhig.umriss}></path>
+      <path class="gk-stiel" d={blattRuhig.stiel}></path>
+    </symbol>
+    <symbol id="ginkgo-marke" viewBox={markeViewBox}>
+      <path d={blattMarke.haelfteA} fill="var(--marke-a, #14263f)"></path>
+      <path d={blattMarke.haelfteB} fill="var(--marke-b, #1f7f80)"></path>
+      <path d={blattMarke.stiel} fill="none" stroke="var(--marke-stiel, var(--marke-a, #14263f))" stroke-width="15" stroke-linecap="round"></path>
+    </symbol>
+  </defs>
+</svg>
+
+<style is:global>
+  .ginkgo-sprite {
+    position: absolute;
+  }
+  .gk-umriss,
+  .gk-adern,
+  .gk-stiel {
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .gk-umriss {
+    stroke-width: 1.3px;
+  }
+  .gk-adern {
+    stroke-width: 0.8px;
+    opacity: 0.7;
+  }
+  .gk-stiel {
+    stroke-width: 2px;
+  }
+</style>

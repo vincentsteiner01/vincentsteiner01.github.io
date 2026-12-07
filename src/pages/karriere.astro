@@ -1,0 +1,477 @@
+---
+/**
+ * Karriere (/karriere/) – steht bewusst nur in der Fußzeile.
+ * Texte: src/inhalte/karriere.ts · Adresse und E-Mail: src/data/praxis.ts
+ *
+ * Aufbau: SeitenKopf → Einleitung mit Teamfoto → Stellen als Karten →
+ * Vorteile als Raster → Bewerbung (E-Mail und Post).
+ * Die Seite endet mit der Bewerbung statt mit dem TerminBand – das Band
+ * richtet sich an Patientinnen und Patienten.
+ */
+import Basis from '../layouts/Basis.astro';
+import SeitenKopf from '../components/SeitenKopf.astro';
+import Abschnitt from '../components/Abschnitt.astro';
+import AbschnittsKopf from '../components/AbschnittsKopf.astro';
+import Foto from '../components/Foto.astro';
+import Knopf from '../components/Knopf.astro';
+import Chip from '../components/Chip.astro';
+import Pruefen from '../components/Pruefen.astro';
+import Icon from '../components/Icon.astro';
+
+import { praxis } from '../data/praxis';
+import { fotos } from '../data/fotos';
+import { seitenSchema, brotkrumenSchema } from '../lib/schema';
+import { fest, geschuetzt, mailTeile, titelText } from '../lib/text';
+import { karriere as k } from '../inhalte/karriere';
+
+const krumen = [{ titel: 'Karriere' }];
+/* SEO/GEO 25.11.2026: Seitenknoten (WebPage); kein JobPosting, solange Stellen mit Beginn und Frist nicht bestätigt sind */
+const schema = [
+  seitenSchema({ pfad: '/karriere/', name: k.seo.title, beschreibung: k.seo.description }),
+  ...brotkrumenSchema([
+    { titel: 'Startseite', href: '/' },
+    { titel: 'Karriere', href: '/karriere/' },
+  ]),
+];
+
+/*
+ * Umbruchschutz ohne Eingriff in den Wortlaut: fest() aus lib/text.ts hält „(m/w/d)“,
+ * „E-Mail“, „U-Bahn“ in einer Zeile (reiner Text, kein set:html);
+ * titelText() setzt in Überschriften zusätzlich weiche Trennstellen an Wortfugen
+ * („Fach­angestellte“).
+ */
+
+/* Bewerbung: Die ersten beiden Absätze beschreiben den Weg, die übrigen sind Hinweise zum Umgang mit den Unterlagen. */
+const bewerbungWeg = k.bewerbung.text.slice(0, 2);
+const bewerbungHinweise = k.bewerbung.text.slice(2);
+
+const { adresse, email } = praxis;
+const [mailLokal, mailDomain] = mailTeile(email.allgemein);
+const mailto = `mailto:${email.allgemein}?subject=Bewerbung`;
+---
+
+<Basis titel={k.seo.title} beschreibung={k.seo.description} schema={schema}>
+  <SeitenKopf
+    brotkrumen={krumen}
+    dachzeile={k.kopf.dachzeile}
+    titel={k.kopf.titel}
+    betonung="unserer Praxis"
+    text={k.kopf.text}
+  >
+    <Knopf href="#stellen" iconEnde="pfeil-unten">Stellen ansehen</Knopf>
+    <Knopf href="#bewerbung" variante="sekundaer">{k.bewerbung.titel}</Knopf>
+  </SeitenKopf>
+
+  <!-- ============ Einleitung ============ -->
+  <Abschnitt grund="hell" label="Die Praxis als Arbeitsplatz">
+    <div class="einleitung">
+      <div class="einleitung__text">
+        {k.einleitung.map((absatz) => <p>{fest(absatz)}</p>)}
+      </div>
+      <div class="einleitung__bild" data-einblenden>
+        <Foto format="quer" bild={fotos.karriere} groessen="(min-width: 900px) 34rem, min(34rem, 100vw - 2.5rem)" />
+      </div>
+    </div>
+  </Abschnitt>
+
+  <!-- ============ Stellen ============ -->
+  <Abschnitt id="stellen" titelId="stellen-titel">
+    <AbschnittsKopf dachzeile={k.stellenKopf.dachzeile} titel={k.stellenKopf.titel} id="stellen-titel" />
+    <div class="stellen">
+      {
+        k.stellen.map((stelle, i) => (
+          <article class="karte stelle" aria-labelledby={`stelle-${i + 1}-titel`} data-einblenden>
+            <header class="stelle__kopf">
+              <h3 id={`stelle-${i + 1}-titel`} class="titel-3">
+                {titelText(stelle.titel)}
+              </h3>
+              <div class="chips">
+                <Chip ton="tuerkis">{stelle.umfang}</Chip>
+              </div>
+            </header>
+
+            <div class="stelle__text">
+              {stelle.text.map((absatz) => (
+                <p>{fest(absatz)}</p>
+              ))}
+            </div>
+
+            <div class="stelle__listen">
+              <div class="stelle__liste">
+                <h4 class="etikett">Ihre Aufgaben</h4>
+                <ul class="strich-liste">
+                  {stelle.aufgaben.map((punkt) => (
+                    <li>{fest(punkt)}</li>
+                  ))}
+                </ul>
+              </div>
+              <div class="stelle__liste">
+                <h4 class="etikett">Ihr Profil</h4>
+                <ul class="haken-liste">
+                  {stelle.profil.map((punkt) => (
+                    <li>{fest(punkt)}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            <p class="stelle__fuss">
+              <a class="textlink" href="#bewerbung">
+                {k.bewerbung.titel}
+                <Icon name="pfeil-unten" />
+              </a>
+            </p>
+            <Pruefen text={stelle.pruefen} offen class="stelle__pruefen" />
+          </article>
+        ))
+      }
+    </div>
+  </Abschnitt>
+
+  <!-- ============ Vorteile ============ -->
+  <Abschnitt id="vorteile" grund="sandtief" titelId="vorteile-titel">
+    <AbschnittsKopf dachzeile="Vorteile" titel="Was Sie bei uns erwartet" id="vorteile-titel" />
+    <ul class="vorteile">
+      {
+        k.vorteile.map((vorteil) => (
+          <li class="vorteil" data-einblenden>
+            <h3 class="titel-4">{titelText(vorteil.titel)}</h3>
+            <p>{fest(vorteil.text)}</p>
+          </li>
+        ))
+      }
+    </ul>
+  </Abschnitt>
+
+  <!-- ============ Bewerbung ============ -->
+  <Abschnitt id="bewerbung" grund="tuerkis" titelId="bewerbung-titel">
+    <div class="bewerbung">
+      <div class="bewerbung__text">
+        <p class="dachzeile">Bewerbung</p>
+        <h2 id="bewerbung-titel">{titelText(k.bewerbung.titel)}</h2>
+        <div class="bewerbung__absaetze">
+          {bewerbungWeg.map((absatz) => <p>{fest(absatz)}</p>)}
+        </div>
+      </div>
+
+      <div class="karte karte--schatten bewerbung__wege">
+        <div class="bewerbung__weg">
+          <h3 class="etikett">Per E-Mail</h3>
+          <a class="bewerbung__adresse" href={mailto}>
+            <span>{mailLokal}</span><wbr /><span>{mailDomain}</span>
+          </a>
+          <div class="bewerbung__aktionen">
+            <Knopf href={mailto} icon="mail">E-Mail schreiben</Knopf>
+            <Knopf variante="sekundaer" icon="kopieren" data-kopieren={email.allgemein} data-kopiert="Adresse kopiert">
+              Adresse kopieren
+            </Knopf>
+          </div>
+        </div>
+        <div class="bewerbung__weg">
+          <h3 class="etikett">Per Post</h3>
+          <address>
+            <span>{praxis.name}</span>
+            <span>{geschuetzt(adresse.strasse)}</span>
+            <span>{adresse.plz}&nbsp;{adresse.ort}</span>
+          </address>
+        </div>
+      </div>
+
+      {
+        bewerbungHinweise.length > 0 && (
+          <div class="bewerbung__hinweise">
+            <span class="bewerbung__schloss">
+              <Icon name="schloss" />
+            </span>
+            <div class="bewerbung__hinweistext">
+              {bewerbungHinweise.map((absatz) => (
+                <p>{fest(absatz)}</p>
+              ))}
+            </div>
+            <a class="textlink" href="/datenschutz/#bewerbungen">
+              Zur Datenschutzerklärung
+              <Icon name="pfeil" />
+            </a>
+          </div>
+        )
+      }
+      <Pruefen text={k.bewerbung.pruefen} offen class="bewerbung__pruefen" />
+    </div>
+  </Abschnitt>
+</Basis>
+
+<style>
+  /* ---------- Einleitung ---------- */
+  .einleitung {
+    display: grid;
+    gap: clamp(2rem, 5vw, 5rem);
+    align-items: center;
+  }
+  .einleitung__text {
+    display: grid;
+    gap: 1.1rem;
+    max-width: 33em;
+    text-wrap: pretty;
+  }
+  .einleitung__bild {
+    width: min(100%, 34rem);
+  }
+  @media (min-width: 900px) {
+    .einleitung {
+      grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+    }
+    .einleitung__bild {
+      justify-self: end;
+    }
+  }
+
+  /* ---------- Stellen ---------- */
+  .stellen {
+    display: grid;
+    gap: clamp(1.25rem, 2.2vw, 2rem);
+  }
+  .stelle {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+    padding: clamp(1.4rem, 3.6vw, 3rem);
+  }
+  .stelle__kopf {
+    display: grid;
+    gap: 0.9rem;
+    justify-items: start;
+  }
+  .stelle__kopf h3 {
+    max-width: 17em;
+  }
+  .stelle__text {
+    display: grid;
+    gap: 0.9rem;
+    max-width: 36em;
+    color: var(--text-weich);
+    text-wrap: pretty;
+  }
+  .stelle__listen {
+    display: grid;
+    gap: 1.75rem var(--spalt);
+    align-content: start;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--linie);
+  }
+  .stelle__liste {
+    display: grid;
+    gap: 0.9rem;
+    align-content: start;
+  }
+  .stelle__liste ul {
+    font-size: var(--fs-klein);
+    max-width: 38em;
+  }
+  .stelle :global(.stelle__pruefen) {
+    margin-top: 0;
+    padding-top: 1.25rem;
+    border-top: 1px dotted var(--ocker);
+  }
+  /* Mittlere Breiten: Aufgaben und Profil nebeneinander unter dem Text */
+  @media (min-width: 700px) and (max-width: 1039px) {
+    .stelle__listen {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: clamp(1.5rem, 4vw, 3rem);
+    }
+  }
+  /* Breit: Text links, Listen rechts – getrennt durch eine Haarlinie.
+     Der Link folgt direkt auf den Text (Lesefluss); ist die Listenspalte länger,
+     bleibt der Rest unter dem Link frei – kein Loch mitten in der Spalte.
+     Die Prüf-Notiz (nur im Entwurf) landet in einer eigenen, impliziten Zeile;
+     ohne sie entsteht unten kein zusätzlicher Abstand. */
+  @media (min-width: 1040px) {
+    .stelle {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+      grid-template-rows: auto auto 1fr;
+      column-gap: 0;
+      row-gap: 1.5rem;
+    }
+    .stelle__kopf,
+    .stelle__text,
+    .stelle__fuss {
+      grid-column: 1;
+      padding-right: clamp(2rem, 4vw, 4rem);
+    }
+    .stelle__fuss {
+      align-self: start;
+    }
+    .stelle :global(.stelle__pruefen) {
+      grid-column: 1 / -1;
+    }
+    .stelle__listen {
+      grid-column: 2;
+      grid-row: 1 / span 3;
+      gap: 2rem;
+      padding-top: 0;
+      padding-left: clamp(2rem, 4vw, 4rem);
+      border-top: 0;
+      border-left: 1px solid var(--linie);
+    }
+  }
+
+  /* ---------- Vorteile ---------- */
+  .vorteile {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.75rem var(--spalt);
+  }
+  .vorteil {
+    display: grid;
+    align-content: start;
+    gap: 0.6rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--text);
+  }
+  .vorteil p {
+    max-width: 34em;
+    font-size: var(--fs-klein);
+    line-height: 1.55;
+    color: var(--text-weich);
+    text-wrap: pretty;
+  }
+  @media (min-width: 700px) {
+    .vorteile {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 2.5rem clamp(2rem, 5vw, 5rem);
+    }
+  }
+
+  /* ---------- Bewerbung ---------- */
+  .bewerbung {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(2rem, 4vw, 3rem) clamp(2rem, 5vw, 5rem);
+    align-items: start;
+  }
+  .bewerbung__text {
+    display: grid;
+    gap: clamp(1rem, 1.8vw, 1.4rem);
+  }
+  .bewerbung__absaetze {
+    display: grid;
+    gap: 1rem;
+    max-width: 33em;
+    margin-top: 0.4rem;
+    text-wrap: pretty;
+  }
+  .bewerbung__wege {
+    container-type: inline-size;
+    gap: 0;
+    padding: clamp(1.4rem, 3vw, 2.5rem);
+    background: var(--sand-50);
+  }
+  .bewerbung__weg {
+    display: grid;
+    gap: 0.6rem;
+  }
+  .bewerbung__weg + .bewerbung__weg {
+    margin-top: 1.6rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--linie);
+  }
+  /* Die Adresse als kleine Schlagzeile: passt sich der Kartenbreite an, Umbruch nur nach dem @ */
+  .bewerbung__adresse {
+    font-family: var(--schrift-serif);
+    font-size: clamp(1.0625rem, 5.8cqi, 1.75rem);
+    font-weight: 380;
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+    font-variant-numeric: lining-nums;
+    color: var(--blau-900);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--petrol-700) 55%, transparent);
+    text-underline-offset: 0.28em;
+  }
+  /* Klickfläche mindestens 44 px hoch, auch wenn die Adresse klein gesetzt ist */
+  .bewerbung__adresse {
+    display: inline-block;
+    justify-self: start;
+    min-height: 2.75rem;
+    padding-block: 0.45rem;
+  }
+  .bewerbung__adresse span {
+    white-space: nowrap;
+  }
+  .bewerbung__adresse:hover {
+    color: var(--petrol-700);
+    text-decoration-color: currentColor;
+  }
+  .bewerbung__aktionen {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 0.9rem;
+    margin-top: 0.5rem;
+  }
+  .bewerbung__weg address {
+    font-size: 1.1875rem;
+    line-height: 1.45;
+  }
+  /* Eine Zeile je Angabe; bricht der Praxisname um, rückt die Fortsetzung ein –
+     so sieht sie nicht wie eine eigene Adresszeile aus */
+  .bewerbung__weg address span {
+    display: block;
+    padding-left: 1em;
+    text-indent: -1em;
+  }
+  .bewerbung__hinweise {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 1rem;
+    row-gap: 0.5rem;
+    align-items: start;
+    padding-top: clamp(1.5rem, 3vw, 2.25rem);
+    border-top: 1px solid var(--linie);
+  }
+  .bewerbung__schloss {
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 50%;
+    background: var(--sand-50);
+    color: var(--petrol-800);
+  }
+  .bewerbung__hinweistext {
+    display: grid;
+    gap: 0.9rem var(--spalt);
+    font-size: var(--fs-klein);
+    line-height: 1.55;
+    color: var(--blau-500);
+    text-wrap: pretty;
+  }
+  .bewerbung__hinweistext p {
+    max-width: 38em;
+  }
+  .bewerbung__hinweise .textlink {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .bewerbung :global(.bewerbung__pruefen) {
+    margin-top: 0;
+  }
+  @media (max-width: 560px) {
+    .bewerbung__aktionen :global(.knopf) {
+      flex: 1 1 100%;
+    }
+  }
+  @media (min-width: 860px) {
+    .bewerbung__hinweistext {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: clamp(2rem, 4vw, 4rem);
+    }
+  }
+  @media (min-width: 960px) {
+    .bewerbung {
+      grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+    }
+    .bewerbung__hinweise,
+    .bewerbung :global(.bewerbung__pruefen) {
+      grid-column: 1 / -1;
+    }
+  }
+</style>

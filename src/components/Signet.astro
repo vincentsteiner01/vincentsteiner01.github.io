@@ -1,0 +1,74 @@
+---
+/**
+ * Signet – das Praxiszeichen „Linie“: Ginkgoblatt als feine Zeichnung im Kreisring.
+ *
+ * Varianten:
+ *   standard      Ring Dunkelblau, Blatt Petrol (ab ca. 40 px)
+ *   klein         Kleinform ohne Adern, kräftigere Linie (bis ca. 40 px)
+ *   invers        für dunklen Grund: Ring Sand, Blatt Türkis
+ *   invers-klein  Kleinform für dunklen Grund
+ *   mono          einfarbig in der aktuellen Textfarbe
+ *
+ * <Signet />                                   dekorativ, 3rem
+ * <Signet variante="invers" groesse="3.5rem" />
+ * <Signet titel="Internistische Hausarztpraxis Fuhlsbüttel" />   mit Alternativtext
+ */
+interface Props {
+  variante?: 'standard' | 'klein' | 'invers' | 'invers-klein' | 'mono';
+  /** CSS-Länge für Breite und Höhe. Ohne Angabe 3rem bzw. die CSS-Variable --signet-groesse */
+  groesse?: string;
+  /** Alternativtext; ohne Angabe ist das Signet dekorativ */
+  titel?: string;
+  class?: string;
+}
+const { variante = 'standard', groesse, titel, class: klasse } = Astro.props;
+
+const klein = variante === 'klein' || variante === 'invers-klein';
+const invers = variante === 'invers' || variante === 'invers-klein';
+const ring = variante === 'mono' ? 'currentColor' : invers ? '#F6F0E6' : '#14263F';
+const blatt = variante === 'mono' ? 'currentColor' : invers ? '#3FA7A3' : '#1F7F80';
+---
+
+<svg
+  class:list={['signet', klasse]}
+  viewBox="0 0 120 120"
+  style={groesse ? `--signet-groesse:${groesse}` : undefined}
+  fill="none"
+  stroke-width={klein ? 5 : 3.2}
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  role={titel ? 'img' : undefined}
+  aria-label={titel}
+  aria-hidden={titel ? undefined : 'true'}
+  focusable="false"
+>
+  {
+    klein ? (
+      <>
+        <circle stroke={ring} cx="60" cy="60" r="51" />
+        <g stroke={blatt}>
+          <path d="M58.9,78.4C51.6,72.7 35.4,66.8 23.8,63.5C20.8,62.6 19,60.3 20.5,57.5C24.1,50.9 27.8,45.8 34,41.5C41,36.8 47.8,34.7 56.2,34.2C59,34 61.6,44.1 61.7,51.6C63.4,44.3 68,35.2 70.7,35.9C78.7,38.2 84.9,41.6 90.7,47.6C95.5,52.6 97.7,57.8 99.9,64.3C100.9,67.3 98.7,69.2 95.5,69.6C83.5,71.1 67.3,74.3 58.9,78.4Z" />
+          <path d="M58.9,78.4C57.7,89.5 58.6,104 60,114.4" />
+        </g>
+      </>
+    ) : (
+      <>
+        <path stroke={ring} d="M65.1,111.7A52,52 0 1 0 54.1,111.7" />
+        <g stroke={blatt}>
+          <path d="M59.3,77C51.5,68.9 36.5,62.6 22.6,59.1C19.7,58.4 18,56.2 19.6,53.6C22.3,48.9 23.2,43 28.4,41.4C30.6,36.6 35.3,33 40.6,33.1C44.4,29 50,29.6 55.5,29.2C59.4,28.9 61.6,39.4 62,49.6C64.5,39.7 69.1,30.3 72.8,31.4C79.5,33.4 86.7,34.5 89.7,40.7C97.7,43 98.6,52.7 101.6,60.3C102.7,63.2 100.4,64.9 97.3,65.4C83.2,67.4 68.6,70.7 59.3,77Z" />
+          <path d="M48,62.5Q40.9,53.5 33.5,47.4M55.8,60.5Q53.2,48.5 49.1,39.1M66,61.6Q71.2,49.7 77.3,40.9M73.1,64.8Q81.2,57.6 89.2,53.2" />
+          <path d="M59.3,77C58,89.2 58.2,104 60,115.5" />
+        </g>
+      </>
+    )
+  }
+</svg>
+
+<style>
+  .signet {
+    display: block;
+    flex: none;
+    width: var(--signet-groesse, 3rem);
+    height: var(--signet-groesse, 3rem);
+  }
+</style>

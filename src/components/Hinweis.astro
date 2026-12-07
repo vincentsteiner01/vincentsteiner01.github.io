@@ -1,0 +1,63 @@
+---
+/**
+ * Hinweis – ruhige Hinweisbox mit Icon.
+ *
+ * Arten: info (Türkis) · warnung (Ocker) · notfall (Sand mit Ziegel-Akzent)
+ *        erfolg · fehler (für Formular-Rückmeldungen)
+ * Größe: normal · gross (mehr Innenabstand, Titel in Serif, Text in Lesegröße,
+ *        Icon mobil über dem Text – für längere Hinweise mit Liste)
+ *
+ * <Hinweis art="info" titel="Gut zu wissen">Bitte bringen Sie Ihren Impfpass mit.</Hinweis>
+ * <Hinweis art="notfall" titel="Im Notfall">Wählen Sie die <a href="tel:112">112</a>.</Hinweis>
+ * <Hinweis art="fehler" rolle="alert">Bitte prüfen Sie die markierten Felder.</Hinweis>
+ * <Hinweis titel="Hinweise zur Abrechnung" ebene="h3" groesse="gross"><ul class="strich-liste">…</ul></Hinweis>
+ *
+ * Titel und Text laufen durch fest() (kein Umbruch in „E-Mail“, „116 117“ …).
+ */
+import Icon from './Icon.astro';
+import type { IconName } from '../lib/icons';
+import { fest, festHtml } from '../lib/text';
+
+interface Props {
+  art?: 'info' | 'warnung' | 'notfall' | 'erfolg' | 'fehler';
+  titel?: string;
+  /** Überschriften-Ebene des Titels, Standard p (keine Überschrift) */
+  ebene?: 'p' | 'h2' | 'h3' | 'h4';
+  /** ARIA-Rolle, z. B. "alert" oder "status" für Formular-Rückmeldungen */
+  rolle?: 'note' | 'alert' | 'status';
+  icon?: IconName;
+  groesse?: 'normal' | 'gross';
+  class?: string;
+  [attribut: string]: unknown;
+}
+const {
+  art = 'info',
+  titel,
+  ebene: Titel = 'p',
+  rolle = 'note',
+  icon,
+  groesse = 'normal',
+  class: klasse,
+  ...rest
+} = Astro.props;
+const icons: Record<string, IconName> = {
+  info: 'info',
+  warnung: 'warnung',
+  notfall: 'warnung',
+  erfolg: 'haken',
+  fehler: 'warnung',
+};
+const inhalt = Astro.slots.has('default') ? festHtml(await Astro.slots.render('default')) : '';
+---
+
+<div
+  class:list={['hinweis', art !== 'info' && `hinweis--${art}`, groesse === 'gross' && 'hinweis--gross', klasse]}
+  role={rolle}
+  {...rest}
+>
+  <span class="hinweis__icon"><Icon name={icon ?? icons[art]} /></span>
+  <div class="hinweis__inhalt">
+    {titel && <Titel class="hinweis__titel">{fest(titel)}</Titel>}
+    <Fragment set:html={inhalt} />
+  </div>
+</div>

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-labelledby="signet-klein-titel"
+     fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+  <title id="signet-klein-titel">Signet der Internistischen Hausarztpraxis Fuhlsbüttel (Kleinform bis 32 px)</title>
+
+  <!-- Kleinform für Favicon und Darstellungen bis 32 px:
+       kräftigere Linie, geschlossener Ring, Blatt ohne Adern und ohne Randbögen -->
+  <circle stroke="#14263F" cx="60" cy="60" r="51"/>
+
+  <g stroke="#1F7F80">
+    <!-- Blattspreite -->
+    <path d="M58.9,78.4
+             C51.6,72.7 35.4,66.8 23.8,63.5
+             C20.8,62.6 19,60.3 20.5,57.5
+             C24.1,50.9 27.8,45.8 34,41.5
+             C41,36.8 47.8,34.7 56.2,34.2
+             C59,34 61.6,44.1 61.7,51.6
+             C63.4,44.3 68,35.2 70.7,35.9
+             C78.7,38.2 84.9,41.6 90.7,47.6
+             C95.5,52.6 97.7,57.8 99.9,64.3
+             C100.9,67.3 98.7,69.2 95.5,69.6
+             C83.5,71.1 67.3,74.3 58.9,78.4Z"/>
+    <!-- Stiel -->
+    <path d="M58.9,78.4 C57.7,89.5 58.6,104 60,114.4"/>
+  </g>
+</svg>

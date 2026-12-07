@@ -1,0 +1,1091 @@
+---
+/**
+ * ServicePille – schwebendes Service-Dock unten rechts (ab 600 px; darunter bleibt die
+ * mobile Aktionsleiste): fünf Icon-Knöpfe in einer dunkelblauen Pille mit Beschriftung
+ * beim Überfahren oder Fokussieren (auf Touch-Geräten steht ein kurzes Wort unter dem Icon).
+ *
+ *   Termin vereinbaren · Rezept anfragen · Überweisung anfragen · Befund senden · Nachricht schreiben
+ *
+ * Ohne JavaScript sind es Links: Termin → /kontakt/#termin, die übrigen → /service/?anliegen=…#anfrage.
+ * Mit JavaScript öffnet ein Klick einen Dialog (<dialog>, showModal) statt die Seite zu wechseln:
+ *   Termin   Anruf groß, heute und die Woche (Sprechzeiten, „Heute“ aus seite.ts), Akutsprechstunde,
+ *            „Online buchen“ nur mit praxis.terminUrl, Link zu /kontakt/#termin.
+ *   Anfrage  der Baustein AnfrageFormular mit vorgewähltem Anliegen (rezept · ueberweisung · befund ·
+ *            sonstiges); Erfolg und Fehler erscheinen im Dialog. Titel und Zeichen folgen dem Anliegen.
+ * Dialog: Escape und „Schließen“ schließen; ein Klick daneben nur, solange nichts eingetragen ist.
+ * Seite dahinter scrollt nicht, der Fokus kehrt zum Knopf zurück.
+ *
+ * Steht im Layout Basis – auf /service/ (und darunter) nie, dort ist das Formular schon auf der Seite.
+ * Abschalten: <Basis servicePille={false}>. Bereiche mit data-leiste-weicht verdeckt sie nicht
+ * (sie gleitet weg, solange so ein Bereich im Bild ist; ohne Skript bleibt sie auf solchen Seiten aus).
+ * Die Fußzeile bekommt unten Platz, damit die Pille am Seitenende nichts verdeckt.
+ *
+ * <ServicePille />
+ * id   Präfix für die ids der Dialoge (Standard „service-pille“)
+ */
+import Icon from './Icon.astro';
+import Knopf from './Knopf.astro';
+import Pruefen from './Pruefen.astro';
+import Sprechzeiten from './Sprechzeiten.astro';
+import AnfrageFormular from './AnfrageFormular.astro';
+import type { IconName } from '../lib/icons';
+
+import { praxis, sprechzeitenHinweise, DACHZEILEN } from '../data/praxis';
+import { service } from '../inhalte/service';
+import { heuteDaten, wochenSaetze } from '../lib/zeiten';
+import { BLATT_BOX, blattViewBox } from '../lib/ginkgo';
+import { fest, geschuetzt, titelText } from '../lib/text';
+
+interface Props {
+  id?: string;
+}
+const { id = 'service-pille' } = Astro.props;
+
+type Ziel = 'termin' | 'rezept' | 'ueberweisung' | 'befund' | 'sonstiges';
+interface Eintrag {
+  ziel: Ziel;
+  icon: IconName;
+  /** Beschriftung (Tooltip, Name für Screenreader, Dialogtitel) */
+  label: string;
+  /** kurzes Wort unter dem Icon auf Touch-Geräten */
+  kurz: string;
+  href: string;
+}
+const eintraege: Eintrag[] = [
+  { ziel: 'termin', icon: 'kalender', label: 'Termin vereinbaren', kurz: 'Termin', href: '/kontakt/#termin' },
+  { ziel: 'rezept', icon: 'rezept', label: 'Rezept anfragen', kurz: 'Rezept', href: '/service/?anliegen=rezept#anfrage' },
+  {
+    ziel: 'ueberweisung',
+    icon: 'route',
+    label: 'Überweisung anfragen',
+    kurz: 'Überweisung',
+    href: '/service/?anliegen=ueberweisung#anfrage',
+  },
+  { ziel: 'befund', icon: 'upload', label: 'Befund senden', kurz: 'Befund', href: '/service/?anliegen=befund#anfrage' },
+  {
+    ziel: 'sonstiges',
+    icon: 'dokument',
+    label: 'Nachricht schreiben',
+    kurz: 'Nachricht',
+    href: '/service/?anliegen=sonstiges#anfrage',
+  },
+];
+const anfragen = eintraege.filter((e) => e.ziel !== 'termin');
+
+const f = service.formular;
+const terminTitel = service.termin.titel;
+/* Titel des Anfrage-Dialogs je Anliegen ('' = noch keins gewählt) */
+const anfrageTitel: Record<string, string> = {
+  '': titelText(f.titel),
+  ...Object.fromEntries(anfragen.map((e) => [e.ziel, titelText(e.label)])),
+};
+
+const onlineUrl: string = praxis.terminUrl;
+const saetze = wochenSaetze();
+const { akut } = sprechzeitenHinweise;
+const ids = {
+  termin: `${id}-termin`,
+  anfrage: `${id}-anfrage`,
+};
+---
+
+<nav
+  class="pille auf-dunkel"
+  aria-label="Service"
+  data-service-pille
+  data-dialog-termin={ids.termin}
+  data-dialog-anfrage={ids.anfrage}
+>
+  <span class="pille__wort" aria-hidden="true">Service</span>
+  <ul class="pille__liste">
+    {
+      eintraege.map((e) => (
+        <li class="pille__eintrag">
+          <a class="pille__knopf" href={e.href} data-pille-ziel={e.ziel}>
+            <Icon name={e.icon} />
+            <span class="pille__tipp">{fest(e.label)}</span>
+            <span class="pille__kurz" aria-hidden="true">
+              {fest(e.kurz)}
+            </span>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</nav>
+
+<!-- ============ Dialog: Termin ============ -->
+<dialog class="pille-dialog" id={ids.termin} aria-labelledby={`${ids.termin}-titel`} data-pille-dialog="termin">
+  <div class="pille-dialog__rahmen">
+    <div class="pille-dialog__kopf">
+      <span class="pille-dialog__icon"><Icon name="kalender" /></span>
+      <div class="pille-dialog__titelblock">
+        {DACHZEILEN && <p class="pille-dialog__dachzeile">Telefon und Sprechzeiten</p>}
+        <h2 class="pille-dialog__titel" id={`${ids.termin}-titel`} tabindex="-1">{titelText(terminTitel)}</h2>
+      </div>
+      <button type="button" class="pille-dialog__zu" data-dialog-schliessen>
+        <Icon name="schliessen" />
+        <span class="nur-vorlesen">Schließen</span>
+      </button>
+    </div>
+
+    <div class="pille-dialog__inhalt" data-dialog-inhalt>
+      <p class="pille-dialog__vorspann">
+        {fest(service.termin.text[0] ?? '')}
+        <Pruefen text={service.termin.pruefen} />
+      </p>
+
+      <a class="anrufkarte" href={praxis.telefon.href}>
+        <svg class="anrufkarte__deko" viewBox={blattViewBox} aria-hidden="true">
+          <use href="#ginkgo-linie-ruhig" x={BLATT_BOX.x} y={BLATT_BOX.y} width={BLATT_BOX.w} height={BLATT_BOX.h}></use>
+        </svg>
+        <span class="anrufkarte__icon"><Icon name="telefon" groesse="1.5rem" /></span>
+        <span class="anrufkarte__text">
+          <span class="anrufkarte__wort">Anrufen</span>
+          <span class="anrufkarte__nummer">{geschuetzt(praxis.telefon.anzeige)}</span>
+        </span>
+        <span class="anrufkarte__pfeil"><Icon name="pfeil" /></span>
+      </a>
+
+      {
+        onlineUrl && (
+          <div class="pille-termin__online">
+            <Knopf href={onlineUrl} extern variante="sekundaer" icon="kalender" breit>
+              Online buchen
+            </Knopf>
+            <p class="pille-termin__extern">{fest('Über einen externen Terminservice – Sie verlassen dafür unsere Website.')}</p>
+          </div>
+        )
+      }
+
+      <section class="pille-zeiten" aria-labelledby={`${ids.termin}-zeiten`} data-heute={heuteDaten()}>
+        <h3 class="nur-vorlesen" id={`${ids.termin}-zeiten`}>Sprechzeiten</h3>
+        <div class="pille-heute">
+          <p class="etikett" data-heute-etikett>Sprechzeiten</p>
+          <p class="pille-heute__tag" data-heute-tag>Unsere Sprechzeiten</p>
+          <p class="pille-heute__zeiten" data-heute-zeiten>{saetze[0]}</p>
+          <p class="pille-heute__zusatz" data-heute-zusatz>
+            {saetze.slice(1).map((s) => `${s}. `)}{sprechzeitenHinweise.zusatz}
+          </p>
+        </div>
+        <div class="pille-woche">
+          <p class="etikett">Diese Woche</p>
+          <Sprechzeiten heute schliesszeiten />
+        </div>
+      </section>
+
+      <div class="pille-akut">
+        <span class="pille-akut__icon"><Icon name="uhr" /></span>
+        <p>
+          <strong>{akut.titel}:</strong>{' '}{fest(akut.text)}
+          <Pruefen text={akut.pruefen} />
+        </p>
+      </div>
+
+      <p class="pille-termin__mehr">
+        <a class="textlink" href="/kontakt/#termin">
+          Mehr zur Terminvereinbarung
+          <Icon name="pfeil" />
+        </a>
+      </p>
+    </div>
+  </div>
+</dialog>
+
+<!-- ============ Dialog: Anfrage (Rezept · Überweisung · Befund · Nachricht) ============ -->
+<dialog class="pille-dialog pille-dialog--anfrage" id={ids.anfrage} aria-labelledby={`${ids.anfrage}-titel`} data-pille-dialog="anfrage">
+  <div class="pille-dialog__rahmen">
+    <div class="pille-dialog__kopf">
+      <span class="pille-dialog__icon">
+        {
+          anfragen.map((e) => (
+            <span class="pille-dialog__zeichen" data-zeichen-fuer={e.ziel} hidden={e.ziel !== 'sonstiges'}>
+              <Icon name={e.icon} />
+            </span>
+          ))
+        }
+      </span>
+      <div class="pille-dialog__titelblock">
+        {DACHZEILEN && <p class="pille-dialog__dachzeile">Online-Anfrage</p>}
+        <h2
+          class="pille-dialog__titel"
+          id={`${ids.anfrage}-titel`}
+          tabindex="-1"
+          data-anfrage-titel={JSON.stringify(anfrageTitel)}
+        >
+          {anfrageTitel['']}
+        </h2>
+      </div>
+      <button type="button" class="pille-dialog__zu" data-dialog-schliessen>
+        <Icon name="schliessen" />
+        <span class="nur-vorlesen">Schließen</span>
+      </button>
+    </div>
+
+    <div class="pille-dialog__inhalt" data-dialog-inhalt>
+      <p class="pille-dialog__vorspann">{fest(f.einleitung)}</p>
+      <AnfrageFormular praefix={`${ids.anfrage}-formular`} variante="dialog" notfall={false} />
+    </div>
+  </div>
+</dialog>
+
+<script>
+  import { anfrageVon, istAnliegen, type Anliegen } from '../scripts/anfrage';
+
+  const html = document.documentElement;
+  const OFFEN = 'service-dialog-offen';
+
+  /** Nur Dialoge mit showModal – sonst bleiben die Knöpfe einfache Links zur Service-Seite. */
+  const alsDialog = (id: string | undefined): HTMLDialogElement | null => {
+    const el = id ? document.getElementById(id) : null;
+    return el instanceof HTMLDialogElement && typeof el.showModal === 'function' ? el : null;
+  };
+
+  /* ------------------------------------------------------------------ Dialog-Grundgerüst */
+  interface Dialog {
+    el: HTMLDialogElement;
+    oeffne(ausloeser: HTMLElement): void;
+  }
+
+  function richteEin(el: HTMLDialogElement, darfDanebenSchliessen: () => boolean): Dialog {
+    const titel = el.querySelector<HTMLElement>('.pille-dialog__titel');
+    const inhalt = el.querySelector<HTMLElement>('[data-dialog-inhalt]');
+    const kopf = el.querySelector<HTMLElement>('.pille-dialog__kopf');
+    const zu = el.querySelector<HTMLElement>('.pille-dialog__zu');
+    let ausloeser: HTMLElement | null = null;
+    /** false = Fokus nach dem Schließen nicht zum Knopf (ein Sprungziel auf der Seite übernimmt) */
+    let fokusZurueck = true;
+
+    el.addEventListener('click', (e) => {
+      if (!(e.target instanceof Element)) return;
+      /* „Schließen“ (Kopf, Erfolgsmeldung) */
+      if (e.target.closest('[data-dialog-schliessen]')) {
+        el.close();
+        return;
+      }
+      /* Link auf ein Ziel dieser Seite (z. B. „Mehr zur Terminvereinbarung“ auf /kontakt/): Dialog zu,
+         damit die Seite dorthin springen kann. Links der Fehlerzusammenfassung verhindern das selbst. */
+      const link = e.target.closest<HTMLAnchorElement>('a[href]');
+      if (
+        link &&
+        !e.defaultPrevented &&
+        link.hash &&
+        link.origin === location.origin &&
+        link.pathname === location.pathname &&
+        !link.target
+      ) {
+        fokusZurueck = false;
+        el.close();
+      }
+    });
+
+    /* Klick neben den Dialog (auf den Hintergrund): Ziel ist das <dialog> selbst – beim Drücken UND Loslassen,
+       damit ein Markieren im Feld, das draußen endet, nichts schließt. Mit Eingaben bleibt er offen. */
+    let danebenGedrueckt = false;
+    el.addEventListener('pointerdown', (e) => {
+      danebenGedrueckt = e.target === el;
+    });
+    el.addEventListener('click', (e) => {
+      if (e.target !== el || !danebenGedrueckt) return;
+      danebenGedrueckt = false;
+      if (darfDanebenSchliessen()) {
+        el.close();
+      } else if (zu) {
+        /* sanfter Hinweis auf den Schließen-Knopf */
+        zu.classList.remove('stupst');
+        void zu.offsetWidth;
+        zu.classList.add('stupst');
+        /* danach wieder ruhig – der Hinweis soll nur kurz anstupsen */
+        const ende = () => zu.classList.remove('stupst');
+        zu.addEventListener('animationend', ende, { once: true });
+        window.setTimeout(ende, 1200);
+      }
+    });
+
+    /* Escape schließt eine geöffnete Prüf-Notiz zuerst (seite.ts), erst das nächste Escape den Dialog */
+    let pruefenOffen = false;
+    el.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if (!(e.target instanceof Element && e.target.closest('[data-pruefen]:not(.pruefen--offen)'))) return;
+      e.preventDefault();
+      /* Ein cancel aus derselben Taste (falls der Browser ihn trotzdem schickt) kommt noch in dieser Aufgabe */
+      pruefenOffen = true;
+      window.setTimeout(() => {
+        pruefenOffen = false;
+        /* seite.ts nimmt der Notiz den Fokus – er bleibt im Dialog */
+        if (el.open && !el.contains(document.activeElement)) titel?.focus({ preventScroll: true });
+      }, 0);
+    });
+    el.addEventListener('cancel', (e) => {
+      if (pruefenOffen) e.preventDefault();
+    });
+
+    el.addEventListener('close', () => {
+      if (!document.querySelector('dialog[data-pille-dialog][open]')) html.classList.remove(OFFEN);
+      ausloeser?.setAttribute('aria-expanded', 'false');
+      /* Fokus zurück zum Knopf (die meisten Browser tun das selbst – so auch die übrigen) */
+      if (fokusZurueck && ausloeser?.isConnected) ausloeser.focus({ preventScroll: true });
+      ausloeser = null;
+      fokusZurueck = true;
+    });
+
+    /* Feine Linie unter dem Kopf, sobald der Inhalt scrollt */
+    inhalt?.addEventListener(
+      'scroll',
+      () => kopf?.classList.toggle('ist-gescrollt', (inhalt?.scrollTop ?? 0) > 4),
+      { passive: true },
+    );
+
+    return {
+      el,
+      oeffne(neuerAusloeser) {
+        ausloeser = neuerAusloeser;
+        html.classList.add(OFFEN);
+        if (!el.open) el.showModal();
+        neuerAusloeser.setAttribute('aria-expanded', 'true');
+        zu?.classList.remove('stupst');
+        if (inhalt) inhalt.scrollTop = 0;
+        kopf?.classList.remove('ist-gescrollt');
+        titel?.focus({ preventScroll: true });
+      },
+    };
+  }
+
+  /* ------------------------------------------------------------------ Pille */
+  document.querySelectorAll<HTMLElement>('[data-service-pille]').forEach((pille) => {
+    const terminEl = alsDialog(pille.dataset.dialogTermin);
+    const anfrageEl = alsDialog(pille.dataset.dialogAnfrage);
+    const anfrage = anfrageEl ? anfrageVon(anfrageEl) : undefined;
+
+    const termin = terminEl ? richteEin(terminEl, () => true) : null;
+    const formular =
+      anfrageEl && anfrage ? richteEin(anfrageEl, () => !anfrage.hatEingaben()) : null;
+
+    /* Titel und Zeichen des Anfrage-Dialogs folgen dem Anliegen */
+    const titel = anfrageEl?.querySelector<HTMLElement>('[data-anfrage-titel]');
+    let titelListe: Record<string, string> = {};
+    try {
+      titelListe = JSON.parse(titel?.dataset.anfrageTitel ?? '{}');
+    } catch {
+      titelListe = {};
+    }
+    const zeigeAnliegen = (wert: Anliegen | '') => {
+      if (titel && titelListe[wert]) titel.textContent = titelListe[wert];
+      anfrageEl?.querySelectorAll<HTMLElement>('[data-zeichen-fuer]').forEach((zeichen) => {
+        zeichen.hidden = zeichen.dataset.zeichenFuer !== (wert || 'sonstiges');
+      });
+    };
+    if (anfrageEl && anfrage) {
+      anfrage.form.addEventListener('change', (e) => {
+        if (e.target instanceof HTMLInputElement && e.target.name === 'anliegen') zeigeAnliegen(anfrage.anliegen());
+      });
+      /* „Weitere Anfrage senden“ leert die Auswahl (anfrage.ts) – danach den Titel angleichen */
+      anfrageEl.addEventListener('click', (e) => {
+        if (e.target instanceof Element && e.target.closest('[data-neue-anfrage]')) zeigeAnliegen(anfrage.anliegen());
+      });
+    }
+
+    pille.querySelectorAll<HTMLAnchorElement>('a[data-pille-ziel]').forEach((knopf) => {
+      const ziel = knopf.dataset.pilleZiel ?? '';
+      const dialog = ziel === 'termin' ? termin : istAnliegen(ziel) ? formular : null;
+      if (!dialog) return; /* bleibt ein Link */
+
+      knopf.setAttribute('role', 'button');
+      knopf.setAttribute('aria-haspopup', 'dialog');
+      knopf.setAttribute('aria-controls', dialog.el.id);
+      knopf.setAttribute('aria-expanded', 'false');
+
+      knopf.addEventListener('click', (e) => {
+        /* Neuer Tab, Fenster, Download: wie ein Link verhalten */
+        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        if (dialog === formular && anfrage && istAnliegen(ziel)) {
+          /* abgeschickt oder leer: frisch beginnen – alte Fehlermeldungen eines gescheiterten Versuchs nicht wieder zeigen */
+          if (anfrage.istFertig() || !anfrage.hatEingaben()) anfrage.neu();
+          anfrage.waehle(ziel);
+          zeigeAnliegen(ziel);
+        }
+        dialog.oeffne(knopf);
+      });
+      /* role="button": auch die Leertaste löst aus */
+      knopf.addEventListener('keydown', (e) => {
+        if (e.key === ' ') e.preventDefault();
+      });
+      knopf.addEventListener('keyup', (e) => {
+        if (e.key === ' ') knopf.click();
+      });
+    });
+
+    /* Escape blendet eine sichtbare Beschriftung aus, ohne den Fokus zu bewegen (WCAG 1.4.13) */
+    pille.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') pille.classList.add('pille--still');
+    });
+    const wiederZeigen = () => pille.classList.remove('pille--still');
+    pille.addEventListener('focusin', wiederZeigen);
+    pille.addEventListener('pointerleave', wiederZeigen);
+
+    /* Bereiche mit data-leiste-weicht (z. B. ein Formular) verdeckt die Pille nie: Sie gleitet weg */
+    const weichen = document.querySelectorAll<HTMLElement>('[data-leiste-weicht]');
+    if (weichen.length && 'IntersectionObserver' in window) {
+      const imBild = new Set<Element>();
+      const beobachter = new IntersectionObserver((eintraege) => {
+        eintraege.forEach((e) => (e.isIntersecting ? imBild.add(e.target) : imBild.delete(e.target)));
+        pille.classList.toggle('pille--weg', imBild.size > 0);
+      });
+      weichen.forEach((bereich) => beobachter.observe(bereich));
+    }
+  });
+</script>
+
+<style>
+  /* ======================================================================
+     Pille (ab 600 px)
+     ====================================================================== */
+  .pille {
+    display: none;
+  }
+  @media (min-width: 600px) {
+    .pille {
+      position: fixed;
+      right: max(1rem, env(safe-area-inset-right, 0px) + 0.5rem);
+      bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      padding: 0.375rem;
+      border-radius: var(--r-pille);
+      background: var(--blau-900);
+      color: var(--sand-100);
+      /* feine helle Kante: auch über dunklen Flächen (Praxis-Tafel, Fußzeile) klar begrenzt */
+      box-shadow:
+        inset 0 0 0 1px rgb(246 240 230 / 0.16),
+        0 2px 6px rgb(20 38 63 / 0.12),
+        0 22px 40px -18px rgb(20 38 63 / 0.6);
+      transition:
+        translate var(--dauer) var(--kurve),
+        opacity var(--dauer) var(--kurve),
+        visibility 0s linear 0s;
+    }
+    /* Am Seitenende Platz für die Pille: die Fußzeile verdeckt sie dann nicht */
+    :global(body:has([data-service-pille]) .fusszeile) {
+      padding-bottom: calc(1.75rem + 5.5rem + env(safe-area-inset-bottom, 0px));
+    }
+    /* Fokus per Tastatur und Sprungziele landen nie unter der Pille (WCAG 2.4.11) */
+    :global(html:has([data-service-pille])) {
+      scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+    }
+  }
+  /* Sanft hereinkommen (nur einmal beim Laden, ohne Bewegung bei „Bewegung reduzieren“) */
+  @media (min-width: 600px) and (prefers-reduced-motion: no-preference) {
+    .pille {
+      animation: pille-kommt 560ms var(--kurve) 450ms backwards;
+    }
+  }
+  @keyframes pille-kommt {
+    from {
+      opacity: 0;
+      transform: translateY(0.9rem);
+    }
+  }
+  /* Weicht Bereichen mit data-leiste-weicht (Skript) – ohne Skript bleibt sie auf solchen Seiten aus */
+  .pille.pille--weg {
+    translate: 0 calc(100% + 2rem);
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      translate var(--dauer) var(--kurve),
+      opacity var(--dauer) var(--kurve),
+      visibility 0s linear var(--dauer);
+  }
+  :global(html:not(.js) body:has([data-leiste-weicht])) .pille,
+  :global(html.menue-offen) .pille {
+    display: none;
+  }
+
+  /* Kleines Wort „Service“ am Anfang, mit feinem Trenner */
+  .pille__wort {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    padding: 0 0.85rem 0 1rem;
+    font-size: var(--fs-label);
+    font-weight: 650;
+    line-height: 1;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    color: var(--tuerkis-300);
+  }
+  .pille__wort::after {
+    content: '';
+    width: 1px;
+    height: 1.5rem;
+    background: rgb(246 240 230 / 0.2);
+  }
+  .pille__liste {
+    display: flex;
+    gap: 0.125rem;
+  }
+  .pille__eintrag {
+    position: relative;
+  }
+
+  /* Knopf: rund, 44 px */
+  .pille__knopf {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 50%;
+    color: var(--sand-100);
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      background-color var(--dauer) var(--kurve),
+      color var(--dauer) var(--kurve),
+      scale 140ms var(--kurve);
+  }
+  .pille__knopf :global(.icon) {
+    width: 1.3rem;
+    height: 1.3rem;
+  }
+  .pille__knopf:hover,
+  .pille__knopf:focus-visible,
+  .pille__knopf[aria-expanded='true'] {
+    background: var(--blau-700);
+    color: var(--tuerkis-200);
+  }
+  .pille__knopf:focus-visible {
+    outline: 2px solid var(--tuerkis-300);
+    outline-offset: 2px;
+    border-radius: 50%;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .pille__knopf:active {
+      scale: 0.93;
+    }
+  }
+
+  /* Beschriftung über dem Knopf – zugleich der Name für Screenreader */
+  .pille__tipp {
+    position: absolute;
+    bottom: calc(100% + 0.8rem);
+    left: 50%;
+    z-index: 1;
+    padding: 0.4rem 0.85rem 0.45rem;
+    border-radius: var(--r-pille);
+    background: var(--sand-50);
+    color: var(--blau-900);
+    box-shadow:
+      0 0 0 1px rgb(20 38 63 / 0.08),
+      0 12px 26px -12px rgb(20 38 63 / 0.5);
+    font-size: var(--fs-mini);
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: 0.005em;
+    white-space: nowrap;
+    opacity: 0;
+    translate: -50% 0.3rem;
+    pointer-events: none;
+    transition:
+      opacity var(--dauer) var(--kurve),
+      translate var(--dauer) var(--kurve);
+  }
+  /* Spitze nach unten */
+  .pille__tipp::after {
+    content: '';
+    position: absolute;
+    left: calc(50% - 0.3125rem);
+    bottom: -0.3125rem;
+    width: 0.625rem;
+    height: 0.625rem;
+    border-radius: 0 0 0.15rem 0;
+    background: inherit;
+    rotate: 45deg;
+  }
+  /* unsichtbare Brücke zum Knopf: Die Beschriftung bleibt stehen, wenn der Zeiger hinüberwandert */
+  .pille__tipp::before {
+    content: '';
+    position: absolute;
+    inset: 100% 0 -0.9rem;
+  }
+  .pille__knopf:hover .pille__tipp,
+  .pille__knopf:focus-visible .pille__tipp {
+    opacity: 1;
+    translate: -50% 0;
+    pointer-events: auto;
+  }
+  /* Der letzte Knopf steht am rechten Rand: Beschriftung rechtsbündig, damit sie im Bild bleibt */
+  .pille__eintrag:last-child .pille__tipp {
+    left: auto;
+    right: -0.375rem;
+    translate: 0 0.3rem;
+  }
+  .pille__eintrag:last-child .pille__tipp::after {
+    left: auto;
+    right: calc(1.75rem - 0.3125rem);
+  }
+  .pille__eintrag:last-child .pille__knopf:is(:hover, :focus-visible) .pille__tipp {
+    translate: 0 0;
+  }
+  /* Escape: Beschriftung aus, bis der Zeiger die Pille verlässt oder der Fokus wechselt */
+  .pille--still .pille__tipp {
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+  .pille__kurz {
+    display: none;
+  }
+
+  /* Touch-Geräte (kein Überfahren): kurzes Wort unter jedem Icon statt Beschriftung beim Überfahren */
+  @media (min-width: 600px) and (hover: none) {
+    .pille {
+      padding: 0.3rem;
+      border-radius: 1.6rem;
+    }
+    .pille__wort {
+      display: none;
+    }
+    .pille__knopf {
+      grid-template-rows: auto auto;
+      gap: 0.2rem;
+      width: auto;
+      min-width: 3.9rem;
+      height: auto;
+      min-height: 3.6rem;
+      padding: 0.45rem 0.55rem 0.4rem;
+      border-radius: 1.3rem;
+    }
+    .pille__knopf:focus-visible {
+      border-radius: 1.3rem;
+    }
+    .pille__kurz {
+      display: block;
+      font-size: var(--fs-label);
+      font-weight: 600;
+      line-height: 1.15;
+      letter-spacing: 0.01em;
+    }
+    .pille__tipp {
+      /* bleibt Name für Screenreader, ist aber nicht zu sehen */
+      position: absolute;
+      inset: auto;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      opacity: 1;
+      translate: none;
+      box-shadow: none;
+    }
+    :global(body:has([data-service-pille]) .fusszeile) {
+      padding-bottom: calc(1.75rem + 6.25rem + env(safe-area-inset-bottom, 0px));
+    }
+    :global(html:has([data-service-pille])) {
+      scroll-padding-bottom: calc(6.25rem + env(safe-area-inset-bottom, 0px));
+    }
+  }
+  /* Handy quer (niedriger Bildschirm): nur Icons, kompakt – die Pille soll nicht über der halben Lesespalte liegen */
+  @media (min-width: 600px) and (hover: none) and (max-height: 500px) {
+    .pille__kurz {
+      display: none;
+    }
+    .pille__knopf {
+      min-width: 2.9rem;
+      min-height: 2.9rem;
+      padding: 0.35rem;
+    }
+    :global(body:has([data-service-pille]) .fusszeile) {
+      padding-bottom: calc(1.75rem + 4rem + env(safe-area-inset-bottom, 0px));
+    }
+    :global(html:has([data-service-pille])) {
+      scroll-padding-bottom: calc(4rem + env(safe-area-inset-bottom, 0px));
+    }
+  }
+
+  @media print {
+    .pille {
+      display: none !important;
+    }
+  }
+
+  /* ======================================================================
+     Dialoge
+     ====================================================================== */
+  /* Seite dahinter steht still; die Breite der Bildlaufleiste bleibt reserviert (kein Springen) */
+  :global(html.service-dialog-offen) {
+    overflow: hidden;
+    scrollbar-gutter: stable;
+  }
+
+  .pille-dialog {
+    width: min(40rem, 100% - 2rem);
+    max-width: none;
+    max-height: none;
+    margin: auto;
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-l);
+    background: var(--sand-50);
+    color: var(--text);
+    box-shadow:
+      0 0 0 1px rgb(20 38 63 / 0.06),
+      0 40px 90px -30px rgb(20 38 63 / 0.55);
+    /* clip statt hidden: Der Dialog selbst wird nie zum Scrollbereich (scrollIntoView im Formular
+       würde sonst den Kopf aus dem Bild schieben) – gescrollt wird nur der Inhalt */
+    overflow: clip;
+  }
+  .pille-dialog::backdrop {
+    background: rgb(20 38 63 / 0.46);
+    -webkit-backdrop-filter: blur(3px);
+    backdrop-filter: blur(3px);
+  }
+  /* Ein- und Ausblenden: leicht heranzoomen (ohne Bewegung bei „Bewegung reduzieren“) */
+  @media (prefers-reduced-motion: no-preference) {
+    .pille-dialog,
+    .pille-dialog::backdrop {
+      transition:
+        opacity 280ms var(--kurve),
+        translate 280ms var(--kurve),
+        scale 280ms var(--kurve),
+        overlay 280ms var(--kurve) allow-discrete,
+        display 280ms var(--kurve) allow-discrete;
+    }
+    .pille-dialog:not([open]) {
+      opacity: 0;
+      translate: 0 0.75rem;
+      scale: 0.97;
+    }
+    .pille-dialog:not([open])::backdrop {
+      opacity: 0;
+    }
+    @starting-style {
+      .pille-dialog[open] {
+        opacity: 0;
+        translate: 0 0.75rem;
+        scale: 0.97;
+      }
+      .pille-dialog[open]::backdrop {
+        opacity: 0;
+      }
+    }
+  }
+
+  .pille-dialog__rahmen {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    max-height: min(100dvh - 2rem, 56rem);
+  }
+
+  /* Kopf: Zeichen, Dachzeile, Titel, Schließen */
+  .pille-dialog__kopf {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 1rem;
+    padding: clamp(1.1rem, 2.6vw, 1.5rem) clamp(1rem, 2.4vw, 1.35rem) 1rem clamp(1.25rem, 4vw, 2.25rem);
+    border-bottom: 1px solid transparent;
+    background: var(--sand-50);
+    transition:
+      border-color var(--dauer) var(--kurve),
+      box-shadow var(--dauer) var(--kurve);
+  }
+  .pille-dialog__kopf.ist-gescrollt {
+    border-bottom-color: var(--linie-zart);
+    box-shadow: 0 14px 24px -24px rgb(20 38 63 / 0.45);
+  }
+  .pille-dialog__icon {
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 50%;
+    background: var(--tuerkis-100);
+    color: var(--petrol-800);
+  }
+  .pille-dialog__zeichen {
+    display: grid;
+  }
+  .pille-dialog__titelblock {
+    display: grid;
+    gap: 0.15rem;
+    min-width: 0;
+  }
+  .pille-dialog__dachzeile {
+    font-size: var(--fs-label);
+    font-weight: 650;
+    line-height: 1.3;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    color: var(--akzent);
+  }
+  .pille-dialog__titel {
+    font-size: clamp(1.625rem, 1.35rem + 0.9vw, 2.0625rem);
+    font-weight: 380;
+    line-height: 1.1;
+    letter-spacing: -0.016em;
+  }
+  /* Der Titel bekommt den Fokus nur zum Vorlesen – kein Rahmen */
+  .pille-dialog__titel:focus {
+    outline: none;
+  }
+  .pille-dialog__zu {
+    display: grid;
+    place-items: center;
+    align-self: start;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1.5px solid color-mix(in srgb, var(--text) 22%, transparent);
+    border-radius: 50%;
+    background: transparent;
+    color: var(--text);
+    transition:
+      background-color var(--dauer) var(--kurve),
+      border-color var(--dauer) var(--kurve),
+      color var(--dauer) var(--kurve);
+  }
+  .pille-dialog__zu:hover,
+  .pille-dialog__zu:focus-visible {
+    background: var(--blau-900);
+    border-color: var(--blau-900);
+    color: var(--sand-50);
+  }
+  .pille-dialog__zu:focus-visible {
+    border-radius: 50%;
+  }
+  /* Klick daneben bei ausgefülltem Formular: Der Schließen-Knopf meldet sich kurz */
+  .pille-dialog__zu:global(.stupst) {
+    border-color: var(--petrol-700);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--petrol-700) 22%, transparent);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .pille-dialog__zu:global(.stupst) {
+      animation: pille-stupst 420ms var(--kurve);
+    }
+  }
+  @keyframes pille-stupst {
+    30% {
+      scale: 1.12;
+    }
+  }
+
+  /* Inhalt: scrollt für sich (langes Formular) */
+  .pille-dialog__inhalt {
+    display: grid;
+    align-content: start;
+    /* Zeilen immer so hoch wie ihr Inhalt – sonst schrumpft die Anrufkarte (overflow: hidden) im Scrollbereich */
+    grid-auto-rows: max-content;
+    gap: 1.5rem;
+    min-height: 0;
+    padding: 0.4rem clamp(1.25rem, 4vw, 2.25rem) clamp(1.5rem, 4vw, 2.25rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    /* weicher Auslauf am unteren Rand: zeigt, dass es weitergeht (am Ende liegt dort nur der Innenabstand) */
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5rem), transparent);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5rem), transparent);
+  }
+  /* Nach dem Absenden steht die Erfolgsmeldung allein oben – Einleitung und Notfall-Hinweis treten ab */
+  .pille-dialog__inhalt:has(:global(.erfolg)) .pille-dialog__vorspann {
+    display: none;
+  }
+  .pille-dialog__vorspann {
+    max-width: 34em;
+    font-size: var(--fs-klein);
+    line-height: 1.55;
+    color: var(--text-weich);
+    text-wrap: pretty;
+  }
+
+  /* ---------- Termin: Anruf als große Karte ---------- */
+  .anrufkarte {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 1.1rem;
+    padding: 1.25rem 1.4rem 1.25rem 1.25rem;
+    border-radius: var(--r-l);
+    background: var(--blau-900);
+    color: var(--sand-100);
+    text-decoration: none;
+    box-shadow: 0 18px 34px -24px rgb(20 38 63 / 0.7);
+    transition: background-color var(--dauer) var(--kurve);
+  }
+  .anrufkarte__deko {
+    position: absolute;
+    right: -2.5rem;
+    bottom: -4.75rem;
+    z-index: -1;
+    width: 13rem;
+    color: var(--tuerkis-400);
+    opacity: 0.22;
+    rotate: -16deg;
+    pointer-events: none;
+  }
+  .anrufkarte__icon {
+    display: grid;
+    place-items: center;
+    width: 3.5rem;
+    height: 3.5rem;
+    border-radius: 50%;
+    background: var(--tuerkis-300);
+    color: var(--blau-900);
+    transition: background-color var(--dauer) var(--kurve);
+  }
+  .anrufkarte__text {
+    display: grid;
+    gap: 0.2rem;
+    min-width: 0;
+  }
+  .anrufkarte__wort {
+    font-size: var(--fs-label);
+    font-weight: 650;
+    line-height: 1.2;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    color: var(--tuerkis-300);
+  }
+  .anrufkarte__nummer {
+    font-family: var(--schrift-serif);
+    font-size: clamp(1.75rem, 1.4rem + 1.3vw, 2.375rem);
+    font-weight: 380;
+    line-height: 1.05;
+    letter-spacing: -0.01em;
+    font-variant-numeric: lining-nums;
+    white-space: nowrap;
+  }
+  .anrufkarte__pfeil {
+    display: grid;
+    color: var(--tuerkis-300);
+    transition: translate var(--dauer) var(--kurve);
+  }
+  .anrufkarte:hover,
+  .anrufkarte:focus-visible {
+    background: var(--blau-800);
+  }
+  .anrufkarte:hover .anrufkarte__icon,
+  .anrufkarte:focus-visible .anrufkarte__icon {
+    background: var(--tuerkis-200);
+  }
+  .anrufkarte:hover .anrufkarte__pfeil,
+  .anrufkarte:focus-visible .anrufkarte__pfeil {
+    translate: 3px 0;
+  }
+  .anrufkarte:focus-visible {
+    outline: 3px solid var(--petrol-700);
+    outline-offset: 3px;
+    border-radius: var(--r-l);
+  }
+
+  .pille-termin__online {
+    display: grid;
+    gap: 0.5rem;
+    margin-top: -0.5rem;
+  }
+  .pille-termin__extern {
+    font-size: var(--fs-mini);
+    line-height: 1.45;
+    color: var(--text-weich);
+  }
+
+  /* ---------- Termin: heute und die Woche ---------- */
+  .pille-zeiten {
+    display: grid;
+    border-radius: var(--r-l);
+    background: var(--sand-100);
+    box-shadow: inset 0 0 0 1px var(--linie-zart);
+  }
+  .pille-heute,
+  .pille-woche {
+    display: grid;
+    align-content: start;
+    gap: 0.4rem;
+    padding: 1.25rem clamp(1.1rem, 3vw, 1.6rem);
+    min-width: 0;
+  }
+  .pille-woche {
+    gap: 0.6rem;
+    border-top: 1px solid var(--linie-zart);
+  }
+  .pille-heute__tag {
+    font-family: var(--schrift-serif);
+    font-size: 1.5rem;
+    font-weight: 380;
+    line-height: 1.15;
+    letter-spacing: -0.012em;
+  }
+  .pille-heute__zeiten {
+    font-family: var(--schrift-serif);
+    font-size: 1.3125rem;
+    font-weight: 400;
+    line-height: 1.3;
+    color: var(--petrol-700);
+    font-variant-numeric: lining-nums;
+    text-wrap: balance;
+  }
+  /* Zeitspannen (setzt seite.ts ein): Trennpunkt nur zwischen Spannen in derselben Zeile */
+  .pille-heute__zeiten :global(.spannen) {
+    display: block;
+    clip-path: inset(0 -100vw 0 0);
+  }
+  .pille-heute__zeiten :global(.spannen__reihe) {
+    display: flex;
+    flex-wrap: wrap;
+    margin-left: -1.1em;
+  }
+  .pille-heute__zeiten :global(.zeit) {
+    position: relative;
+    padding-left: 1.1em;
+  }
+  .pille-heute__zeiten :global(.zeit)::before {
+    content: '·';
+    position: absolute;
+    left: 0;
+    width: 1.1em;
+    text-align: center;
+    color: var(--text-weich);
+  }
+  .pille-heute__zusatz {
+    max-width: 30em;
+    font-size: var(--fs-mini);
+    line-height: 1.5;
+    color: var(--text-weich);
+  }
+
+  /* ---------- Termin: Akutsprechstunde ---------- */
+  .pille-akut {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 0.9rem;
+    align-items: start;
+    padding: 1rem 1.25rem;
+    border-radius: var(--r-m);
+    background: var(--tuerkis-50);
+    font-size: var(--fs-klein);
+    line-height: 1.5;
+  }
+  .pille-akut__icon {
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 50%;
+    background: var(--tuerkis-100);
+    color: var(--petrol-800);
+  }
+  .pille-akut p {
+    align-self: center;
+  }
+  .pille-akut strong {
+    font-weight: 650;
+  }
+  .pille-termin__mehr {
+    margin-top: -0.5rem;
+  }
+</style>

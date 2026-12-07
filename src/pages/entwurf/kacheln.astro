@@ -1,0 +1,89 @@
+---
+/**
+ * Musterseite für den Baustein LeistungsKacheln (noindex, nur im Entwurf).
+ * Zeigt: ohne Fotos (Stand fotos.leistungen), mit Fotos (vorläufig vorhandene Symbolbilder),
+ * drei Kacheln wie auf /selbstzahler/ und den Haken für ein Dekor neben dem Raster (GinkgoWachstum im Slot „deko“).
+ */
+import Basis from '../../layouts/Basis.astro';
+import Abschnitt from '../../components/Abschnitt.astro';
+import AbschnittsKopf from '../../components/AbschnittsKopf.astro';
+import SeitenKopf from '../../components/SeitenKopf.astro';
+import LeistungsKacheln from '../../components/LeistungsKacheln.astro';
+import { fotos, type Bild } from '../../data/fotos';
+import { vorsorge, diagnostik, behandlung, impfungenReise, eignungAtteste, akut } from '../../inhalte/leistungen';
+import GinkgoWachstum from '../../components/GinkgoWachstum.astro';
+
+const bereiche = [vorsorge, diagnostik, behandlung, impfungenReise, eignungAtteste, akut].map((b) => ({
+  slug: b.slug,
+  nummer: b.nummer,
+  titel: b.titel,
+  claim: b.claim,
+  stichworte: b.stichworte,
+  verweis:
+    b.slug === 'eignung-atteste'
+      ? { label: 'Selbstzahlerleistung – zur Kostenübersicht', href: '/selbstzahler/' }
+      : undefined,
+}));
+const selbstzahler = bereiche.filter((b) => ['vorsorge', 'impfungen-reise', 'eignung-atteste'].includes(b.slug)).map(({ verweis: _v, ...b }) => b);
+
+/** Nur für die Vorschau: vorhandene Symbolbilder statt der künftigen Leistungsfotos (eins bleibt leer) */
+const probe: Record<string, Bild | undefined> = {
+  vorsorge: fotos.haltung,
+  diagnostik: fotos.teamStart,
+  behandlung: fotos.hero,
+  'impfungen-reise': fotos.karriere,
+  'eignung-atteste': undefined,
+  akut: fotos.teamPraxis,
+};
+---
+
+<Basis titel="Leistungskacheln (Entwurf)" beschreibung="Musterseite für die Bildkacheln der sechs Leistungsbereiche – Varianten, Abstände und Zustände im Vergleich." noindex>
+  <SeitenKopf
+    brotkrumen={[{ titel: 'Entwurf', href: '/entwurf/bausteine/' }, { titel: 'Leistungskacheln' }]}
+    dachzeile="Baustein"
+    titel="Leistungskacheln"
+    text="Die sechs Leistungsbereiche als Bildkacheln: ganze Kachel klickbar, Foto oben, Stichworte als ruhige Zeile."
+  />
+
+  <Abschnitt grund="hell" titelId="k-fotos">
+    <AbschnittsKopf
+      dachzeile="Mit Fotos"
+      titel="Ihre Begleitung für Gesundheit und Wohlbefinden"
+      betonung="Ihre Begleitung"
+      text="Vorschau mit vorhandenen Symbolbildern; Kachel 05 ohne Foto. Auf hellem Abschnitt mit ton=„sand“."
+      id="k-fotos"
+      anordnung="geteilt"
+    />
+    <LeistungsKacheln bereiche={bereiche} bilder={probe} ton="sand" />
+  </Abschnitt>
+
+  <Abschnitt titelId="k-leer">
+    <AbschnittsKopf dachzeile="Ohne Fotos" titel="Stand fotos.leistungen" text="Solange ein Foto fehlt, steht eine ruhige Fläche mit der Ginkgo-Linie da." id="k-leer" />
+    <LeistungsKacheln bereiche={bereiche} />
+  </Abschnitt>
+
+  <Abschnitt grund="hell" abstand="klein" titelId="k-drei">
+    <h2 id="k-drei" class="etikett">Mehr im Bereich Leistungen</h2>
+    <div class="abstand">
+      <LeistungsKacheln bereiche={selbstzahler} bilder={probe} ton="sand" />
+    </div>
+  </Abschnitt>
+
+  <Abschnitt grund="sandtief" titelId="k-deko">
+    <AbschnittsKopf
+      dachzeile="Haken"
+      titel="Dekor neben dem Raster"
+      text="Slot „deko“: Der wachsende Ginkgo-Trieb (Baustein GinkgoWachstum, ab 1024 px) legt sich an den Rand der Kacheln."
+      id="k-deko"
+    />
+    <LeistungsKacheln bereiche={bereiche} bilder={probe}>
+      <GinkgoWachstum slot="deko" variante="stiel" seite="links" blaetter={4} />
+    </LeistungsKacheln>
+  </Abschnitt>
+</Basis>
+
+<style>
+  .abstand {
+    margin-top: 1.5rem;
+  }
+</style>

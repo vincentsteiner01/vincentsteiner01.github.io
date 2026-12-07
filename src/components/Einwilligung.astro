@@ -1,0 +1,338 @@
+---
+/**
+ * Einwilligung – kleines Banner für die Google-Maps-Karte (DSGVO, § 25 TDDDG). Kein Modal:
+ * kein Hintergrund, keine Fokusfalle, die Seite bleibt bedienbar.
+ * Unter 600 px volle Breite über der mobilen Aktionsleiste; ab 600 px eine flache Karte unten links
+ * (Text links, Knöpfe rechts, höchstens 36rem). Unter 64em reicht die Breite nicht für Banner und
+ * ServicePille nebeneinander – dann steht das Banner über der Pille. Bei sehr niedrigem Fenster
+ * (unter 20rem, z. B. 400 % Zoom) steht es nicht fest, sondern oben im Seitenfluss.
+ *
+ * Steht im Layout Basis direkt nach dem Sprunglink – nur bei praxis.karten.laden = 'einwilligung'.
+ * Ohne Props. Das Banner ist mit hidden gerendert; das Skript zeigt es, solange keine gültige
+ * Entscheidung gespeichert ist (scripts/einwilligung.ts: localStorage „hausarzt-einwilligung“,
+ * 12 Monate gültig). Ohne JavaScript bleibt es aus – dann lädt ohnehin nichts von Google.
+ *
+ * Der erste Absatz nennt, worin eingewilligt wird (IP-Adresse, Cookies, USA) und wo man es
+ * ändert – Grundinformationen gehören auf die Ebene, auf der man einwilligt. Text ändern =
+ * VERSION in scripts/einwilligung.ts hochzählen (nach dem Livegang) und den alten Text ablegen
+ * (design/einwilligung-versionen.md).
+ *
+ * „Ablehnen“ und „Erlauben“ sehen gleich aus (keine Lenkung). Nach der Wahl lädt bzw. entfernt
+ * der Lageplan die Karte sofort (Ereignis „einwilligung:geaendert“).
+ *
+ * Wieder öffnen: Knopf „Datenschutz-Einstellungen“ in der Fußzeile ([data-einwilligung-oeffnen]),
+ * jeder Link auf „#datenschutz-einstellungen“ (z. B. in der Datenschutzerklärung) oder
+ * oeffneEinstellungen() aus scripts/einwilligung.ts. Dann zeigt es den Stand („Aktuell: erlaubt“),
+ * bekommt den Fokus, und Escape schließt ohne Änderung. Nach der Wahl kehrt der Fokus zum
+ * Auslöser zurück (sonst zu <main>).
+ *
+ * Solange es steht, hält die Seite unten Platz frei (Fußzeile und scroll-padding, gemessene Höhe
+ * --einwilligung-hoehe plus Abstand --einwilligung-unten): Nichts bleibt dauerhaft darunter.
+ */
+import Icon from './Icon.astro';
+
+const id = 'datenschutz-einstellungen';
+---
+
+<section id={id} class="einwilligung" aria-labelledby={`${id}-titel`} tabindex="-1" hidden data-einwilligung>
+  <h2 class="nur-vorlesen" id={`${id}-titel`}>Datenschutz-Einstellungen</h2>
+  <div class="einwilligung__inhalt">
+    <p class="einwilligung__text">
+      <strong><Icon name="ort" />Karte von Google&nbsp;Maps:</strong> Dürfen wir sie auf Start- und Kontaktseite zeigen?
+      Google erhält dabei Ihre IP-&#8288;Adresse, kann Cookies setzen und Daten in den USA verarbeiten. Jederzeit
+      änderbar unter „Datenschutz-Einstellungen“ am Seitenende.{' '}
+      <a href="/datenschutz/#karte-und-link-zum-kartendienst">Mehr&nbsp;dazu<span class="nur-vorlesen"> in der Datenschutzerklärung</span></a>
+    </p>
+    <p class="einwilligung__stand" data-einwilligung-stand hidden></p>
+  </div>
+  <div class="einwilligung__wahl">
+    <button type="button" class="knopf knopf--sekundaer knopf--klein" data-einwilligung-wahl="nein">Ablehnen</button>
+    <button type="button" class="knopf knopf--sekundaer knopf--klein" data-einwilligung-wahl="ja">Erlauben</button>
+  </div>
+</section>
+
+<script>
+  import {
+    ANKER,
+    GEAENDERT,
+    OEFFNEN,
+    leseEinwilligung,
+    oeffneEinstellungen,
+    setzeEinwilligung,
+    type OeffnenDetail,
+  } from '../scripts/einwilligung';
+
+  const banner = document.getElementById(ANKER);
+  if (banner) {
+    const stand = banner.querySelector<HTMLElement>('[data-einwilligung-stand]');
+    const knoepfe = document.querySelectorAll<HTMLElement>('[data-einwilligung-oeffnen]');
+    /** Element, das die Einstellungen geöffnet hat – bekommt danach den Fokus zurück */
+    let ausloeser: HTMLElement | null = null;
+
+    const markiere = (offen: boolean) => knoepfe.forEach((k) => k.setAttribute('aria-expanded', String(offen)));
+    /* Höhe des Banners für den Platz am Seitenende und scroll-padding-bottom (siehe Stil):
+       Fokus und Seitenende landen nie darunter. Misst auch nach Umbruch, Zoom und „Aktuell: …“. */
+    new ResizeObserver(() => {
+      if (banner.hidden || !banner.offsetHeight) return;
+      document.documentElement.style.setProperty('--einwilligung-hoehe', `${Math.ceil(banner.offsetHeight)}px`);
+    }).observe(banner);
+
+    const zeige = (fokus: boolean) => {
+      const jetzt = leseEinwilligung();
+      if (stand) {
+        stand.textContent = jetzt ? `Aktuell: ${jetzt.karte ? 'erlaubt' : 'abgelehnt'}` : '';
+        stand.hidden = !jetzt;
+      }
+      banner.hidden = false;
+      markiere(true);
+      if (fokus) banner.focus({ preventScroll: true });
+    };
+
+    const schliesse = () => {
+      /* vor dem Ausblenden fragen – danach steht der Fokus schon auf <body> */
+      const hatteFokus = banner.contains(document.activeElement);
+      banner.hidden = true;
+      markiere(false);
+      /* über #datenschutz-einstellungen geöffnet: Anker aus der Adresse nehmen, sonst öffnet ein
+         Neuladen das Fenster wieder */
+      if (location.hash === `#${ANKER}`) history.replaceState(history.state, '', location.pathname + location.search);
+      if (hatteFokus) {
+        const ziel = ausloeser?.isConnected ? ausloeser : document.getElementById('inhalt');
+        ziel?.focus({ preventScroll: true });
+      }
+      ausloeser = null;
+    };
+
+    banner.addEventListener('click', (e) => {
+      const wahl = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-einwilligung-wahl]') : null;
+      if (wahl) setzeEinwilligung(wahl.dataset.einwilligungWahl === 'ja');
+    });
+    /* Wieder geöffnet (es gibt schon eine Entscheidung): Escape schließt ohne Änderung */
+    banner.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !leseEinwilligung()) return;
+      e.preventDefault();
+      schliesse();
+    });
+    /* Entschieden – hier oder in einem anderen Tab */
+    document.addEventListener(GEAENDERT, () => {
+      if (!banner.hidden && leseEinwilligung()) schliesse();
+    });
+
+    /* Öffnen: Knopf in der Fußzeile, Links auf #datenschutz-einstellungen, oeffneEinstellungen() */
+    document.addEventListener(OEFFNEN, (e) => {
+      ausloeser = (e as CustomEvent<OeffnenDetail>).detail?.ausloeser ?? null;
+      zeige(true);
+    });
+    knoepfe.forEach((knopf) => {
+      knopf.setAttribute('aria-controls', ANKER);
+      knopf.addEventListener('click', () => oeffneEinstellungen(knopf));
+    });
+    document.addEventListener('click', (e) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const link = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>('a[href]') : null;
+      if (!link || link.hash !== `#${ANKER}` || link.origin !== location.origin || link.pathname !== location.pathname) return;
+      e.preventDefault();
+      oeffneEinstellungen(link);
+    });
+    const perAdresse = () => {
+      if (location.hash === `#${ANKER}`) zeige(true);
+    };
+    window.addEventListener('hashchange', perAdresse);
+
+    if (!leseEinwilligung()) zeige(false);
+    else markiere(false);
+    perAdresse();
+  }
+</script>
+
+<style>
+  /* Abstand des Banners zum unteren Rand – je nachdem, was dort schon steht (Aktionsleiste, ServicePille).
+     Auch Grundlage für max-height und den Platz am Seitenende (siehe unten). */
+  :global(:root) {
+    --einwilligung-unten: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  }
+  /* Unter 600 px: über der Aktionsleiste (0,6 rem über dem Rand, 3,85 rem hoch) – außer, sie ist gerade
+     weggerückt (html.leiste-weg, z. B. am Formular) */
+  @media (max-width: 599px) {
+    :global(html:has([data-aktionsleiste]):not(.leiste-weg)) {
+      --einwilligung-unten: calc(4.45rem + 0.5rem + env(safe-area-inset-bottom, 0px));
+    }
+  }
+  /* Ab 600 px: auf der Höhe der ServicePille (unten rechts) … */
+  @media (min-width: 600px) {
+    :global(:root) {
+      --einwilligung-unten: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+    }
+  }
+  /* … unter 64em aber darüber: Banner (36rem) und Pille (rund 22–25rem) passen nicht nebeneinander.
+     Die Werte sind Oberkante der Pille + 0,75 rem (Pille 1,25 rem über dem Rand, 3,5 rem hoch,
+     auf Touch-Geräten rund 4,2 rem). */
+  @media (min-width: 600px) and (max-width: 63.99em) {
+    :global(html:has([data-service-pille])) {
+      --einwilligung-unten: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+    }
+  }
+  @media (min-width: 600px) and (max-width: 63.99em) and (hover: none) {
+    :global(html:has([data-service-pille])) {
+      --einwilligung-unten: calc(6.25rem + env(safe-area-inset-bottom, 0px));
+    }
+  }
+  /* Handy quer: kompakte Pille (nur Icons, wieder 3,5 rem hoch) */
+  @media (min-width: 600px) and (max-width: 63.99em) and (hover: none) and (max-height: 500px) {
+    :global(html:has([data-service-pille])) {
+      --einwilligung-unten: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+    }
+  }
+
+  .einwilligung {
+    position: fixed;
+    /* über dem Inhalt, unter Kopfzeile, Menü, ServicePille und Aktionsleiste (alle ab 50) */
+    z-index: 45;
+    left: max(1rem, env(safe-area-inset-left, 0px) + 0.5rem);
+    right: max(1rem, env(safe-area-inset-right, 0px) + 0.5rem);
+    bottom: var(--einwilligung-unten);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.55rem;
+    /* nie unter die Kopfzeile: notfalls scrollt das Banner in sich */
+    max-height: calc(100vh - var(--kopf-h) - var(--einwilligung-unten) - 0.75rem);
+    max-height: calc(100dvh - var(--kopf-h) - var(--einwilligung-unten) - 0.75rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0.75rem 0.9rem 0.85rem;
+    border-radius: var(--r-l);
+    background: var(--sand-50);
+    color: var(--blau-900);
+    box-shadow:
+      0 0 0 1px var(--linie-zart),
+      var(--schatten-karte),
+      0 18px 38px -24px rgb(20 38 63 / 0.38);
+    font-family: var(--schrift-sans);
+  }
+  .einwilligung:focus {
+    outline: none;
+  }
+  /* Ring innen, auf dem hellen Grund des Banners (auch über der dunklen Fußzeile gut zu sehen) */
+  .einwilligung:focus-visible {
+    outline: 3px solid var(--fokus);
+    outline-offset: -3px;
+  }
+
+  .einwilligung__inhalt {
+    display: grid;
+    gap: 0.35rem;
+  }
+  .einwilligung__text {
+    font-size: var(--fs-mini);
+    line-height: 1.4;
+    color: var(--text-weich);
+  }
+  .einwilligung__text strong {
+    color: var(--blau-900);
+    font-weight: 650;
+  }
+  .einwilligung__text strong :global(.icon) {
+    display: inline-block;
+    width: 1.05em;
+    height: 1.05em;
+    margin-right: 0.3em;
+    vertical-align: -0.17em;
+    color: var(--petrol-700);
+  }
+  .einwilligung__text a {
+    color: var(--blau-900);
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  }
+  .einwilligung__text a:hover {
+    color: var(--petrol-700);
+    text-decoration-color: currentColor;
+  }
+  .einwilligung__stand {
+    font-size: var(--fs-mini);
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--petrol-700);
+  }
+
+  /* Zwei gleich gewichtete Knöpfe, gleich breit */
+  .einwilligung__wahl {
+    display: flex;
+    gap: 0.5rem;
+  }
+  .einwilligung__wahl .knopf {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 2.75rem;
+    padding-inline: 0.9rem;
+  }
+
+  /* Ab 600 px: flach – Text links, die Knöpfe rechts untereinander */
+  @media (min-width: 600px) {
+    .einwilligung {
+      right: auto;
+      width: min(36rem, 100% - 2rem);
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      column-gap: 1.1rem;
+      padding: 0.85rem 0.9rem 0.85rem 1.1rem;
+    }
+    .einwilligung__wahl {
+      flex-direction: column;
+    }
+    .einwilligung__wahl .knopf {
+      flex: none;
+    }
+  }
+
+  /* Leise hereinkommen – bei „Bewegung reduzieren“ ohne */
+  @media (prefers-reduced-motion: no-preference) {
+    .einwilligung {
+      animation: einwilligung-kommt 320ms var(--kurve) both;
+      /* folgt der Aktionsleiste, wenn sie wegrückt */
+      transition: bottom var(--dauer) var(--kurve);
+    }
+  }
+  @keyframes einwilligung-kommt {
+    from {
+      opacity: 0;
+      translate: 0 0.6rem;
+    }
+  }
+
+  /* Solange das Banner steht, hält die Seite unten Platz frei:
+     - Tastaturfokus und Sprungziele landen darüber, nie darunter (WCAG 2.4.11);
+     - am Seitenende lässt sich alles darüber scrollen (Notrufnummern, Fußzeilen-Links) –
+       dort hilft scroll-padding nicht. Spezifität (0,3,1) schlägt die Regeln von Aktionsleiste und Pille.
+     --einwilligung-hoehe misst das Skript. */
+  @media (min-height: 20.01rem) {
+    :global(html:has(.einwilligung:not([hidden]))) {
+      scroll-padding-bottom: calc(var(--einwilligung-hoehe, 12rem) + var(--einwilligung-unten) + 0.75rem);
+    }
+    :global(html:has(.einwilligung:not([hidden])) .fusszeile) {
+      padding-bottom: calc(var(--einwilligung-hoehe, 12rem) + var(--einwilligung-unten) + 1.75rem);
+    }
+  }
+  /* Sehr niedriges Fenster (z. B. 400 % Zoom): fest stehend bliebe kaum Platz für die Seite –
+     dann oben im Seitenfluss (es steht direkt nach dem Sprunglink) und scrollt mit weg */
+  @media (max-height: 20rem) {
+    .einwilligung {
+      position: relative;
+      inset: auto;
+      width: auto;
+      max-height: none;
+      margin: 0.5rem;
+    }
+  }
+
+  /* Offenes Menü: nichts darüber legen */
+  :global(html.menue-offen) .einwilligung {
+    display: none;
+  }
+  @media print {
+    .einwilligung {
+      display: none !important;
+    }
+  }
+</style>

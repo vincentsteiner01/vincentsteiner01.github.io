@@ -1,0 +1,52 @@
+---
+/**
+ * Datenschutzerklärung (/datenschutz/) – Rechtstext aus Markdown (Rezept 3 in LIESMICH.md).
+ * Text: src/inhalte/recht/datenschutz.md · offene Stellen: ==OFFEN: …== → <mark>
+ *
+ * Aufbau über den Baustein Rechtstext: schlichter SeitenKopf, links das Inhaltsverzeichnis
+ * aus den h2 (ab 960 px klebend, darunter aufklappbar), rechts die Lesespalte.
+ * Solange keine Online-Terminbuchung hinterlegt ist (praxis.terminUrl leer),
+ * bleiben der Abschnitt dazu und der zugehörige Punkt im Überblick ausgeblendet –
+ * auch im Inhaltsverzeichnis, weil es aus dem fertigen HTML entsteht.
+ */
+import Basis from '../layouts/Basis.astro';
+import SeitenKopf from '../components/SeitenKopf.astro';
+import Rechtstext from '../components/Rechtstext.astro';
+import * as text from '../inhalte/recht/datenschutz.md';
+import { bereiteRechtstextAuf } from '../lib/recht';
+import { brotkrumenSchema } from '../lib/schema';
+import { praxis } from '../data/praxis';
+
+const titel = 'Datenschutzerklärung';
+const beschreibung =
+  'Datenschutzerklärung der Internistischen Hausarztpraxis Fuhlsbüttel: welche Daten wir auf dieser Website verarbeiten und welche Rechte Sie haben.';
+
+const BUCHUNG = 'Online-Terminbuchung';
+const ohneBuchung = !praxis.terminUrl;
+
+const html = bereiteRechtstextAuf(await text.compiledContent(), {
+  ohneAbschnitte: ohneBuchung ? [BUCHUNG] : [],
+  ohneListenpunkte: ohneBuchung ? [BUCHUNG] : [],
+});
+
+const schema = brotkrumenSchema([
+  { titel: 'Startseite', href: '/' },
+  { titel: 'Datenschutz', href: '/datenschutz/' },
+]);
+---
+
+<Basis titel={titel} beschreibung={beschreibung} schema={schema}>
+  <SeitenKopf brotkrumen={[{ titel: 'Datenschutz' }]} titel={titel} deko={false} />
+  <Rechtstext html={html} label={titel}>
+    <Fragment slot="entwurf">
+      {
+        ohneBuchung && (
+          <p>
+            Der Abschnitt „Online-Terminbuchung“ und der zugehörige Punkt im Überblick sind ausgeblendet, solange keine
+            Buchungsadresse hinterlegt ist.
+          </p>
+        )
+      }
+    </Fragment>
+  </Rechtstext>
+</Basis>

@@ -1,0 +1,755 @@
+---
+/**
+ * AnfrageFormular – das Anfrage-Formular der Praxis (Folgerezept, Überweisung, Befund, Sonstiges)
+ * mit Notfall-Hinweis, Fehlerzusammenfassung, Dateiliste, Fortschritt und Erfolgsmeldung.
+ * Ein Baustein für zwei Orte: die Service-Seite (#anfrage) und den Dialog der ServicePille.
+ *
+ * <AnfrageFormular />                                          Service-Seite (ids „anfrage-…“ wie bisher)
+ * <AnfrageFormular praefix="dialog-anfrage" variante="dialog" /> im Dialog: ohne Karte, Anliegen als Pillen
+ *
+ * Sendet an public/api/anfrage.php – Feldnamen und Regeln müssen dazu passen.
+ * Ohne JavaScript ist es ein normaler POST mit allen Feldern (der Browser prüft required/pattern);
+ * src/scripts/anfrage.ts startet jede Instanz ([data-anfrage-wurzel]) für sich: Ein-/Ausblenden je Anliegen,
+ * Prüfung wie auf dem Server, Dateiliste, Absenden ohne Seitenwechsel, Erfolgsmeldung an Ort und Stelle.
+ * Höchstens ein Formular pro Seite (die ServicePille erscheint deshalb nicht auf /service/).
+ *
+ * praefix   Präfix aller ids (Standard „anfrage“) – Vorlagen und Fehlerzeilen findet das Skript ohne globale ids
+ * variante  seite (Karte auf der Fläche, Standard) · dialog (ohne Karte, kompakte Anliegen-Auswahl)
+ * notfall   Notfall-Hinweis über dem Formular (Standard an – bitte nur abschalten, wenn er direkt darüber steht)
+ */
+import Hinweis from './Hinweis.astro';
+import Knopf from './Knopf.astro';
+import Icon from './Icon.astro';
+
+import { praxis } from '../data/praxis';
+import { betone, fest } from '../lib/text';
+import { service } from '../inhalte/service';
+
+interface Props {
+  praefix?: string;
+  variante?: 'seite' | 'dialog';
+  notfall?: boolean;
+  class?: string;
+}
+const { praefix: p = 'anfrage', variante = 'seite', notfall = true, class: klasse } = Astro.props;
+
+const f = service.formular;
+const felder = f.felder;
+const anrufen = `Anrufen: ${praxis.telefon.anzeige}`;
+
+const anliegenWerte = ['rezept', 'ueberweisung', 'befund', 'sonstiges'] as const;
+const [checkDavor, checkLink, checkDanach] = betone(f.checkbox, 'Hinweise zum Datenschutz');
+
+/* Notfall-Hinweis: erster Satz als Titel, Nummern als Anruf-Links (Wortlaut unverändert) */
+const satzEnde = f.hinweisNotfall.indexOf('. ');
+const notfallTitel = satzEnde > 0 ? f.hinweisNotfall.slice(0, satzEnde + 1) : '';
+const notfallRest = satzEnde > 0 ? f.hinweisNotfall.slice(satzEnde + 2) : f.hinweisNotfall;
+const { rettungsdienst, bereitschaft } = praxis.notfall;
+const mitNummern = (text: string) =>
+  text.split(/(116[ \u00a0]117|\b112\b)/).map((teil) => ({
+    text: teil,
+    href: teil === rettungsdienst.nummer ? rettungsdienst.href : /^116/.test(teil) ? bereitschaft.href : undefined,
+  }));
+---
+
+<div class:list={['anfrage-formular', `anfrage-formular--${variante}`, klasse]} data-anfrage-wurzel>
+  {
+    notfall && (
+      <Hinweis art="notfall" titel={notfallTitel || undefined} class="anfrage__notfall">
+        <p>
+          {mitNummern(notfallRest).map((teil) => (teil.href ? <a href={teil.href}>{teil.text}</a> : teil.text))}
+        </p>
+      </Hinweis>
+    )
+  }
+
+  <div class="anfrage-karte">
+    <!-- Hier erscheint nach dem Absenden die Erfolgsmeldung (anfrage.ts setzt den Fokus darauf) -->
+    <div data-anfrage-ergebnis></div>
+
+    <form
+      class="formular anfrage"
+      method="post"
+      action="/api/anfrage.php"
+      enctype="multipart/form-data"
+      data-anfrage
+      data-praefix={p}
+      data-pruefen-titel="Bitte prüfen Sie Ihre Angaben"
+      data-fehler-titel={f.fehler.titel}
+      data-fehler-text={f.fehler.text}
+      data-sendet="Wird gesendet …"
+    >
+      <!-- Zusammenfassung der Fehler (anfrage.ts füllt und zeigt sie) -->
+      <Hinweis art="fehler" rolle="alert" class="anfrage__meldung" tabindex="-1" hidden data-meldung>
+        <p class="hinweis__titel" data-meldung-titel></p>
+        <p data-meldung-text></p>
+        <ul class="anfrage__meldungen" data-meldung-liste></ul>
+      </Hinweis>
+
+      <!-- ---------- Anliegen ---------- -->
+      <div class="anfrage__gruppe">
+        <fieldset
+          class="feld"
+          role="radiogroup"
+          aria-labelledby={`${p}-anliegen-titel`}
+          aria-describedby={`${p}-anliegen-hilfe`}
+          aria-required="true"
+          data-feld="anliegen"
+        >
+          <legend class="anfrage__legende" id={`${p}-anliegen-titel`}>
+            {fest(felder.anliegen.label)} <span class="feld__pflicht">(Pflichtfeld)</span>
+          </legend>
+          <p class="feld__hilfe" id={`${p}-anliegen-hilfe`}>{fest(felder.anliegen.hilfe)}</p>
+          <div class="wahlkarten wahlkarten--anliegen">
+            {
+              anliegenWerte.map((wert) => (
+                <label class="wahlkarte">
+                  <input type="radio" name="anliegen" value={wert} id={`${p}-anliegen-${wert}`} required />
+                  <span class="wahlkarte__titel">{fest(f.anliegen[wert].label)}</span>
+                  <span class="wahlkarte__text">{fest(f.anliegen[wert].text)}</span>
+                </label>
+              ))
+            }
+          </div>
+        </fieldset>
+
+        <div class="feld" data-feld="medikamente" data-nur="rezept">
+          <label class="feld__label" for={`${p}-medikamente`}>
+            {fest(felder.medikamente.label)}{' '}
+            <span class="feld__pflicht" data-pflicht>(Pflichtfeld bei „{f.anliegen.rezept.label}“)</span>
+          </label>
+          <textarea
+            class="eingabe"
+            id={`${p}-medikamente`}
+            name="medikamente"
+            rows="4"
+            maxlength="1500"
+            placeholder={felder.medikamente.platzhalter}
+            aria-describedby={`${p}-medikamente-hilfe`}></textarea>
+          <p class="feld__hilfe" id={`${p}-medikamente-hilfe`}>{fest(felder.medikamente.hilfe)}</p>
+        </div>
+
+        <div class="feld" data-feld="fachrichtung" data-nur="ueberweisung">
+          <label class="feld__label" for={`${p}-fachrichtung`}>
+            {fest(felder.fachrichtung.label)}{' '}
+            <span class="feld__pflicht" data-pflicht>(Pflichtfeld bei „{f.anliegen.ueberweisung.label}“)</span>
+          </label>
+          <textarea
+            class="eingabe eingabe--kurz"
+            id={`${p}-fachrichtung`}
+            name="fachrichtung"
+            rows="2"
+            maxlength="500"
+            placeholder={felder.fachrichtung.platzhalter}
+            aria-describedby={`${p}-fachrichtung-hilfe`}></textarea>
+          <p class="feld__hilfe" id={`${p}-fachrichtung-hilfe`}>{fest(felder.fachrichtung.hilfe)}</p>
+        </div>
+
+        <!-- Reihenfolge: Bei „Sonstiges“ stellt anfrage.ts die Nachricht vor die Dateien -->
+        <div class="feld" data-feld="dateien">
+          <span class="feld__label" id={`${p}-dateien-titel`}>
+            {fest(felder.dateien.label)}{' '}
+            <span class="feld__pflicht" data-pflicht>(Pflichtfeld bei „{f.anliegen.befund.label}“, sonst optional)</span>
+          </span>
+          <div class="datei">
+            <span class="datei__icon"><Icon name="upload" /></span>
+            <span class="datei__titel">
+              <u>{felder.dateien.platzhalter}</u>
+              <span class="datei__ziehen"> oder hierher ziehen</span>
+            </span>
+            <input
+              type="file"
+              id={`${p}-dateien`}
+              name="dateien[]"
+              multiple
+              accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+              aria-labelledby={`${p}-dateien-titel`}
+              aria-describedby={`${p}-dateien-hilfe`}
+            />
+          </div>
+          <p class="feld__hilfe" id={`${p}-dateien-hilfe`}>{fest(felder.dateien.hilfe)}</p>
+          <ul class="dateiliste" aria-label="Ausgewählte Dateien" data-dateien></ul>
+          <p class="anfrage__dateistand" aria-live="polite" data-dateistand hidden></p>
+        </div>
+
+        <div class="feld" data-feld="nachricht">
+          <label class="feld__label" for={`${p}-nachricht`}>
+            {fest(felder.nachricht.label)}{' '}
+            <span class="feld__pflicht" data-pflicht>(Pflichtfeld bei „{f.anliegen.sonstiges.label}“, sonst optional)</span>
+          </label>
+          <textarea
+            class="eingabe"
+            id={`${p}-nachricht`}
+            name="nachricht"
+            rows="4"
+            maxlength="3000"
+            placeholder={felder.nachricht.platzhalter}
+            aria-describedby={`${p}-nachricht-hilfe`}></textarea>
+          <p class="feld__hilfe" id={`${p}-nachricht-hilfe`}>{fest(felder.nachricht.hilfe)}</p>
+        </div>
+      </div>
+
+      <!-- ---------- Zur Person ---------- -->
+      <fieldset class="anfrage__gruppe">
+        <legend class="anfrage__legende">Zu Ihrer Person</legend>
+        <div class="feldgruppe feldgruppe--2">
+          <div class="feld" data-feld="vorname">
+            <label class="feld__label" for={`${p}-vorname`}>
+              {fest(felder.vorname.label)} <span class="feld__pflicht">(Pflichtfeld)</span>
+            </label>
+            <input class="eingabe" id={`${p}-vorname`} name="vorname" type="text" autocomplete="given-name" maxlength="80" required />
+          </div>
+          <div class="feld" data-feld="nachname">
+            <label class="feld__label" for={`${p}-nachname`}>
+              {fest(felder.nachname.label)} <span class="feld__pflicht">(Pflichtfeld)</span>
+            </label>
+            <input class="eingabe" id={`${p}-nachname`} name="nachname" type="text" autocomplete="family-name" maxlength="80" required />
+          </div>
+          <div class="feld" data-feld="geburtsdatum">
+            <label class="feld__label" for={`${p}-geburtsdatum`}>
+              {fest(felder.geburtsdatum.label)} <span class="feld__pflicht">(Pflichtfeld)</span>
+            </label>
+            <input
+              class="eingabe ziffern"
+              id={`${p}-geburtsdatum`}
+              name="geburtsdatum"
+              type="text"
+              inputmode="numeric"
+              autocomplete="bday"
+              maxlength="10"
+              pattern="\d{1,2}\.\d{1,2}\.\d{4}|\d{4}-\d{2}-\d{2}"
+              placeholder={felder.geburtsdatum.platzhalter}
+              required
+              aria-describedby={`${p}-geburtsdatum-hilfe`}
+            />
+            <p class="feld__hilfe" id={`${p}-geburtsdatum-hilfe`}>
+              Format: <span class="ziffern">{felder.geburtsdatum.platzhalter}</span>. {fest(felder.geburtsdatum.hilfe)}
+            </p>
+          </div>
+          <fieldset class="feld" aria-describedby={`${p}-versicherung-hilfe`}>
+            <legend class="feld__label">
+              {fest(felder.versicherung.label)} <span class="feld__pflicht">(optional)</span>
+            </legend>
+            <div class="wahlkarten wahlkarten--kurz">
+              <label class="wahlkarte">
+                <input type="radio" name="versicherung" value="gesetzlich" />
+                <span class="wahlkarte__titel">Gesetzlich</span>
+              </label>
+              <label class="wahlkarte">
+                <input type="radio" name="versicherung" value="privat" />
+                <span class="wahlkarte__titel">Privat</span>
+              </label>
+            </div>
+            <p class="feld__hilfe" id={`${p}-versicherung-hilfe`}>{fest(felder.versicherung.hilfe)}</p>
+          </fieldset>
+        </div>
+      </fieldset>
+
+      <!-- ---------- Für Rückfragen ---------- -->
+      <fieldset class="anfrage__gruppe">
+        <legend class="anfrage__legende">
+          Für Rückfragen <span class="feld__pflicht">{fest('(Pflicht: Telefonnummer oder E-Mail-Adresse)')}</span>
+        </legend>
+        <div class="feldgruppe feldgruppe--2">
+          <div class="feld" data-feld="telefon">
+            <label class="feld__label" for={`${p}-telefon`}>{fest(felder.telefon.label)}</label>
+            <input
+              class="eingabe ziffern"
+              id={`${p}-telefon`}
+              name="telefon"
+              type="tel"
+              autocomplete="tel"
+              maxlength="40"
+              aria-describedby={`${p}-telefon-hilfe`}
+            />
+            <p class="feld__hilfe" id={`${p}-telefon-hilfe`}>{fest(felder.telefon.hilfe)}</p>
+          </div>
+          <div class="feld" data-feld="email">
+            <label class="feld__label" for={`${p}-email`}>{fest(felder.email.label)}</label>
+            <input
+              class="eingabe"
+              id={`${p}-email`}
+              name="email"
+              type="email"
+              autocomplete="email"
+              autocapitalize="off"
+              spellcheck="false"
+              maxlength="120"
+              placeholder={felder.email.platzhalter}
+              aria-describedby={`${p}-email-hilfe`}
+            />
+            <p class="feld__hilfe" id={`${p}-email-hilfe`}>{fest(felder.email.hilfe)}</p>
+          </div>
+        </div>
+      </fieldset>
+
+      <!-- ---------- Absenden ---------- -->
+      <div class="anfrage__gruppe anfrage__abschluss">
+        <div class="feld" data-feld="datenschutz">
+          <label class="kontrolle">
+            <input type="checkbox" id={`${p}-datenschutz`} name="datenschutz" value="ja" required />
+            <span>
+              {
+                checkLink ? (
+                  <>
+                    {fest(checkDavor)}
+                    <a class="link" href="/datenschutz/" target="_blank" rel="noopener">
+                      {fest(checkLink)}
+                      <span class="nur-vorlesen"> (öffnet in neuem Tab)</span>
+                    </a>
+                    {fest(checkDanach)}
+                  </>
+                ) : (
+                  <>
+                    {fest(f.checkbox)}{' '}
+                    <a class="link" href="/datenschutz/" target="_blank" rel="noopener">
+                      Datenschutzhinweise lesen<span class="nur-vorlesen"> (öffnet in neuem Tab)</span>
+                    </a>
+                  </>
+                )
+              }
+              {' '}<span class="feld__pflicht">(Pflichtfeld)</span>
+            </span>
+          </label>
+        </div>
+
+        <!-- Spam-Schutz: für Menschen unsichtbar, muss leer bleiben -->
+        <div class="rueckkanal" aria-hidden="true">
+          <label for={`${p}-rueckkanal`}>Bitte dieses Feld leer lassen</label>
+          <input type="text" id={`${p}-rueckkanal`} name="rueckkanal" tabindex="-1" autocomplete="off" />
+        </div>
+
+        <div class="anfrage__senden">
+          <Knopf typ="submit" groesse="gross" iconEnde="pfeil">{f.senden}</Knopf>
+          <!-- Fortschritt beim Senden (anfrage.ts); der Balken erscheint nur, wenn Dateien dabei sind -->
+          <div class="fortschritt" data-fortschritt hidden>
+            <p class="fortschritt__text">
+              <span>Ihre Anfrage wird übertragen – bitte schließen Sie diese Seite nicht.</span>
+              <span class="fortschritt__zahl ziffern" data-fortschritt-zahl></span>
+            </p>
+            <div
+              class="fortschritt__balken"
+              role="progressbar"
+              aria-label="Übertragung der Anfrage"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+              data-fortschritt-balken
+            >
+              <span></span>
+            </div>
+          </div>
+          <p class="nur-vorlesen" role="status" data-ansage></p>
+          <p class="anfrage__sicher">
+            <Icon name="schloss" />
+            <span>{fest(f.hinweisDatenschutz)}</span>
+          </p>
+        </div>
+      </div>
+    </form>
+
+    <!-- Vorlagen für anfrage.ts (je Instanz, ohne globale ids) -->
+    <template data-vorlage="fehler">
+      <p class="feld__fehler"><Icon name="warnung" /><span data-text></span></p>
+    </template>
+    <template data-vorlage="datei">
+      <li>
+        <Icon name="dokument" />
+        <span class="dateiliste__name"></span>
+        <span class="dateiliste__groesse"></span>
+        <button type="button" class="dateiliste__weg"><Icon name="schliessen" /></button>
+      </li>
+    </template>
+    <template data-vorlage="erfolg">
+      <div class="erfolg" tabindex="-1" role="group" aria-labelledby={`${p}-erfolg-titel`} aria-describedby={`${p}-erfolg-text`}>
+        <p class="erfolg__vorschau" id={`${p}-erfolg-vorschau`} data-vorschau hidden>
+          <Icon name="info" />
+          <span><strong>Vorschau:</strong> Die Anfrage wurde nicht versendet.</span>
+        </p>
+        <span class="erfolg__icon"><Icon name="haken" groesse="1.75rem" /></span>
+        <h3 class="erfolg__titel" id={`${p}-erfolg-titel`}>{fest(f.erfolg.titel)}</h3>
+        <p class="erfolg__text" id={`${p}-erfolg-text`}>{fest(f.erfolg.text)}</p>
+        <div class="erfolg__aktionen">
+          {variante === 'dialog' && <Knopf data-dialog-schliessen>Schließen</Knopf>}
+          <Knopf href={praxis.telefon.href} variante="sekundaer" icon="telefon">
+            {anrufen}
+          </Knopf>
+          {variante === 'dialog' && <span class="erfolg__umbruch" aria-hidden="true" />}
+          <Knopf variante="ruhig" data-neue-anfrage>Weitere Anfrage senden</Knopf>
+        </div>
+      </div>
+    </template>
+  </div>
+</div>
+
+<script>
+  import '../scripts/anfrage.ts';
+</script>
+
+<style>
+  /* ---------- Notfall-Hinweis über dem Formular ---------- */
+  :global(.anfrage__notfall) {
+    margin-bottom: clamp(1.25rem, 2.6vw, 2rem);
+  }
+  /* Notfallnummern im Text: größere Fläche zum Antippen, ohne die Zeilen zu verschieben */
+  :global(.anfrage__notfall a) {
+    display: inline-block;
+    padding: 0.7rem 0.3rem;
+    margin: -0.7rem -0.3rem;
+  }
+  /* Schmal: Zeichen über dem Text, damit die Zeilen nicht zu kurz werden */
+  @media (max-width: 520px) {
+    :global(.hinweis.anfrage__notfall),
+    .anfrage > :global(.anfrage__meldung) {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: 0.7rem;
+    }
+  }
+
+  /* ---------- Karte ---------- */
+  .anfrage-karte {
+    padding: clamp(1.5rem, 3.6vw, 3rem);
+    border-radius: var(--r-l);
+    background: var(--sand-50);
+    box-shadow: var(--schatten-karte);
+  }
+  .anfrage {
+    gap: 0;
+  }
+  /* Zusammenfassung der Fehler: Farben, Streifen und Links aus dem Baustein (Hinweis art="fehler") */
+  .anfrage > :global(.anfrage__meldung) {
+    margin-bottom: 2rem;
+    padding-block: 1.25rem 1rem;
+  }
+  .anfrage__meldungen {
+    display: grid;
+    gap: 0;
+    margin-top: 0.35rem;
+  }
+  .anfrage__meldungen :global(li) {
+    position: relative;
+    padding-left: 1.4rem;
+  }
+  /* Strich als Zeichen statt als Linie: Text rastet auf ganze Pixel ein, so wirken alle Striche gleich kräftig */
+  .anfrage__meldungen :global(li)::before {
+    content: '–';
+    position: absolute;
+    left: 0.05rem;
+    top: 0.45rem;
+    color: var(--fehler);
+  }
+  .anfrage__meldungen :global(a) {
+    display: inline-block;
+    padding-block: 0.45rem;
+  }
+  .anfrage__gruppe {
+    display: grid;
+    gap: 1.5rem;
+  }
+  .anfrage__gruppe + .anfrage__gruppe {
+    margin-top: clamp(2rem, 4vw, 2.75rem);
+    padding-top: clamp(1.75rem, 3.6vw, 2.5rem);
+    border-top: 1px solid var(--linie);
+  }
+  /* float macht aus der Legende ein gewöhnliches Kind: Die Haarlinie der Gruppe läuft durch, der Titel steht darunter */
+  .anfrage__legende {
+    float: left;
+    width: 100%;
+    font-family: var(--schrift-serif);
+    font-size: clamp(1.375rem, 1.25rem + 0.5vw, 1.625rem);
+    font-weight: 400;
+    line-height: 1.2;
+    letter-spacing: -0.008em;
+  }
+  .anfrage__legende .feld__pflicht {
+    display: inline-block;
+    font-family: var(--schrift-sans);
+    font-size: var(--fs-mini);
+    letter-spacing: 0;
+  }
+  [data-feld='anliegen'] {
+    gap: 0.35rem;
+  }
+  [data-feld='anliegen'] .feld__hilfe {
+    margin-bottom: 0.75rem;
+  }
+  fieldset.feld > legend.feld__label {
+    margin-bottom: 0.4rem;
+  }
+  .wahlkarten--anliegen {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  @media (min-width: 640px) {
+    .wahlkarten--anliegen {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  /* Zwei kurze Antworten: nebeneinander, solange „Gesetzlich“ ungebrochen Platz hat, sonst untereinander */
+  .wahlkarten--kurz {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.75rem), 1fr));
+  }
+  .wahlkarten--kurz .wahlkarte {
+    align-content: center;
+    min-height: 3.375rem;
+    padding-block: 0.8rem;
+  }
+  .eingabe--kurz {
+    min-height: 5.75rem;
+  }
+  .datei__ziehen {
+    font-weight: 400;
+    color: var(--text-weich);
+  }
+  @media (hover: none) {
+    .datei__ziehen {
+      display: none;
+    }
+  }
+  .anfrage__dateistand {
+    font-size: var(--fs-mini);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums lining-nums;
+    color: var(--text-weich);
+  }
+  /* Zu viele Dateien oder zusammen zu groß */
+  .anfrage__dateistand.zu-viel {
+    color: var(--fehler);
+  }
+  /* Fehlerzustand für Auswahlkarten und Datei-Fläche */
+  :global(.feld--fehler) .wahlkarte:not(:has(input:checked)),
+  :global(.feld--fehler) .datei {
+    border-color: var(--fehler);
+  }
+  /* Schmal: Größe und Vermerk unter dem Dateinamen */
+  @media (max-width: 520px) {
+    .dateiliste :global(li) {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      padding-block: 0.55rem;
+    }
+    .dateiliste :global(li > .icon) {
+      grid-area: 1 / 1 / 3 / 2;
+    }
+    .dateiliste :global(.dateiliste__name) {
+      grid-area: 1 / 2;
+    }
+    .dateiliste :global(.dateiliste__groesse) {
+      grid-area: 2 / 2;
+      white-space: normal;
+    }
+    .dateiliste :global(.dateiliste__weg) {
+      grid-area: 1 / 3 / 3 / 4;
+    }
+  }
+  /* Spam-Schutz: außerhalb des Bildes, aber nicht display:none */
+  .rueckkanal {
+    position: absolute;
+    left: -200vw;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .anfrage__abschluss {
+    gap: 1.25rem;
+  }
+  .anfrage__senden {
+    display: grid;
+    gap: 1.1rem;
+    justify-items: start;
+  }
+  .anfrage__sicher {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.7rem;
+    max-width: 36em;
+    font-size: var(--fs-mini);
+    line-height: 1.5;
+    color: var(--text-weich);
+  }
+  .anfrage__sicher :global(.icon) {
+    margin-top: 0.15rem;
+    color: var(--petrol-700);
+  }
+  .fortschritt {
+    display: grid;
+    gap: 0.6rem;
+    width: min(100%, 30rem);
+  }
+  .fortschritt__text {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    font-size: var(--fs-mini);
+    font-weight: 600;
+    line-height: 1.45;
+    color: var(--petrol-800);
+  }
+  .fortschritt__zahl {
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  .fortschritt__balken {
+    overflow: hidden;
+    height: 0.5rem;
+    border-radius: var(--r-pille);
+    background: var(--tuerkis-100);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--petrol-700) 18%, transparent);
+  }
+  .fortschritt__balken span {
+    display: block;
+    width: var(--anteil, 0%);
+    height: 100%;
+    border-radius: inherit;
+    background: var(--petrol-700);
+    transition: width 0.2s linear;
+  }
+  @media (max-width: 599px) {
+    .anfrage__senden :global(.knopf) {
+      width: 100%;
+    }
+  }
+  /* Schmal: Das Formular steht ohne Karte direkt auf der Türkis-Fläche */
+  @media (max-width: 560px) {
+    .anfrage-karte {
+      padding: 0;
+      border-radius: 0;
+      background: none;
+      box-shadow: none;
+    }
+  }
+
+  /* Erfolgsmeldung (ersetzt das Formular) */
+  .erfolg {
+    display: grid;
+    justify-items: start;
+    gap: 1rem;
+  }
+  /* Der Fokus liegt nur zum Vorlesen auf der Meldung – kein Rahmen um den ganzen Block */
+  .erfolg:focus {
+    outline: none;
+  }
+  .erfolg__icon {
+    display: grid;
+    place-items: center;
+    width: 3.5rem;
+    height: 3.5rem;
+    border-radius: 50%;
+    background: var(--ok-grund);
+    color: var(--ok);
+  }
+  .erfolg__titel {
+    max-width: 18em;
+    font-size: var(--fs-h3);
+  }
+  .erfolg__text {
+    max-width: 36em;
+    color: var(--text-weich);
+    text-wrap: pretty;
+  }
+  /* Vorschau auf localhost: steht über allem, damit niemand die Meldung für echt hält */
+  .erfolg__vorschau {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+    justify-self: stretch;
+    margin-bottom: 0.5rem;
+    padding: 0.8rem 1.1rem 0.85rem 0.95rem;
+    border: 1.5px dotted var(--ocker);
+    border-radius: var(--r-m);
+    background: var(--ocker-grund);
+    color: var(--ocker);
+    font-size: var(--fs-text);
+    font-weight: 500;
+    line-height: 1.45;
+  }
+  .erfolg__vorschau :global(.icon) {
+    margin-top: 0.12rem;
+  }
+  .erfolg__vorschau strong {
+    font-weight: 650;
+  }
+  .erfolg__aktionen {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 0.9rem;
+    margin-top: 0.5rem;
+  }
+  @media (max-width: 599px) {
+    .erfolg__aktionen :global(.knopf) {
+      flex: 1 1 100%;
+    }
+  }
+
+  /* ======================================================================
+     Variante „dialog“ (ServicePille): Die Dialogfläche ist schon Sand-50 – keine Karte,
+     ruhigerer Notfall-Hinweis und die Anliegen als kompakte Pillen (Beschreibung nur vorgelesen)
+     ====================================================================== */
+  .anfrage-formular--dialog .anfrage-karte {
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .anfrage-formular--dialog :global(.anfrage__notfall) {
+    margin-bottom: 1.75rem;
+  }
+  .anfrage-formular--dialog .anfrage__gruppe + .anfrage__gruppe {
+    margin-top: 2rem;
+    padding-top: 1.75rem;
+  }
+  .anfrage-formular--dialog .anfrage__legende {
+    font-size: 1.375rem;
+  }
+  .anfrage-formular--dialog [data-feld='anliegen'] .feld__hilfe {
+    margin-bottom: 0.6rem;
+  }
+  .anfrage-formular--dialog .wahlkarten--anliegen {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .anfrage-formular--dialog .wahlkarten--anliegen .wahlkarte {
+    flex: 0 1 auto;
+    align-items: center;
+    column-gap: 0.6rem;
+    min-height: 3rem;
+    padding: 0.55rem 1.15rem 0.55rem 0.75rem;
+    border-radius: var(--r-pille);
+  }
+  .anfrage-formular--dialog .wahlkarten--anliegen .wahlkarte input {
+    grid-row: auto;
+    width: 1.25rem;
+    height: 1.25rem;
+    margin: 0;
+  }
+  .anfrage-formular--dialog .wahlkarten--anliegen .wahlkarte input:checked {
+    box-shadow:
+      inset 0 0 0 0.25rem #fff,
+      inset 0 0 0 1rem var(--petrol-700);
+  }
+  /* Die Beschreibung bleibt für Screenreader Teil der Beschriftung */
+  .anfrage-formular--dialog .wahlkarten--anliegen .wahlkarte__text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .anfrage-formular--dialog .erfolg {
+    padding-block: 0.25rem;
+  }
+  /* Nach dem Absenden steht die Erfolgsmeldung allein oben */
+  .anfrage-formular--dialog:has(.erfolg) :global(.anfrage__notfall) {
+    display: none;
+  }
+  /* Schließen und Anrufen in einer Reihe, „Weitere Anfrage senden“ als ruhiger Link darunter (bündig) */
+  .erfolg__umbruch {
+    flex: 0 0 100%;
+    height: 0;
+  }
+  .anfrage-formular--dialog .erfolg__aktionen :global([data-neue-anfrage]) {
+    margin: -0.35rem 0 0 -1.1rem;
+  }
+</style>

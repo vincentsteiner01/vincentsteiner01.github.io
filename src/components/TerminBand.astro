@@ -1,0 +1,171 @@
+---
+/**
+ * TerminBand – zarte Türkis-Fläche vor der Fußzeile mit dem Weg zum Termin.
+ * Ziel und Beschriftung kommen aus `termin` in src/data/praxis.ts:
+ * Solange keine Online-Buchung eingerichtet ist, ist der Anruf die Hauptaktion.
+ *
+ * <TerminBand />
+ * <TerminBand titel="Fragen zu einer Leistung?" betonung="Leistung" text="…" />
+ * <TerminBand zweiteAktion={{ href: '/service/#anfrage', label: 'Zum Formular', icon: 'rezept' }} />
+ * <TerminBand zweiteAktion={false} />      nur der Anruf (z. B. auf der Kontaktseite)
+ *
+ * zweiteAktion ersetzt den Knopf „So erreichen Sie uns“. Mit Online-Buchung bleiben
+ * Buchung und Anruf die ersten beiden Aktionen; eine eigene zweiteAktion steht dann dahinter.
+ * Im Slot steht Zusätzliches unter dem Text (z. B. <Sprechzeiten variante="kompakt" />).
+ */
+import { praxis, termin } from '../data/praxis';
+import { geschuetzt, betone, titelText, fest } from '../lib/text';
+import { blattViewBox, BLATT_BOX } from '../lib/ginkgo';
+import type { IconName } from '../lib/icons';
+import Icon from './Icon.astro';
+import Knopf from './Knopf.astro';
+
+interface Aktion {
+  href: string;
+  label: string;
+  icon?: IconName;
+  iconEnde?: IconName;
+  extern?: boolean;
+}
+interface Props {
+  dachzeile?: string;
+  titel?: string;
+  betonung?: string;
+  text?: string;
+  /** zweite Aktion statt „So erreichen Sie uns“; false = keine */
+  zweiteAktion?: Aktion | false;
+  id?: string;
+  class?: string;
+}
+const {
+  dachzeile = 'Termin',
+  titel = 'Wir nehmen uns Zeit für Sie',
+  betonung = 'Zeit',
+  text = 'Rufen Sie uns während der Sprechzeiten an und nennen Sie kurz Ihr Anliegen. So können wir Ihren Termin gut vorbereiten.',
+  zweiteAktion,
+  id = 'termin-band',
+  class: klasse,
+} = Astro.props;
+const [davor, betont, danach] = betone(titel, betonung).map((teil) => titelText(teil));
+const standardAktion: Aktion = { href: termin.href, label: 'So erreichen Sie uns', iconEnde: 'pfeil' };
+/* ohne Online-Buchung: Standard oder eigene Aktion; mit Online-Buchung nur eine ausdrücklich gesetzte */
+const zweite = zweiteAktion === false ? undefined : (zweiteAktion ?? (termin.extern ? undefined : standardAktion));
+const telefon = geschuetzt(praxis.telefon.anzeige);
+---
+
+<section id={id} class:list={['terminband', klasse]} aria-labelledby={`${id}-titel`}>
+  <div class="huelle terminband__innen">
+    <svg class="terminband__blatt" viewBox={blattViewBox} aria-hidden="true">
+      <use href="#ginkgo-linie-ruhig" x={BLATT_BOX.x} y={BLATT_BOX.y} width={BLATT_BOX.w} height={BLATT_BOX.h}></use>
+    </svg>
+    <div class="terminband__text">
+      {dachzeile && <p class="dachzeile">{fest(dachzeile)}</p>}
+      <h2 id={`${id}-titel`}>{davor}{betont && <em>{betont}</em>}{danach}</h2>
+      {text && <p class="vorspann">{fest(text)}</p>}
+      {Astro.slots.has('default') && <div class="terminband__zusatz"><slot /></div>}
+    </div>
+    <div class="terminband__aktionen">
+      {
+        termin.extern ? (
+          <>
+            <Knopf href={termin.href} groesse="gross" icon="kalender" extern>{termin.label}</Knopf>
+            <a class="anruf" href={praxis.telefon.href}>
+              <span class="anruf__icon"><Icon name="telefon" /></span>
+              <span class="anruf__text">
+                <span class="anruf__wort">Anrufen</span>
+                <span class="anruf__nummer">{telefon}</span>
+              </span>
+            </a>
+          </>
+        ) : (
+          <>
+            <a class="knopf knopf--primaer knopf--gross" href={praxis.telefon.href}>
+              <Icon name="telefon" />
+              <span>Anrufen: {telefon}</span>
+            </a>
+          </>
+        )
+      }
+      {
+        zweite && (
+          <Knopf
+            href={zweite.href}
+            variante="sekundaer"
+            groesse="gross"
+            icon={zweite.icon}
+            iconEnde={zweite.iconEnde ?? (zweite.icon || zweite.extern ? undefined : 'pfeil')}
+            extern={zweite.extern}
+          >
+            {zweite.label}
+          </Knopf>
+        )
+      }
+    </div>
+  </div>
+</section>
+
+<style>
+  .terminband {
+    position: relative;
+    overflow: hidden;
+    padding-block: var(--abschnitt-klein);
+    background: var(--tuerkis-100);
+  }
+  .terminband__innen {
+    position: relative;
+    display: grid;
+    gap: 2rem;
+    align-items: center;
+  }
+  .terminband__blatt {
+    position: absolute;
+    right: -6%;
+    top: 50%;
+    width: min(34rem, 60%);
+    transform: translateY(-46%) rotate(-14deg);
+    color: var(--tuerkis-500);
+    opacity: 0.32;
+    pointer-events: none;
+  }
+  .terminband__text {
+    position: relative;
+    display: grid;
+    gap: 1.1rem;
+    max-width: 40rem;
+  }
+  .terminband__zusatz {
+    display: grid;
+    gap: 0.75rem;
+    justify-items: start;
+  }
+  .terminband__aktionen {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1rem;
+  }
+  @media (min-width: 1000px) {
+    .terminband__innen {
+      grid-template-columns: minmax(0, 1fr) auto;
+      column-gap: 3rem;
+    }
+    .terminband__aktionen {
+      flex-direction: column;
+      align-items: stretch;
+      padding: 1.5rem;
+      border-radius: var(--r-l);
+      background: rgb(251 248 242 / 0.82);
+    }
+  }
+  @media (max-width: 560px) {
+    .terminband__aktionen :global(.knopf) {
+      width: 100%;
+    }
+    .terminband__blatt {
+      right: -30%;
+      top: 22%;
+      width: 100%;
+    }
+  }
+</style>

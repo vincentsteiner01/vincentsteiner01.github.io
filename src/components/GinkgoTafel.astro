@@ -1,0 +1,370 @@
+---
+/**
+ * GinkgoTafel – das Signaturbild „Zwei Hälften, ein Blatt“:
+ * großes zweifarbiges Ginkgoblatt, beschriftet wie eine botanische Tafel.
+ * Linke Hälfte (Dunkelblau) = erste Säule, rechte Hälfte (Petrol) = zweite Säule,
+ * der Stiel = dritte Säule.
+ *
+ * Ab 1080 px stehen die drei Texte mit feinen Bezugslinien am Blatt. Darunter
+ * (Tablet, Mobil) steht das Blatt oben und jeder Text trägt eine kleine
+ * Blatt-Marke, in der „seine“ Hälfte bzw. der Stiel hervorgehoben ist –
+ * so bleibt die Zuordnung auch ohne Linien eindeutig.
+ *
+ * <GinkgoTafel
+ *   saeulen={[{ titel: 'Innere Medizin', text: '…' }, { titel: 'Naturheilkunde', text: '…' }, { titel: 'Der ganze Mensch', text: '…' }]}
+ *   schluss="Das Ergebnis: …"
+ * />
+ */
+import { blatt, BLATT_BOX, blattViewBox, markeViewBox } from '../lib/ginkgo';
+import { fest, titelText } from '../lib/text';
+
+interface Saeule {
+  titel: string;
+  text: string;
+}
+interface Props {
+  /** Genau drei Einträge: linke Hälfte, rechte Hälfte, Stiel */
+  saeulen: Saeule[];
+  /** Kleine Zeilen über den drei Titeln */
+  marken?: [string, string, string];
+  /** Schlusssatz unten rechts */
+  schluss?: string;
+  /** Bildunterschrift direkt am Blatt */
+  legende?: string;
+  /** Überschriften-Ebene der drei Titel */
+  ebene?: 'h3' | 'h4';
+  class?: string;
+}
+const {
+  saeulen,
+  marken = ['Die eine Hälfte', 'Die andere Hälfte', 'Der Stiel'],
+  schluss,
+  legende = 'Ginkgo biloba – zwei Hälften, ein Blatt. Unser Praxiszeichen.',
+  ebene: Titel = 'h3',
+  class: klasse,
+} = Astro.props;
+
+/* Ankerpunkte der Bezugslinien in Blatt-Koordinaten */
+const A = { x: -92, y: -124 };
+const B = { x: 96, y: -78 };
+const C = { x: -18, y: 120 };
+const anteil = (y: number) => ((y - BLATT_BOX.y) / BLATT_BOX.w).toFixed(4);
+const [a, b, c] = saeulen;
+const schluessel = ['a', 'b', 'c'] as const;
+---
+
+<div class:list={['tafel', klasse]} style={`--ya:${anteil(A.y)};--yb:${anteil(B.y)};--yc:${anteil(C.y)}`}>
+  <figure class="tafel__bild">
+    <svg
+      class="tafel__blatt"
+      viewBox={blattViewBox}
+      role="img"
+      aria-label={`Zeichnung eines zweilappigen Ginkgoblatts: Die linke Hälfte steht für ${a.titel}, die rechte für ${b.titel}, der Stiel für ${c.titel}.`}
+    >
+      <g class="tafel__linien">
+        <line x1="-1200" y1={A.y} x2={A.x} y2={A.y}></line>
+        <line x1={B.x} y1={B.y} x2="1200" y2={B.y}></line>
+        <line x1="-1200" y1={C.y} x2={C.x} y2={C.y}></line>
+      </g>
+      <path class="tafel__stiel" d={blatt.stiel}></path>
+      <g>
+        <path class="tafel__a" d={blatt.haelfteA}></path>
+        <path class="tafel__adern" d={blatt.adernA}></path>
+      </g>
+      <g>
+        <path class="tafel__b" d={blatt.haelfteB}></path>
+        <path class="tafel__adern" d={blatt.adernB}></path>
+      </g>
+      <g class="tafel__linien tafel__linien--innen">
+        <clipPath id="tafel-clip-a"><path d={blatt.haelfteA}></path></clipPath>
+        <clipPath id="tafel-clip-b"><path d={blatt.haelfteB}></path></clipPath>
+        <line clip-path="url(#tafel-clip-a)" x1="-1200" y1={A.y} x2={A.x} y2={A.y}></line>
+        <line clip-path="url(#tafel-clip-b)" x1={B.x} y1={B.y} x2="1200" y2={B.y}></line>
+        <circle cx={A.x} cy={A.y} r="4.4"></circle>
+        <circle cx={B.x} cy={B.y} r="4.4"></circle>
+      </g>
+      <circle class="tafel__linien tafel__ende" cx={C.x} cy={C.y} r="4.4"></circle>
+    </svg>
+    {
+      legende && (
+        <figcaption class="tafel__legende">
+          <span>Abb.</span> {fest(legende)}
+        </figcaption>
+      )
+    }
+  </figure>
+
+  {
+    saeulen.slice(0, 3).map((s, i) => (
+      <div class:list={['tafel__notiz', `tafel__notiz--${schluessel[i]}`]}>
+        <p class="tafel__marke">
+          <svg class:list={['tafel__zeichen', `tafel__zeichen--${schluessel[i]}`]} viewBox={markeViewBox} aria-hidden="true">
+            <use href="#ginkgo-marke" x="-205" y="-214" width="410" height="330" />
+          </svg>
+          <span>{fest(marken[i])}</span>
+        </p>
+        <Titel class="tafel__titel titel-3">{titelText(s.titel)}</Titel>
+        <p class="tafel__text">{fest(s.text)}</p>
+      </div>
+    ))
+  }
+
+  {schluss && <p class="tafel__schluss">{fest(schluss)}</p>}
+</div>
+
+<style>
+  .tafel {
+    --blatt-b: min(22rem, 78vw);
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(1.75rem, 4vw, 2.5rem);
+  }
+  .tafel__bild {
+    justify-self: center;
+    width: var(--blatt-b);
+  }
+  .tafel__blatt {
+    width: 100%;
+    overflow: visible;
+  }
+  .tafel__a {
+    fill: var(--blau-900);
+    stroke: var(--blau-900);
+  }
+  .tafel__b {
+    fill: var(--petrol-600);
+    stroke: var(--petrol-600);
+  }
+  .tafel__a,
+  .tafel__b {
+    stroke-width: 0.6;
+    stroke-linejoin: round;
+  }
+  .tafel__adern {
+    fill: none;
+    stroke: var(--sand-100);
+    stroke-width: 0.75px;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+    opacity: 0.5;
+  }
+  .tafel__stiel {
+    fill: none;
+    stroke: var(--blau-900);
+    stroke-width: 5;
+    stroke-linecap: round;
+  }
+  .tafel__linien {
+    display: none;
+  }
+  .tafel__legende {
+    margin-top: 0.9rem;
+    text-align: center;
+    font-family: var(--schrift-serif);
+    font-style: italic;
+    font-size: var(--fs-klein);
+    line-height: 1.45;
+    color: var(--text-weich);
+  }
+  .tafel__legende span {
+    margin-right: 0.3rem;
+    font-family: var(--schrift-sans);
+    font-style: normal;
+    font-size: var(--fs-label);
+    font-weight: 650;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+  }
+
+  .tafel__notiz {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 1rem;
+    align-content: start;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--linie);
+  }
+  .tafel__marke {
+    display: contents;
+  }
+  .tafel__marke span {
+    grid-column: 2;
+    align-self: end;
+    font-size: var(--fs-label);
+    font-weight: 650;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    color: var(--text-weich);
+  }
+  .tafel__zeichen {
+    grid-row: 1 / span 2;
+    align-self: center;
+    width: 4rem;
+    height: 3.25rem;
+  }
+  /* In der Marke ist jeweils der Teil hervorgehoben, um den es geht */
+  .tafel__zeichen {
+    --ruhe: color-mix(in srgb, var(--sand-400) 62%, transparent);
+    --marke-a: var(--ruhe);
+    --marke-b: var(--ruhe);
+    --marke-stiel: var(--ruhe);
+  }
+  .tafel__zeichen--a {
+    --marke-a: var(--blau-900);
+  }
+  .tafel__zeichen--b {
+    --marke-b: var(--petrol-600);
+  }
+  .tafel__zeichen--c {
+    --marke-stiel: var(--blau-900);
+  }
+  .tafel__titel {
+    grid-column: 2;
+    margin-top: 0.15rem;
+  }
+  .tafel__text {
+    grid-column: 1 / -1;
+    margin-top: 0.75rem;
+    font-size: var(--fs-klein);
+    line-height: 1.55;
+    color: var(--text-weich);
+    max-width: 34em;
+    text-wrap: pretty;
+  }
+  .tafel__schluss {
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--linie);
+    font-family: var(--schrift-serif);
+    font-style: italic;
+    font-weight: 360;
+    font-size: clamp(1.3125rem, 1.15rem + 0.6vw, 1.625rem);
+    line-height: 1.32;
+    color: var(--text);
+    max-width: 24em;
+    text-wrap: balance;
+  }
+
+  /* Tablet: Blatt oben, die drei Texte nebeneinander */
+  @media (min-width: 760px) and (max-width: 1079px) {
+    .tafel {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      column-gap: var(--spalt);
+    }
+    .tafel__bild,
+    .tafel__schluss {
+      grid-column: 1 / -1;
+    }
+    .tafel__notiz--a {
+      order: 1;
+    }
+    .tafel__notiz--b {
+      order: 2;
+    }
+    .tafel__notiz--c {
+      order: 3;
+    }
+    .tafel__schluss {
+      order: 4;
+      justify-self: center;
+      text-align: center;
+    }
+    /* Marke über der Beschriftung: Die Titel bekommen die ganze Spaltenbreite – neben der Marke
+       würden „Naturheilkunde“ und „Hausärztliche Begleitung“ bei 768 px getrennt */
+    .tafel__notiz {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .tafel__zeichen {
+      grid-row: auto;
+      justify-self: start;
+      width: 3.5rem;
+      height: 2.85rem;
+      margin-bottom: 0.65rem;
+    }
+    .tafel__marke span,
+    .tafel__titel {
+      grid-column: 1;
+    }
+  }
+
+  /* Breit: botanische Tafel mit Bezugslinien */
+  @media (min-width: 1080px) {
+    .tafel {
+      --blatt-b: clamp(21rem, 33vw, 31rem);
+      grid-template-columns: minmax(0, 1fr) var(--blatt-b) minmax(0, 1fr);
+      grid-template-rows: auto auto;
+      column-gap: 0;
+      row-gap: 0;
+      overflow-x: clip;
+      padding-bottom: 0.5rem;
+    }
+    .tafel__bild {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+    }
+    .tafel__linien {
+      display: inline;
+    }
+    .tafel__linien line {
+      stroke: var(--blau-900);
+      stroke-width: 1px;
+      vector-effect: non-scaling-stroke;
+      opacity: 0.45;
+    }
+    .tafel__linien--innen line {
+      stroke: var(--sand-100);
+      opacity: 0.9;
+    }
+    .tafel__linien--innen circle {
+      fill: var(--sand-100);
+    }
+    .tafel__ende {
+      fill: var(--sand-200);
+      stroke: var(--blau-900);
+      stroke-width: 1.5;
+    }
+    .tafel__legende {
+      margin-top: 1.25rem;
+    }
+    .tafel__notiz {
+      display: block;
+      border-top: 0;
+      padding-top: 1.15rem;
+      width: min(100% - 1.5rem, 22rem);
+    }
+    .tafel__marke {
+      display: block;
+      margin-bottom: 0.4rem;
+    }
+    .tafel__zeichen {
+      display: none;
+    }
+    .tafel__notiz--a {
+      grid-column: 1;
+      grid-row: 1;
+      margin-top: calc(var(--blatt-b) * var(--ya));
+      min-height: calc(var(--blatt-b) * (var(--yc) - var(--ya)));
+      padding-bottom: 1.5rem;
+    }
+    .tafel__notiz--c {
+      grid-column: 1;
+      grid-row: 2;
+    }
+    .tafel__notiz--b {
+      grid-column: 3;
+      grid-row: 1;
+      justify-self: end;
+      margin-top: calc(var(--blatt-b) * var(--yb));
+      padding-bottom: 1.5rem;
+    }
+    /* Schlusssatz unten rechts, auf Höhe der dritten Notiz */
+    .tafel__schluss {
+      grid-column: 3;
+      grid-row: 2;
+      justify-self: end;
+      align-self: start;
+      width: min(100% - 1.5rem, 22rem);
+      padding-top: 1.15rem;
+    }
+  }
+</style>

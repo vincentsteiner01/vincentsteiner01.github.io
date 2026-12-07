@@ -1,0 +1,163 @@
+---
+/**
+ * AbschnittsKopf – Dachzeile, Überschrift und Einleitung eines Abschnitts.
+ * Eine Regel für alle Abschnitte: Dachzeile über der Überschrift, linksbündig.
+ *
+ * `betonung` ist ein Wort oder eine Wortgruppe aus dem Titel, die kursiv in
+ * Petrol gesetzt wird (sparsam einsetzen, höchstens einmal pro Überschrift).
+ *
+ * Anordnung: gestapelt (Standard) · geteilt (ab 1080 px Überschrift links, Text rechts) · mitte
+ * Ausrichtung (nur geteilt): unten (Standard, Text auf Höhe der letzten Titelzeile) · oben
+ *
+ * <AbschnittsKopf dachzeile="Unsere Leistungen" titel="Ihre Begleitung für Gesundheit und Wohlbefinden"
+ *   betonung="Ihre Begleitung" text="…" id="leistungen-titel" anordnung="geteilt" />
+ * <AbschnittsKopf ebene="h3" titel="Anfahrt" />
+ * <AbschnittsKopf titel="Kosten" text="…" anordnung="geteilt" ausrichtung="oben">
+ *   <Sprungmarken slot="rechts" eintraege={…} />      freier Inhalt rechts, Text bleibt links unter dem Titel
+ * </AbschnittsKopf>
+ *
+ * Im Standard-Slot stehen zusätzliche Elemente unter dem Text, z. B. Knöpfe.
+ */
+import { betone, titelText, fest } from '../lib/text';
+
+interface Props {
+  dachzeile?: string;
+  titel: string;
+  betonung?: string;
+  text?: string;
+  ebene?: 'h1' | 'h2' | 'h3';
+  /** Schriftgrad unabhängig von der Ebene: display (Startseiten-H1), 1, 2, 3 */
+  grad?: 'display' | '1' | '2' | '3';
+  anordnung?: 'gestapelt' | 'geteilt' | 'mitte';
+  /** Nur bei „geteilt“: Text bzw. rechter Inhalt oben bündig statt an der letzten Titelzeile */
+  ausrichtung?: 'unten' | 'oben';
+  /** id der Überschrift */
+  id?: string;
+  class?: string;
+}
+const {
+  dachzeile,
+  titel,
+  betonung,
+  text,
+  ebene: Titel = 'h2',
+  grad,
+  anordnung = 'gestapelt',
+  ausrichtung = 'unten',
+  id,
+  class: klasse,
+} = Astro.props;
+
+const [davor, betont, danach] = betone(titel, betonung).map((teil) => titelText(teil));
+const gradKlasse = grad ? `titel-${grad}` : undefined;
+const hatRechts = Astro.slots.has('rechts');
+const hatText = Boolean(text) || Astro.slots.has('default');
+---
+
+<header
+  class:list={[
+    'kopf',
+    `kopf--${anordnung}`,
+    ausrichtung === 'oben' && 'kopf--oben',
+    hatRechts && 'kopf--mit-rechts',
+    klasse,
+  ]}
+>
+  <div class="kopf__titel">
+    {dachzeile && <p class="dachzeile">{fest(dachzeile)}</p>}
+    <Titel id={id} class:list={[gradKlasse]}>{davor}{betont && <em>{betont}</em>}{danach}</Titel>
+    {
+      hatRechts && hatText && (
+        <div class="kopf__text">
+          {text && <p class="vorspann">{fest(text)}</p>}
+          <slot />
+        </div>
+      )
+    }
+  </div>
+  {
+    !hatRechts && hatText && (
+      <div class="kopf__text">
+        {text && <p class="vorspann">{fest(text)}</p>}
+        <slot />
+      </div>
+    )
+  }
+  {
+    hatRechts && (
+      <div class="kopf__rechts">
+        <slot name="rechts" />
+      </div>
+    )
+  }
+</header>
+
+<style>
+  .kopf {
+    display: grid;
+    gap: clamp(1.1rem, 2vw, 1.6rem);
+    margin-bottom: clamp(2.25rem, 4.6vw, 4rem);
+  }
+  .kopf__titel {
+    display: grid;
+    gap: clamp(1rem, 1.8vw, 1.4rem);
+  }
+  .kopf__titel :is(h1, h2, h3) {
+    max-width: 17em;
+  }
+  .kopf__text {
+    display: grid;
+    gap: 1.25rem;
+    justify-items: start;
+  }
+  .kopf__titel > .kopf__text {
+    margin-top: calc(clamp(1.1rem, 2vw, 1.6rem) - clamp(1rem, 1.8vw, 1.4rem));
+  }
+  .kopf__rechts {
+    min-width: 0;
+  }
+  .kopf--mitte {
+    justify-items: center;
+    text-align: center;
+  }
+  .kopf--mitte .kopf__titel,
+  .kopf--mitte .kopf__text {
+    justify-items: center;
+  }
+  .kopf--mitte :global(.dachzeile) {
+    grid-template-columns: auto minmax(0, max-content) auto;
+  }
+  .kopf--mitte :global(.dachzeile)::after {
+    content: '';
+    flex: none;
+    width: 2.25rem;
+    height: 1px;
+    background: currentColor;
+  }
+  @media (max-width: 23.75em) {
+    .kopf--mitte :global(.dachzeile)::after {
+      width: 1.25rem;
+    }
+  }
+  @media (min-width: 1080px) {
+    .kopf--geteilt {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      column-gap: clamp(2rem, 5vw, 5rem);
+      align-items: end;
+    }
+    .kopf--geteilt > .kopf__text {
+      padding-bottom: 0.35rem;
+    }
+    .kopf--geteilt.kopf--oben {
+      align-items: start;
+    }
+    .kopf--geteilt.kopf--oben > .kopf__text {
+      padding-bottom: 0;
+      /* auf Höhe der ersten Titelzeile statt an der Oberkante der Dachzeile */
+      padding-top: 0.15rem;
+    }
+    .kopf--geteilt.kopf--mit-rechts {
+      grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+    }
+  }
+</style>

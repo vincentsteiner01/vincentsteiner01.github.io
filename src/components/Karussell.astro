@@ -1,0 +1,632 @@
+---
+/**
+ * Karussell – endlos laufender Bildstreifen über die ganze Fensterbreite.
+ *
+ * Die Fotos stehen in einer Reihe, alle gleich hoch (Breite aus dem Seitenverhältnis),
+ * mit 1rem Abstand und weich gerundeten Ecken. Der Streifen gleitet langsam nach links;
+ * eine zweite, für Screenreader verborgene Kopie schließt nahtlos an.
+ *
+ * <Karussell bilder={fotos.karussell} />
+ * <Karussell bilder={fotos.karussell} hoehe="clamp(14rem, 40vw, 26rem)" dauer={80} label="Unsere Räume" />
+ *
+ * Bewegung:
+ *  - Hält sanft an, solange die Maus über dem Streifen steht oder der Fokus darin liegt;
+ *    der runde Knopf oben rechts hält ihn dauerhaft an (WCAG 2.2.2).
+ *  - Läuft nur mit JavaScript (der Knopf braucht es) und ohne „Bewegung reduzieren“.
+ *    Sonst: ruhiger, waagerecht scrollbarer Streifen mit Einrasten und sichtbarer
+ *    Scrollleiste – ohne Kopien, per Tastatur (Pfeiltasten) bedienbar; mit Skript statt
+ *    des Pause-Knopfs zwei Knöpfe zum Blättern.
+ *  - Außerhalb des Bildes pausiert er.
+ *
+ * Sonderfälle: ein Bild = ruhig und mittig, keine Bewegung · kein Bild = ruhiger Streifen
+ * aus Platzhaltern („Fotos folgen“). Wenige Bilder werden innerhalb des Streifens
+ * wiederholt, bis er auch auf breiten Bildschirmen (bis ca. 3000 px) lückenlos läuft.
+ *
+ * Steht am besten direkt in <main> zwischen zwei Abschnitten; in einer .huelle bricht er
+ * selbst auf volle Breite aus. Abstand nach oben und unten bestimmt die Seite (`class`).
+ */
+import { Picture } from 'astro:assets';
+import type { Bild } from '../data/fotos';
+import { BLATT_BOX, blattViewBox } from '../lib/ginkgo';
+
+interface Props {
+  /** Fotos aus src/data/fotos.ts (fehlende Einträge werden übergangen) */
+  bilder: (Bild | undefined)[];
+  /** CSS-Höhe des Streifens; Standard clamp(18rem, 55vw, 37.5rem) = 600 px am Desktop */
+  hoehe?: string;
+  /** Sekunden für einen Umlauf; Standard: gleichmäßiges Tempo (≈ 50 px/s bei 600 px Höhe) */
+  dauer?: number;
+  /** Name der Region für Screenreader */
+  label?: string;
+  /** Streifen steht im ersten Bildschirm (z. B. direkt unter dem Seitenkopf): die ersten Fotos sofort laden, das erste mit Vorrang */
+  vorn?: boolean;
+  class?: string;
+}
+
+const { bilder: roh = [], hoehe, dauer, label = 'Eindrücke aus der Praxis', vorn = false, class: klasse } = Astro.props;
+const bilder = roh.filter((b): b is Bild => Boolean(b?.src));
+
+const seiten = (b: Bild) => b.src.width / b.src.height;
+const rund = (n: number) => Math.round(n * 1000) / 1000;
+
+/* Breiten für srcset: Anzeigehöhen von 288 px (Handy) bis 1200 px (600 px bei doppelter Dichte),
+   umgerechnet über das Seitenverhältnis – nie breiter als die Datei. */
+const HOEHEN = [288, 400, 480, 600, 800, 960, 1200];
+function breiten(b: Bild): number[] {
+  const a = seiten(b);
+  const liste = [...new Set(HOEHEN.map((h) => Math.round(a * h)))].filter((w) => w <= b.src.width);
+  return liste.length ? liste : [b.src.width];
+}
+/* sizes: Standardhöhe = 18rem bis 32.73rem Fensterbreite, dann 55vw, ab 68.18rem fest 37.5rem */
+function groessen(b: Bild): string {
+  const a = seiten(b);
+  if (hoehe) return `calc(${rund(a)} * ${hoehe})`;
+  return `(min-width: 68.18rem) ${rund(a * 37.5)}rem, (min-width: 32.73rem) ${rund(a * 55)}vw, ${rund(a * 18)}rem`;
+}
+const altText = (b: Bild) => (b.symbolbild && b.alt ? `Symbolbild: ${b.alt}` : b.alt);
+
+const modus: 'lauf' | 'einzeln' | 'leer' = bilder.length >= 2 ? 'lauf' : bilder.length === 1 ? 'einzeln' : 'leer';
+
+/* Eine Hälfte des Bandes muss breiter sein als das Fenster: Summe der Seitenverhältnisse
+   mindestens 5 (= gut 3000 px bei 600 px Höhe). Sonst die Folge innerhalb der Hälfte wiederholen. */
+const summe = bilder.reduce((s, b) => s + seiten(b), 0);
+const wiederholungen = modus === 'lauf' ? Math.max(1, Math.ceil(5 / summe)) : 1;
+const haelfte = Array.from({ length: wiederholungen }, () => bilder).flat();
+/* Gleichmäßiges Tempo: 12 s je Seitenverhältnis-Einheit (≈ 50 px/s bei 600 px Höhe) */
+const laufDauer = dauer ?? Math.max(40, Math.round(summe * wiederholungen * 12));
+
+const stil = [hoehe && `--hoehe: ${hoehe}`, modus === 'lauf' && `--dauer: ${laufDauer}s`].filter(Boolean).join('; ');
+
+/* Platzhalter ohne Fotos: abwechselnd hoch und quer, Blattzeichnung in drei Anschnitten */
+const PLATZHALTER = [0.8, 1.5, 0.8, 1.5, 0.8, 1.5, 0.8];
+---
+
+<section
+  class:list={['karussell', `karussell--${modus}`, klasse]}
+  aria-label={label}
+  style={stil || undefined}
+  data-karussell={modus}
+>
+  {
+    modus === 'leer' ? (
+      <div class="karussell__fenster">
+        <ul class="karussell__spur" role="list" aria-hidden="true">
+          {PLATZHALTER.map((a, i) => (
+            <li class:list={['karussell__bild', 'karussell__platzhalter', `karussell__platzhalter--${(i % 3) + 1}`]} style={`--seiten: ${a}`}>
+              <svg class="karussell__blatt" viewBox={blattViewBox}>
+                <use href="#ginkgo-linie-ruhig" x={BLATT_BOX.x} y={BLATT_BOX.y} width={BLATT_BOX.w} height={BLATT_BOX.h} />
+              </svg>
+            </li>
+          ))}
+        </ul>
+        <p class="karussell__pille">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.2l1.4-2h5.8l1.4 2h2.2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z" />
+            <circle cx="12" cy="12.75" r="3.25" />
+          </svg>
+          <span>Fotos folgen</span>
+        </p>
+      </div>
+    ) : (
+      <div class="karussell__fenster" tabindex={modus === 'lauf' ? '0' : undefined}>
+        <div class="karussell__band">
+          <ul class="karussell__spur" role="list">
+            {haelfte.map((b, i) => {
+              const kopie = i >= bilder.length;
+              return (
+                <li
+                  class:list={['karussell__bild', kopie && 'karussell__bild--kopie']}
+                  style={`--seiten: ${rund(seiten(b))}${b.fokus ? `; --fokus: ${b.fokus}` : ''}`}
+                  aria-hidden={kopie ? 'true' : undefined}
+                >
+                  <Picture
+                    src={b.src}
+                    alt={kopie ? '' : altText(b)}
+                    formats={['avif', 'webp']}
+                    widths={breiten(b)}
+                    sizes={groessen(b)}
+                    quality={72}
+                    loading={vorn && !kopie && i < 3 ? 'eager' : 'lazy'}
+                    fetchpriority={vorn && i === 0 ? 'high' : undefined}
+                    decoding="async"
+                    class="karussell__img"
+                    pictureAttributes={{ class: 'karussell__picture' }}
+                  />
+                  {b.symbolbild && (
+                    <span class="karussell__marke" aria-hidden="true">
+                      Symbolbild
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          {modus === 'lauf' && (
+            <ul class="karussell__spur karussell__spur--kopie" role="list" aria-hidden="true">
+              {haelfte.map((b) => (
+                <li class="karussell__bild" style={`--seiten: ${rund(seiten(b))}${b.fokus ? `; --fokus: ${b.fokus}` : ''}`}>
+                  <Picture
+                    src={b.src}
+                    alt=""
+                    formats={['avif', 'webp']}
+                    widths={breiten(b)}
+                    sizes={groessen(b)}
+                    quality={72}
+                    loading="lazy"
+                    decoding="async"
+                    class="karussell__img"
+                    pictureAttributes={{ class: 'karussell__picture' }}
+                  />
+                  {b.symbolbild && <span class="karussell__marke">Symbolbild</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    )
+  }
+  {
+    modus === 'lauf' && (
+      <div class="karussell__steuerung">
+        <button class="karussell__knopf karussell__knopf--pause" type="button" aria-label="Bildlauf anhalten" data-karussell-knopf>
+          <svg class="karussell__zeichen karussell__zeichen--pause" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <rect x="7" y="5.5" width="3.2" height="13" rx="1.2" />
+            <rect x="13.8" y="5.5" width="3.2" height="13" rx="1.2" />
+          </svg>
+          <svg class="karussell__zeichen karussell__zeichen--weiter" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M8.6 5.9a1.2 1.2 0 0 1 1.8-1l8.3 6.1a1.2 1.2 0 0 1 0 2l-8.3 6.1a1.2 1.2 0 0 1-1.8-1z" />
+          </svg>
+        </button>
+        {/* Ruhiger Zustand mit Skript: blättern statt laufen (Maus ohne waagerechtes Scrollen) */}
+        <button class="karussell__knopf karussell__knopf--schritt" type="button" aria-label="Vorherige Bilder" data-schritt="-1">
+          <svg class="karussell__zeichen karussell__zeichen--linie" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M14.5 5.5 8 12l6.5 6.5" />
+          </svg>
+        </button>
+        <button class="karussell__knopf karussell__knopf--schritt" type="button" aria-label="Weitere Bilder" data-schritt="1">
+          <svg class="karussell__zeichen karussell__zeichen--linie" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M9.5 5.5 16 12l-6.5 6.5" />
+          </svg>
+        </button>
+      </div>
+    )
+  }
+  {modus === 'leer' && <p class="nur-vorlesen">Hier folgen Fotos aus der Praxis.</p>}
+</section>
+
+<style>
+  .karussell {
+    --hoehe: clamp(18rem, 55vw, 37.5rem);
+    --luecke: 1rem;
+    /* linke Kante der Inhaltsbreite (.huelle) – dort beginnt der ruhige Streifen */
+    --kante: max(var(--rand), (100% - var(--breite)) / 2);
+    position: relative;
+    /* volle Fensterbreite ohne Scrollleiste (seite: --scrollleiste setzt das Skript) */
+    width: calc(100vw - var(--scrollleiste, 0px));
+    max-width: none; /* auch in .stapel (dort max-width: 100 %) */
+    margin-inline: calc(50% - 50vw + var(--scrollleiste, 0px) / 2);
+  }
+
+  /* ---------- Ruhiger Zustand (Standard): waagerecht scrollbar ---------- */
+  .karussell__fenster {
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    padding: 0 var(--kante) 0.875rem;
+    scroll-padding-inline: var(--kante);
+    scrollbar-width: thin;
+    scrollbar-color: var(--sand-400) transparent;
+  }
+  .karussell__fenster:focus-visible {
+    outline-offset: -3px;
+    border-radius: var(--r-l);
+  }
+  .karussell__band {
+    display: flex;
+    width: max-content;
+  }
+  .karussell__spur {
+    display: flex;
+    gap: var(--luecke);
+  }
+  .karussell__spur--kopie,
+  .karussell__bild--kopie {
+    display: none;
+  }
+
+  .karussell__bild {
+    position: relative;
+    flex: none;
+    height: var(--hoehe);
+    aspect-ratio: var(--seiten);
+    overflow: hidden;
+    isolation: isolate;
+    border-radius: var(--r-l);
+    scroll-snap-align: start;
+    /* Grund, solange das Foto lädt – derselbe Verlauf wie beim Platzhalter von Foto */
+    background:
+      radial-gradient(95% 60% at 24% 10%, rgb(251 248 242 / 0.6), transparent 66%),
+      linear-gradient(168deg, var(--sand-200) 8%, #e6e2d0 46%, var(--tuerkis-100) 96%);
+  }
+  .karussell__bild :global(.karussell__picture) {
+    position: absolute;
+    inset: 0;
+    display: block;
+  }
+  .karussell__bild :global(.karussell__img) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: var(--fokus, 50% 50%);
+  }
+  /* feine Innenkante: helle Fotos behalten auf Sand ihre Form */
+  .karussell__bild::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px rgb(20 38 63 / 0.08);
+    pointer-events: none;
+  }
+  .karussell__marke {
+    position: absolute;
+    z-index: 1;
+    left: clamp(0.75rem, 1.6vw, 1.25rem);
+    bottom: clamp(0.75rem, 1.6vw, 1.25rem);
+    padding: 0.2rem 0.6rem 0.22rem;
+    border-radius: var(--r-pille);
+    background: rgb(251 248 242 / 0.86);
+    color: var(--blau-900);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    line-height: 1.4;
+    text-transform: uppercase;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
+
+  /* ---------- Ein Bild: ruhig und mittig ---------- */
+  .karussell--einzeln .karussell__fenster {
+    overflow: hidden;
+    padding-bottom: 0;
+  }
+  .karussell--einzeln .karussell__band {
+    width: auto;
+    justify-content: center;
+  }
+  .karussell--einzeln .karussell__bild {
+    aspect-ratio: auto;
+    width: min(var(--seiten) * var(--hoehe), 100vw - 2 * var(--rand));
+  }
+
+  /* ---------- Ohne Fotos: Platzhalter-Streifen ---------- */
+  .karussell--leer .karussell__fenster {
+    position: relative;
+    overflow: hidden;
+    padding: 0;
+  }
+  .karussell--leer .karussell__spur {
+    justify-content: center;
+  }
+  .karussell__platzhalter {
+    color: var(--tuerkis-500);
+  }
+  .karussell__blatt {
+    position: absolute;
+    overflow: visible;
+    opacity: 0.85;
+  }
+  .karussell__platzhalter--1 .karussell__blatt {
+    left: 12%;
+    top: 22%;
+    width: 76%;
+    transform: rotate(-9deg);
+  }
+  .karussell__platzhalter--2 .karussell__blatt {
+    left: -10%;
+    bottom: -40%;
+    width: 80%;
+    transform: rotate(12deg);
+  }
+  .karussell__platzhalter--3 .karussell__blatt {
+    left: 30%;
+    bottom: -8%;
+    width: 120%;
+    transform: rotate(-24deg);
+  }
+  .karussell__pille {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    translate: -50% -50%;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 1.1rem 0.5rem 0.85rem;
+    border-radius: var(--r-pille);
+    background: rgb(251 248 242 / 0.94);
+    box-shadow:
+      inset 0 0 0 1px var(--linie-zart),
+      var(--schatten-karte);
+    color: var(--blau-900);
+    font-size: var(--fs-mini);
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+  .karussell__pille svg {
+    width: 1.15rem;
+    height: 1.15rem;
+    fill: none;
+    stroke: var(--petrol-700);
+    stroke-width: 1.6;
+    stroke-linejoin: round;
+  }
+
+  /* ---------- Knöpfe: Pause (laufend) bzw. Blättern (ruhig, mit Skript) ---------- */
+  .karussell__steuerung {
+    position: absolute;
+    z-index: 2;
+    /* oben rechts: unten links stehen die Symbolbild-Marken, die laufen nie darunter durch */
+    top: clamp(0.75rem, 1.6vw, 1.25rem);
+    right: var(--kante);
+    display: flex;
+    gap: 0.5rem;
+  }
+  .karussell__knopf {
+    display: none;
+    width: 2.75rem;
+    height: 2.75rem;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: rgb(251 248 242 / 0.9);
+    color: var(--blau-900);
+    box-shadow:
+      0 0 0 1px rgb(20 38 63 / 0.1),
+      0 10px 22px -12px rgb(20 38 63 / 0.55);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    transition:
+      background-color var(--dauer) var(--kurve),
+      color var(--dauer) var(--kurve),
+      opacity var(--dauer) var(--kurve);
+  }
+  .karussell__knopf:hover {
+    background: var(--blau-900);
+    color: var(--sand-50);
+  }
+  .karussell__knopf:focus-visible {
+    border-radius: 50%;
+    outline: 3px solid var(--fokus);
+    outline-offset: 2px;
+    box-shadow:
+      0 0 0 2px var(--sand-50),
+      0 10px 22px -12px rgb(20 38 63 / 0.55);
+  }
+  /* Am Anfang bzw. Ende: bleibt fokussierbar, wirkt aber ruhend */
+  .karussell__knopf[aria-disabled='true'] {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .karussell__knopf[aria-disabled='true']:hover {
+    background: rgb(251 248 242 / 0.9);
+    color: var(--blau-900);
+  }
+  :global(html.js) .karussell__knopf--schritt {
+    display: grid;
+  }
+  .karussell__zeichen {
+    grid-area: 1 / 1;
+    width: 1.25rem;
+    height: 1.25rem;
+    fill: currentColor;
+  }
+  .karussell__zeichen--linie {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .karussell__zeichen--weiter,
+  .karussell--angehalten .karussell__zeichen--pause {
+    display: none;
+  }
+  .karussell--angehalten .karussell__zeichen--weiter {
+    display: block;
+  }
+
+  /* ---------- Laufender Zustand: nur mit Skript und ohne „Bewegung reduzieren“ ---------- */
+  @keyframes karussell-lauf {
+    to {
+      transform: translate3d(-50%, 0, 0);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :global(html.js) .karussell--lauf .karussell__fenster {
+      overflow: hidden;
+      padding: 0;
+      scroll-snap-type: none;
+    }
+    /* Jede Hälfte endet mit einer Lücke: -50 % landet genau auf dem Anfang der Kopie */
+    :global(html.js) .karussell--lauf .karussell__spur {
+      padding-right: var(--luecke);
+    }
+    :global(html.js) .karussell--lauf .karussell__spur--kopie {
+      display: flex;
+    }
+    :global(html.js) .karussell--lauf .karussell__bild--kopie {
+      display: block;
+    }
+    :global(html.js) .karussell--lauf .karussell__band {
+      animation: karussell-lauf var(--dauer, 60s) linear infinite;
+      will-change: transform;
+    }
+    :global(html.js) .karussell--lauf .karussell__knopf--pause {
+      display: grid;
+    }
+    :global(html.js) .karussell--lauf .karussell__knopf--schritt {
+      display: none;
+    }
+  }
+
+  @media (max-width: 599px) {
+    .karussell {
+      --luecke: 0.75rem;
+    }
+    .karussell__bild {
+      border-radius: var(--r-m);
+    }
+    .karussell__marke {
+      padding: 0.15rem 0.5rem 0.17rem;
+      font-size: 0.6875rem;
+      letter-spacing: 0.06em;
+    }
+  }
+
+  @media print {
+    .karussell__steuerung {
+      display: none !important;
+    }
+    .karussell__band {
+      animation: none !important;
+    }
+  }
+</style>
+
+<script>
+  /* Karussell: sanftes Anhalten (Maus, Fokus, Knopf), Pause außerhalb des Bildes,
+     Bilder rechtzeitig laden, volle Breite ohne Scrollleiste. Läuft für jede Instanz. */
+  const ruhig = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  function einrichten(el: HTMLElement) {
+    const fenster = el.querySelector<HTMLElement>('.karussell__fenster');
+    const band = el.querySelector<HTMLElement>('.karussell__band');
+    const knopf = el.querySelector<HTMLButtonElement>('[data-karussell-knopf]');
+
+    // Volle Breite: 100vw enthält auf dem Desktop die Scrollleiste – abziehen
+    const leiste = () =>
+      el.style.setProperty('--scrollleiste', `${Math.max(0, window.innerWidth - document.documentElement.clientWidth)}px`);
+    leiste();
+    window.addEventListener('resize', leiste, { passive: true });
+
+    if (el.dataset.karussell !== 'lauf' || !fenster || !band) return;
+
+    // Ruhiger Zustand: Blättern-Knöpfe (am Anfang/Ende ruhend, bleiben aber fokussierbar)
+    const schritte = el.querySelectorAll<HTMLButtonElement>('[data-schritt]');
+    const raender = () => {
+      const ende = fenster.scrollWidth - fenster.clientWidth - 2;
+      schritte.forEach((b) => {
+        const aus = Number(b.dataset.schritt) < 0 ? fenster.scrollLeft <= 2 : fenster.scrollLeft >= ende;
+        b.setAttribute('aria-disabled', String(aus));
+      });
+    };
+    schritte.forEach((b) =>
+      b.addEventListener('click', () => {
+        if (b.getAttribute('aria-disabled') === 'true') return;
+        const weite = Math.max(200, fenster.clientWidth * 0.75) * Number(b.dataset.schritt);
+        fenster.scrollBy({ left: weite, behavior: ruhig.matches ? 'auto' : 'smooth' });
+      }),
+    );
+    fenster.addEventListener('scroll', raender, { passive: true });
+    window.addEventListener('resize', raender, { passive: true });
+    raender();
+
+    // Im laufenden Zustand ist der Streifen kein Tab-Ziel (nichts zu scrollen); ruhig schon
+    // Sanft bremsen und anfahren statt hart stoppen
+    let angehalten = false;
+    let ueber = false;
+    let fokus = false;
+    let tempo = 1;
+    let zuletzt = 0;
+    let rahmen = 0;
+
+    const modus = () => {
+      if (ruhig.matches) fenster.setAttribute('tabindex', '0');
+      else fenster.removeAttribute('tabindex');
+      raender();
+      // Läuft die Animation neu an (Einstellung geändert), gilt der angehaltene Zustand weiter
+      requestAnimationFrame(() => {
+        const animation = band.getAnimations()[0];
+        if (animation) animation.playbackRate = tempo;
+      });
+    };
+    modus();
+    ruhig.addEventListener('change', modus);
+    const soll = () => (angehalten || ueber || fokus ? 0 : 1);
+    const schritt = (t: number) => {
+      const ziel = soll();
+      const dt = Math.min(50, t - zuletzt);
+      zuletzt = t;
+      tempo += (ziel - tempo) * Math.min(1, dt / 130);
+      if (Math.abs(ziel - tempo) < 0.015) tempo = ziel;
+      const animation = band.getAnimations()[0];
+      if (animation) animation.playbackRate = tempo;
+      rahmen = tempo === ziel ? 0 : requestAnimationFrame(schritt);
+    };
+    const gleiten = () => {
+      if (rahmen) return;
+      zuletzt = performance.now();
+      rahmen = requestAnimationFrame(schritt);
+    };
+
+    fenster.addEventListener('pointerenter', (e) => {
+      if (e.pointerType === 'touch') return;
+      ueber = true;
+      gleiten();
+    });
+    fenster.addEventListener('pointerleave', (e) => {
+      // Wechsel vom Bild auf die Knöpfe ist kein Verlassen – sonst liefe der Streifen genau dann wieder an
+      const steuerung = el.querySelector('.karussell__steuerung');
+      if (steuerung && e.relatedTarget instanceof Node && steuerung.contains(e.relatedTarget)) return;
+      ueber = false;
+      gleiten();
+    });
+    el.querySelector<HTMLElement>('.karussell__steuerung')?.addEventListener('pointerleave', (e: PointerEvent) => {
+      if (e.relatedTarget instanceof Node && fenster.contains(e.relatedTarget)) return;
+      ueber = false;
+      gleiten();
+    });
+    // Fokus im Streifen hält an – auf den Knöpfen nicht (sonst liefe „Fortsetzen“ ins Leere)
+    fenster.addEventListener('focusin', () => {
+      fokus = true;
+      gleiten();
+    });
+    fenster.addEventListener('focusout', (e) => {
+      if (!fenster.contains(e.relatedTarget as Node | null)) {
+        fokus = false;
+        gleiten();
+      }
+    });
+
+    knopf?.addEventListener('click', () => {
+      angehalten = !angehalten;
+      el.classList.toggle('karussell--angehalten', angehalten);
+      knopf.setAttribute('aria-label', angehalten ? 'Bildlauf fortsetzen' : 'Bildlauf anhalten');
+      gleiten();
+    });
+
+    // Außerhalb des Bildes pausieren; kurz vorher alle Bilder laden (sie gleiten sonst leer herein)
+    if ('IntersectionObserver' in window) {
+      let geladen = false;
+      new IntersectionObserver(
+        ([eintrag]) => {
+          band.style.animationPlayState = eintrag.isIntersecting ? '' : 'paused';
+          if (eintrag.isIntersecting && !geladen) {
+            geladen = true;
+            el.querySelectorAll('img').forEach((img) => (img.loading = 'eager'));
+          }
+        },
+        { rootMargin: '300px 0px' },
+      ).observe(el);
+    }
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-karussell]').forEach(einrichten);
+</script>

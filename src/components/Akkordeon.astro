@@ -1,0 +1,205 @@
+---
+/**
+ * Akkordeon – Fragen und Antworten mit nativem details/summary
+ * (funktioniert ohne JavaScript, per Tastatur und mit Screenreadern).
+ *
+ * <Akkordeon eintraege={fragen} offen={0} />            erste Frage geöffnet
+ * <Akkordeon eintraege={fragen} gruppe="faq-termine" />  immer nur eine Antwort offen
+ * <Akkordeon eintraege={fragen} praefix="frage" />       jede Frage verlinkbar: #frage-wie-bekomme-ich-ein-e-rezept
+ * <Akkordeon eintraege={fragen} ids={['rezept', 'termin']} />   eigene ids (gehen vor)
+ * <Akkordeon eintraege={fragen} ebene="h3" />            Frage als Überschrift (Gliederung)
+ *
+ * Eintrag: { frage, antwort: string[], link?: { label, href }, pruefen?, id? }
+ * (entspricht dem Typ FrageAntwort aus src/inhalte/typen.ts)
+ *
+ * Verlinkbar: Ruft jemand die Seite mit #id auf oder klickt einen Link dorthin,
+ * öffnet seite.ts die passende Frage (ohne JavaScript springt der Link zur Frage).
+ * Beim Drucken stehen alle Antworten offen.
+ * Texte laufen durch fest() (kein Umbruch in „E-Rezept“, „116 117“ …).
+ */
+import Icon from './Icon.astro';
+import Pruefen from './Pruefen.astro';
+import { fest, titelText, slug } from '../lib/text';
+
+interface Eintrag {
+  frage: string;
+  antwort: string[];
+  link?: { label: string; href: string };
+  pruefen?: string;
+  id?: string;
+}
+interface Props {
+  eintraege: Eintrag[];
+  /** Index des anfangs geöffneten Eintrags; -1 = alle geschlossen */
+  offen?: number;
+  /** Gemeinsamer Name: Es ist immer nur ein Eintrag der Gruppe geöffnet */
+  gruppe?: string;
+  /** Eigene ids je Eintrag (gleiche Reihenfolge wie eintraege) */
+  ids?: (string | undefined)[];
+  /** Erzeugt ids aus der Frage: `${praefix}-${slug}` – auf einer Seite je Akkordeon ein eigener Präfix */
+  praefix?: string;
+  /** Frage als Überschrift auszeichnen (Aussehen bleibt gleich) */
+  ebene?: 'h2' | 'h3' | 'h4';
+  class?: string;
+}
+const { eintraege, offen = -1, gruppe, ids, praefix, ebene, class: klasse } = Astro.props;
+
+/* ids eindeutig halten: doppelte Slugs bekommen -2, -3 … */
+const vergeben = new Set<string>();
+const kennung = (e: Eintrag, i: number) => {
+  const wunsch = ids?.[i] ?? e.id ?? (praefix ? `${praefix}-${slug(e.frage)}` : undefined);
+  if (!wunsch) return undefined;
+  let id = wunsch;
+  for (let n = 2; vergeben.has(id); n++) id = `${wunsch}-${n}`;
+  vergeben.add(id);
+  return id;
+};
+const Frage = ebene ?? 'span';
+---
+
+<div class:list={['akkordeon', klasse]} data-akkordeon>
+  {
+    eintraege.map((e, i) => (
+      <details name={gruppe} open={i === offen} id={kennung(e, i)}>
+        <summary>
+          <Frage class="akkordeon__frage">{titelText(e.frage)}</Frage>
+          <span class="akkordeon__zeichen" aria-hidden="true">
+            <Icon name="plus" />
+          </span>
+        </summary>
+        <div class="akkordeon__antwort">
+          {e.antwort.map((absatz) => (
+            <p>{fest(absatz)}</p>
+          ))}
+          {e.link && (
+            <p>
+              <a class="textlink" href={e.link.href}>
+                {fest(e.link.label)}
+                <Icon name="pfeil" />
+              </a>
+            </p>
+          )}
+          <Pruefen text={e.pruefen} offen />
+        </div>
+      </details>
+    ))
+  }
+</div>
+
+<style>
+  .akkordeon {
+    border-top: 1px solid var(--text);
+    interpolate-size: allow-keywords;
+  }
+  details {
+    border-bottom: 1px solid var(--linie);
+  }
+  summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.25rem;
+    min-height: 4.75rem;
+    padding-block: 1rem;
+    cursor: pointer;
+    list-style: none;
+    transition: color var(--dauer) var(--kurve);
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary:is(:hover, :focus-visible) {
+    color: var(--akzent);
+  }
+  .akkordeon__frage {
+    /* darf schmaler werden als ihr längstes Wort – der Plus-Knopf bleibt immer im Bild */
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    font-family: var(--schrift-serif);
+    font-size: clamp(1.25rem, 1.12rem + 0.5vw, 1.5rem);
+    font-weight: 400;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    color: inherit;
+    text-wrap: balance;
+    hyphens: manual;
+    overflow-wrap: break-word;
+  }
+  .akkordeon__zeichen {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 2.875rem;
+    height: 2.875rem;
+    border-radius: 50%;
+    background: var(--tuerkis-100);
+    color: var(--petrol-800);
+    transition:
+      transform var(--dauer) var(--kurve),
+      background-color var(--dauer) var(--kurve),
+      color var(--dauer) var(--kurve);
+  }
+  summary:is(:hover, :focus-visible) .akkordeon__zeichen {
+    background: var(--tuerkis-200);
+  }
+  details[open] .akkordeon__zeichen {
+    transform: rotate(45deg);
+    background: var(--petrol-700);
+    color: #fff;
+  }
+  details::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition:
+      block-size var(--dauer) var(--kurve),
+      content-visibility var(--dauer) allow-discrete;
+  }
+  details[open]::details-content {
+    block-size: auto;
+  }
+  .akkordeon__antwort {
+    display: grid;
+    gap: 0.8rem;
+    justify-items: start;
+    max-width: 39em;
+    padding: 0 3.5rem 1.75rem 0;
+    color: var(--text-weich);
+    text-wrap: pretty;
+  }
+  .akkordeon__antwort :global(a:not(.textlink)) {
+    color: var(--text);
+    font-weight: 600;
+    /* Klickfläche mindestens 44 px hoch, ohne die Zeilen zu verschieben (wie .textlink) */
+    padding-block: 0.65em;
+  }
+  /* Verweis unter der Antwort: eigene Zeile, mindestens 44 px hoch (auch zweizeilig) */
+  .akkordeon__antwort :global(.textlink) {
+    min-height: 2.75rem;
+    padding-block: 0.2rem;
+  }
+  @media (max-width: 560px) {
+    summary {
+      gap: 0.9rem;
+    }
+    .akkordeon__antwort {
+      padding-right: 0;
+    }
+  }
+  /* Drucken: alle Antworten offen (seite.ts öffnet sie zusätzlich vor dem Druck) */
+  @media print {
+    details::details-content {
+      block-size: auto;
+      content-visibility: visible;
+    }
+    .akkordeon__zeichen {
+      display: none;
+    }
+    summary {
+      min-height: 0;
+    }
+    details {
+      break-inside: avoid;
+    }
+  }
+</style>

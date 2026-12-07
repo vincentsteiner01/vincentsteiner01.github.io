@@ -1,0 +1,642 @@
+---
+// Logo-Vorschau · Konzept „Fläche“: Ginkgoblatt als Negativform im gefüllten Kreis.
+// Die SVGs werden direkt aus design/logo/flaeche/ eingelesen – die Seite zeigt also immer den Dateistand.
+import '@fontsource-variable/fraunces/full.css';
+import '@fontsource-variable/figtree';
+import signetRaw from '../../../design/logo/flaeche/signet.svg?raw';
+import monoRaw from '../../../design/logo/flaeche/signet-mono.svg?raw';
+import inversRaw from '../../../design/logo/flaeche/signet-invers.svg?raw';
+import kleinRaw from '../../../design/logo/flaeche/signet-klein.svg?raw';
+
+// Für die Mehrfachverwendung auf dieser Seite: Titel und Kommentar entfernen, als dekorativ kennzeichnen.
+const deko = (svg: string) =>
+	svg
+		.replace(/<title>[\s\S]*?<\/title>\s*/, '')
+		.replace(/<!--[\s\S]*?-->\s*/g, '')
+		.replace(/ role="img" aria-label="[^"]*"/, ' aria-hidden="true" focusable="false"');
+
+const signet = deko(signetRaw);
+const mono = deko(monoRaw);
+const invers = deko(inversRaw);
+// Kleinform für Favicon und sehr kleine Darstellungen: ohne Adern.
+const klein = deko(kleinRaw);
+// Farbalternative: Kreis in Petrol statt Dunkelblau.
+const petrol = signet.replaceAll('#14263F', '#1F7F80');
+
+const groessen = [128, 64, 32, 24, 16];
+---
+
+<html lang="de">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="robots" content="noindex" />
+		<title>Logo-Entwurf „Fläche“ – Internistische Hausarztpraxis Fuhlsbüttel</title>
+	</head>
+	<body>
+		<a class="skip" href="#inhalt">Zum Inhalt springen</a>
+		<main id="inhalt">
+			<header class="kopf">
+				<p class="marke">Logo-Entwurf · Konzept „Fläche“</p>
+				<h1>Ginkgo als Negativform</h1>
+				<p class="lead">
+					Ein ruhiger, gefüllter Kreis – das Blatt ist aus ihm herausgeschnitten wie bei einem Stempel.
+					Das Blatt steht für die Naturheilkunde, die klare Kreisform und der präzise Schnitt für die Innere Medizin.
+				</p>
+			</header>
+
+			<section class="reihe reihe--a" aria-labelledby="t-gross">
+				<div class="karte karte--gross">
+					<h2 id="t-gross" class="label">Signet, 320&nbsp;px auf Sand</h2>
+					<span class="sig" style="--s:320px" set:html={signetRaw} />
+					<dl class="notizen">
+						<div>
+							<dt>Kreis</dt>
+							<dd>Ruhige, geschlossene Form – wirkt wie ein Stempel oder Siegel.</dd>
+						</div>
+						<div>
+							<dt>Blatt</dt>
+							<dd>Zwei Lappen, Kerbe in der Mitte, leicht gewellter Rand, schlanker Stiel.</dd>
+						</div>
+						<div>
+							<dt>Adern</dt>
+							<dd>Vier feine Schnitte, die auf den Stielansatz zulaufen.</dd>
+						</div>
+					</dl>
+				</div>
+
+				<div class="spalte">
+					<div class="karte">
+						<h2 class="label">Größen</h2>
+						<div class="groessen">
+							{groessen.map((g) => (
+								<figure>
+									<span class="sig" style={`--s:${g}px`} set:html={signet} />
+									<figcaption>{g}&nbsp;px</figcaption>
+								</figure>
+							))}
+						</div>
+						<div class="groessen groessen--klein">
+							<p class="hinweis">Kleinform ohne Adern<br />für Favicon &amp; Co.</p>
+							{[48, 32, 24, 16].map((g) => (
+								<figure>
+									<span class="sig" style={`--s:${g}px`} set:html={klein} />
+									<figcaption>{g}&nbsp;px</figcaption>
+								</figure>
+							))}
+							<div class="tab" aria-label="Simulation eines Browser-Tabs mit Favicon">
+								<span class="tab__reiter">
+									<span class="sig" style="--s:16px" set:html={klein} />
+									<span class="tab__titel">Hausarztpraxis Fuhlsbüttel</span>
+									<span class="tab__x" aria-hidden="true">×</span>
+								</span>
+							</div>
+						</div>
+					</div>
+
+					<div class="karte">
+						<h2 class="label">Untergründe und Farbfassungen</h2>
+						<div class="gruende">
+							<figure class="grund grund--weiss">
+								<span class="sig" style="--s:104px" set:html={signet} />
+								<figcaption>Weiß</figcaption>
+							</figure>
+							<figure class="grund grund--sand">
+								<span class="sig" style="--s:104px" set:html={signet} />
+								<figcaption>Sand</figcaption>
+							</figure>
+							<figure class="grund grund--blau">
+								<span class="sig" style="--s:104px" set:html={invers} />
+								<figcaption>Invers auf Dunkelblau</figcaption>
+							</figure>
+							<figure class="grund grund--tuerkis">
+								<span class="sig" style="--s:104px" set:html={mono} />
+								<figcaption>Einfarbig</figcaption>
+							</figure>
+							<figure class="grund grund--sand">
+								<span class="sig" style="--s:104px" set:html={petrol} />
+								<figcaption>Alternative in Petrol</figcaption>
+							</figure>
+						</div>
+					</div>
+				</div>
+			</section>
+
+			<section class="reihe reihe--b" aria-labelledby="t-wort">
+				<h2 id="t-wort" class="visually-hidden">Wortmarke</h2>
+				<div class="karte">
+					<h3 class="label">Wortmarke A · Fraunces (weiche Serif)</h3>
+					<div class="lockup lockup--a">
+						<span class="sig" style="--s:84px" set:html={signet} />
+						<p class="wm wm--a">
+							<span class="z1">Internistische Hausarztpraxis</span>
+							<span class="z2">Fuhlsbüttel</span>
+						</p>
+					</div>
+				</div>
+				<div class="karte">
+					<h3 class="label">Wortmarke B · Figtree (humanistische Sans)</h3>
+					<div class="lockup lockup--b">
+						<span class="sig" style="--s:84px" set:html={signet} />
+						<p class="wm wm--b">
+							<span class="z1">Internistische Hausarztpraxis</span>
+							<span class="z2">Fuhlsbüttel</span>
+						</p>
+					</div>
+				</div>
+			</section>
+
+			<section class="reihe reihe--c" aria-labelledby="t-kopf">
+				<h2 id="t-kopf" class="label label--frei">Kopfzeile, Signet in 44&nbsp;px Höhe</h2>
+				<div class="kopfzeile" role="group" aria-label="Simulation der Kopfzeile">
+					<div class="lockup lockup--kopf">
+						<span class="sig" style="--s:44px" set:html={signet} />
+						<p class="wm wm--kopf">
+							<span class="z1">Internistische Hausarztpraxis</span>
+							<span class="z2">Fuhlsbüttel</span>
+						</p>
+					</div>
+					<ul class="nav">
+						<li>Praxis</li>
+						<li>Leistungen</li>
+						<li>Team</li>
+						<li>Sprechzeiten</li>
+						<li>Kontakt</li>
+					</ul>
+					<span class="knopf">Termin anfragen</span>
+				</div>
+				<div class="kopfzeile kopfzeile--dunkel" role="group" aria-label="Simulation der Fußzeile auf Dunkelblau">
+					<div class="lockup lockup--kopf">
+						<span class="sig" style="--s:44px" set:html={invers} />
+						<p class="wm wm--kopf">
+							<span class="z1">Internistische Hausarztpraxis</span>
+							<span class="z2">Fuhlsbüttel</span>
+						</p>
+					</div>
+					<p class="fussnote">Innere Medizin und Naturheilkunde – mit Zeit für den ganzen Menschen.</p>
+				</div>
+			</section>
+		</main>
+	</body>
+</html>
+
+<style>
+	:root {
+		--sand-1: #f6f0e6;
+		--sand-2: #ede3d2;
+		--sand-3: #dccdb4;
+		--blau: #14263f;
+		--blau-2: #1d3350;
+		--petrol: #1f7f80;
+		/* Petrol für kleine Schrift auf Sand leicht abgedunkelt: 5,2 : 1 auf #F6F0E6 (AA) */
+		--petrol-text: #1a6f70;
+		--tuerkis: #3fa7a3;
+		--tuerkis-zart: #d5ece8;
+		--serif: 'Fraunces Variable', 'Iowan Old Style', Georgia, serif;
+		--sans: 'Figtree Variable', system-ui, sans-serif;
+	}
+
+	* {
+		box-sizing: border-box;
+	}
+
+	html {
+		background: var(--sand-1);
+		color: var(--blau);
+		font-family: var(--sans);
+		font-size: 17px;
+		line-height: 1.55;
+		-webkit-font-smoothing: antialiased;
+		text-rendering: optimizeLegibility;
+	}
+
+	body {
+		margin: 0;
+	}
+
+	main {
+		max-width: 1320px;
+		margin: 0 auto;
+		padding: 44px 40px 64px;
+	}
+
+	.skip {
+		position: absolute;
+		left: 16px;
+		top: -80px;
+		padding: 12px 18px;
+		border-radius: 10px;
+		background: var(--blau);
+		color: var(--sand-1);
+	}
+	.skip:focus {
+		top: 16px;
+	}
+
+	.visually-hidden {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+
+	/* Kopf ----------------------------------------------------------- */
+	.kopf {
+		display: grid;
+		grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+		column-gap: 56px;
+		align-items: end;
+		margin-bottom: 32px;
+	}
+	.marke {
+		grid-column: 1 / -1;
+		margin: 0 0 6px;
+		font-size: 0.88rem;
+		font-weight: 600;
+		letter-spacing: 0.02em;
+		color: var(--petrol-text);
+	}
+	h1 {
+		margin: 0;
+		font-family: var(--serif);
+		font-variation-settings: 'SOFT' 100, 'WONK' 0;
+		font-weight: 420;
+		font-size: 2.9rem;
+		line-height: 1.08;
+		letter-spacing: -0.015em;
+	}
+	.lead {
+		margin: 0;
+		max-width: 62ch;
+		font-size: 1.06rem;
+		color: var(--blau-2);
+	}
+
+	/* Karten --------------------------------------------------------- */
+	.reihe {
+		margin-top: 20px;
+	}
+	.karte {
+		position: relative;
+		border-radius: 22px;
+		background: var(--sand-2);
+		padding: 26px 30px 30px;
+	}
+	.label {
+		margin: 0 0 20px;
+		font-family: var(--sans);
+		font-size: 0.88rem;
+		font-weight: 600;
+		letter-spacing: 0.01em;
+		color: var(--blau-2);
+	}
+	.label--frei {
+		margin-bottom: 12px;
+		padding-left: 30px;
+	}
+
+	.sig {
+		display: inline-block;
+		flex: none;
+		width: var(--s);
+		height: var(--s);
+		line-height: 0;
+	}
+	.sig :global(svg) {
+		display: block;
+		width: 100%;
+		height: 100%;
+	}
+
+	figure {
+		margin: 0;
+	}
+	figcaption {
+		margin-top: 10px;
+		font-size: 0.82rem;
+		color: var(--blau-2);
+	}
+
+	/* (a) + (b) + (c) ------------------------------------------------- */
+	.reihe--a {
+		display: grid;
+		grid-template-columns: 440px minmax(0, 1fr);
+		gap: 20px;
+	}
+	.karte--gross {
+		display: flex;
+		flex-direction: column;
+		background: var(--sand-1);
+		box-shadow: inset 0 0 0 1.5px var(--sand-3);
+	}
+	.karte--gross .sig {
+		margin: 18px auto 30px;
+	}
+	.notizen {
+		display: grid;
+		gap: 10px;
+		margin: auto 0 0;
+		padding-top: 20px;
+		border-top: 1.5px solid var(--sand-3);
+		font-size: 0.9rem;
+		line-height: 1.45;
+	}
+	.notizen div {
+		display: grid;
+		grid-template-columns: 62px 1fr;
+		column-gap: 12px;
+	}
+	.notizen dt {
+		font-weight: 600;
+		color: var(--petrol-text);
+	}
+	.notizen dd {
+		margin: 0;
+		color: var(--blau-2);
+	}
+	.spalte {
+		display: grid;
+		gap: 20px;
+	}
+
+	.groessen {
+		display: flex;
+		align-items: flex-end;
+		gap: 34px;
+	}
+	.groessen figure {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+	}
+	.groessen--klein {
+		margin-top: 22px;
+		padding-top: 20px;
+		border-top: 1.5px solid var(--sand-3);
+		gap: 30px;
+	}
+	.tab {
+		align-self: center;
+		margin-left: auto;
+		padding: 8px 10px 0;
+		border-radius: 12px 12px 0 0;
+		background: var(--sand-3);
+	}
+	.tab__reiter {
+		display: flex;
+		align-items: center;
+		gap: 9px;
+		padding: 9px 12px 10px;
+		border-radius: 9px 9px 0 0;
+		background: #fffdf9;
+		font-size: 13px;
+		line-height: 1;
+		color: var(--blau);
+	}
+	.tab__titel {
+		white-space: nowrap;
+	}
+	.tab__x {
+		margin-left: 14px;
+		color: #6c7686;
+	}
+	.hinweis {
+		margin: 0 8px 0 0;
+		align-self: center;
+		font-size: 0.82rem;
+		line-height: 1.4;
+		color: var(--blau-2);
+	}
+
+	.gruende {
+		display: grid;
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+		gap: 14px;
+	}
+	.grund {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		border-radius: 16px;
+		padding: 22px 10px 14px;
+		text-align: center;
+	}
+	.grund--weiss {
+		background: #fff;
+	}
+	.grund--sand {
+		background: var(--sand-1);
+	}
+	.grund--blau {
+		background: var(--blau);
+	}
+	.grund--blau figcaption {
+		color: var(--sand-2);
+	}
+	.grund--tuerkis {
+		background: var(--tuerkis-zart);
+	}
+
+	/* (d) Wortmarken --------------------------------------------------- */
+	.reihe--b {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 20px;
+	}
+	.reihe--b .karte {
+		background: var(--sand-1);
+		box-shadow: inset 0 0 0 1.5px var(--sand-3);
+		padding-bottom: 38px;
+	}
+	.lockup {
+		display: flex;
+		align-items: center;
+		gap: 22px;
+	}
+	.wm {
+		margin: 0;
+		display: flex;
+		flex-direction: column;
+		color: var(--blau);
+	}
+	.wm span {
+		display: block;
+		white-space: nowrap;
+	}
+
+	/* A: zwei gleich große Zeilen in weicher Serif, Ortsname in Petrol */
+	.wm--a {
+		font-family: var(--serif);
+		font-variation-settings: 'SOFT' 100, 'WONK' 0;
+		font-weight: 430;
+		font-size: 30px;
+		line-height: 1.16;
+		letter-spacing: -0.012em;
+	}
+	.wm--a .z2 {
+		color: var(--petrol-text);
+	}
+
+	/* B: Gattung klein, Ortsname groß – klare Sans */
+	.wm--b {
+		font-family: var(--sans);
+	}
+	.wm--b .z1 {
+		font-size: 18px;
+		font-weight: 500;
+		line-height: 1.2;
+		letter-spacing: 0.012em;
+		color: var(--blau-2);
+	}
+	.wm--b .z2 {
+		margin-top: 2px;
+		font-size: 44px;
+		font-weight: 620;
+		line-height: 1;
+		letter-spacing: -0.028em;
+	}
+
+	/* (e) Kopfzeile ---------------------------------------------------- */
+	.reihe--c {
+		margin-top: 30px;
+	}
+	.kopfzeile {
+		display: flex;
+		align-items: center;
+		gap: 40px;
+		min-height: 84px;
+		padding: 0 30px;
+		border-radius: 22px 22px 0 0;
+		background: #fffdf9;
+		box-shadow: inset 0 0 0 1.5px var(--sand-3);
+	}
+	.lockup--kopf {
+		gap: 13px;
+		margin-right: auto;
+	}
+	.wm--kopf {
+		font-family: var(--serif);
+		font-variation-settings: 'SOFT' 100, 'WONK' 0;
+		font-weight: 450;
+		font-size: 17.5px;
+		line-height: 1.17;
+		letter-spacing: -0.005em;
+	}
+	.wm--kopf .z2 {
+		color: var(--petrol-text);
+	}
+	.nav {
+		display: flex;
+		gap: 30px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		font-size: 1rem;
+		font-weight: 500;
+	}
+	.knopf {
+		display: inline-flex;
+		align-items: center;
+		min-height: 46px;
+		padding: 0 22px;
+		border-radius: 999px;
+		background: var(--blau);
+		color: var(--sand-1);
+		font-weight: 600;
+		font-size: 0.97rem;
+	}
+	.kopfzeile--dunkel {
+		border-radius: 0 0 22px 22px;
+		background: var(--blau);
+		box-shadow: none;
+	}
+	.kopfzeile--dunkel .wm {
+		color: var(--sand-1);
+	}
+	.kopfzeile--dunkel .wm .z2 {
+		color: #8fd0ca;
+	}
+	.fussnote {
+		margin: 0;
+		font-size: 0.97rem;
+		color: var(--sand-2);
+	}
+
+	@media (max-width: 1100px) {
+		.kopf,
+		.reihe--a,
+		.reihe--b {
+			grid-template-columns: 1fr;
+		}
+		.kopf {
+			row-gap: 14px;
+		}
+		.gruende {
+			grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+		}
+		.groessen {
+			flex-wrap: wrap;
+			row-gap: 20px;
+		}
+		.tab {
+			margin-left: 0;
+		}
+		.nav {
+			display: none;
+		}
+	}
+
+	@media (max-width: 700px) {
+		main {
+			padding: 28px 16px 48px;
+		}
+		h1 {
+			font-size: 2.1rem;
+		}
+		.karte {
+			padding: 22px 20px 24px;
+		}
+		.karte--gross .sig {
+			width: min(320px, 100%);
+			height: auto;
+			aspect-ratio: 1;
+		}
+		.groessen {
+			gap: 22px;
+		}
+		.lockup--a,
+		.lockup--b {
+			gap: 14px;
+		}
+		.lockup--a .sig,
+		.lockup--b .sig {
+			width: 56px;
+			height: 56px;
+		}
+		.wm--a {
+			font-size: 19px;
+		}
+		.wm--b .z1 {
+			font-size: 14px;
+		}
+		.wm--b .z2 {
+			font-size: 30px;
+		}
+		.label--frei {
+			padding-left: 20px;
+		}
+		.kopfzeile {
+			flex-wrap: wrap;
+			gap: 14px;
+			padding: 16px 20px;
+		}
+		.wm--kopf {
+			font-size: 15.5px;
+		}
+		.knopf {
+			display: none;
+		}
+	}
+</style>

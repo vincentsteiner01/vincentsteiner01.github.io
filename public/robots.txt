@@ -1,0 +1,7 @@
+# Internistische Hausarztpraxis Fuhlsbüttel
+User-agent: *
+Disallow: /entwurf/
+Disallow: /proto/
+Disallow: /api/
+
+Sitemap: https://www.hausarztpraxis-fuhlsbuettel.de/sitemap-index.xml

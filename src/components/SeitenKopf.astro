@@ -1,0 +1,434 @@
+---
+/**
+ * SeitenKopf – Kopf für Unterseiten: Brotkrumen, Dachzeile, H1, Untertitel,
+ * Einleitung und optional eine kleine Ginkgo-Zeichnung als Dekoration.
+ *
+ * <SeitenKopf
+ *   brotkrumen={[{ titel: 'Leistungen', href: '/leistungen/' }, { titel: 'Vorsorge' }]}
+ *   dachzeile="Leistungen · 01"
+ *   titel="Vorsorge und Früherkennung"
+ *   betonung="Früherkennung"
+ *   untertitel="Kursive Zeile in Serif direkt unter der Überschrift"
+ *   text="Einleitungssatz …"
+ * />
+ *
+ * „Startseite“ steht automatisch am Anfang der Brotkrumen; der letzte Eintrag
+ * ist die aktuelle Seite (ohne href). Im Slot können Knöpfe, Chips oder
+ * <Sprungmarken> stehen.
+ * Grund: sand (Standard) · sandtief · tuerkis · hell
+ *
+ * Bilder: hintergrund, foto und der Slot motiv ersetzen jeweils die Zeichnung; foto hat Vorrang vor
+ * motiv. Gedacht ist je Seite eine Art (Leistungsbereiche: hintergrund · Selbstzahler: foto ·
+ * Kontakt, 404: motiv).
+ *
+ * Deko (Standard): Die Ginkgo-Zeichnung steht nur ab 900 px Breite rechts im Freiraum (der Text
+ * lässt ihr dort Platz – samt Versatz, Drehung und 2.5rem Luft, Variable --seitenkopf-bild);
+ * darunter entfällt sie, damit sie nie hinter Text liegt.
+ *
+ * hintergrund={fotos.leistungen.vorsorge}: Das Foto liegt ganzflächig (cover) und sehr zart hinter
+ * dem ganzen Kopf – es sagt „darum geht es hier“, ohne den Text zu stören. Deckkraft 16 % auf der
+ * Bildseite (rechts), zur Textseite hin auf ein Drittel davon (≈ 5 %) und oben weich aus der
+ * Kopfzeile heraus auslaufend; leicht entsättigt und multipliziert, damit es wie gedruckt im Sand
+ * liegt. Unter 900 px läuft es von unten rechts nach oben links aus.
+ * Schmückend (alt=""): Worum es geht, sagt die Überschrift. Eigener Ausschnitt fürs breite, flache
+ * Band: hintergrundFokus="50% 60%" (CSS object-position; sonst der fokus aus fotos.ts).
+ * Stärke je Seite: style="--hintergrund-deckkraft: 0.2".
+ *
+ * foto={fotos.selbstzahler}: gerundetes Foto rechts neben dem Text (ab 960 px eigene Spalte, so hoch
+ * wie der Text); darunter steht es nach dem Text in voller Breite, flach (3:2, Tablet 2:1). Die
+ * Zeichnung entfällt.
+ *
+ * Eigenes Motiv statt der Zeichnung: <svg slot="motiv" …> bzw. <div slot="motiv">…</div>
+ * – ab 900 px rechts neben dem Text, darunter klein über der Dachzeile.
+ */
+import { Picture } from 'astro:assets';
+import { betone, titelText, fest } from '../lib/text';
+import { blattViewBox, BLATT_BOX } from '../lib/ginkgo';
+import Icon from './Icon.astro';
+import Foto from './Foto.astro';
+import { BROTKRUMEN } from '../data/praxis';
+import type { Bild } from '../data/fotos';
+
+interface Krume {
+  titel: string;
+  href?: string;
+}
+interface Props {
+  brotkrumen?: Krume[];
+  dachzeile?: string;
+  titel: string;
+  betonung?: string;
+  /** kursive Serif-Zeile unter der H1 (z. B. der Claim eines Leistungsbereichs) */
+  untertitel?: string;
+  text?: string;
+  deko?: boolean;
+  /** Foto ganzflächig und sehr zart hinter dem ganzen Kopf (ersetzt die Zeichnung) */
+  hintergrund?: Bild;
+  /** Ausschnitt des Hintergrundfotos im breiten Band (CSS object-position), sonst fokus aus fotos.ts */
+  hintergrundFokus?: string;
+  /** gerundetes Foto rechts neben dem Text, schmal darunter (ersetzt die Zeichnung) */
+  foto?: Bild;
+  grund?: 'sand' | 'sandtief' | 'tuerkis' | 'hell';
+  class?: string;
+  style?: string;
+}
+const {
+  brotkrumen,
+  dachzeile,
+  titel,
+  betonung,
+  untertitel,
+  text,
+  deko = true,
+  hintergrund,
+  hintergrundFokus,
+  foto,
+  grund = 'sand',
+  class: klasse,
+  style,
+} = Astro.props;
+const [davor, betont, danach] = betone(titel, betonung).map((teil) => titelText(teil));
+/* Brotkrumen nur, wenn BROTKRUMEN (src/data/praxis.ts) an ist – die Seiten übergeben sie weiter */
+const krumen: Krume[] = BROTKRUMEN && brotkrumen ? [{ titel: 'Startseite', href: '/' }, ...brotkrumen] : [];
+const hatFoto = Boolean(foto);
+const hatMotiv = !hatFoto && Astro.slots.has('motiv');
+const hatHintergrund = Boolean(hintergrund);
+const mitDeko = deko && !hatMotiv && !hatFoto && !hatHintergrund;
+const fokus = hintergrundFokus ?? hintergrund?.fokus;
+/* Das Hintergrundfoto füllt die ganze Breite; mehr als die Originalbreite gibt es nicht */
+const hintergrundBreiten = hintergrund ? [480, 800, 1200, 1600].filter((b) => b <= hintergrund.src.width) : [];
+---
+
+<header
+  class:list={[
+    'seitenkopf',
+    `seitenkopf--${grund}`,
+    (mitDeko || hatMotiv) && 'seitenkopf--mit-bild',
+    hatMotiv && 'seitenkopf--mit-motiv',
+    hatHintergrund && 'seitenkopf--mit-hintergrund',
+    hatFoto && 'seitenkopf--mit-foto',
+    klasse,
+  ]}
+  style={style}
+>
+  {
+    hintergrund && (
+      <div class="seitenkopf__hintergrund" aria-hidden="true" style={fokus ? `--fokus: ${fokus}` : undefined}>
+        <Picture
+          src={hintergrund.src}
+          alt=""
+          formats={['avif', 'webp']}
+          widths={hintergrundBreiten}
+          sizes="100vw"
+          quality={60}
+          loading="eager"
+          decoding="async"
+          class="seitenkopf__hintergrund-bild"
+        />
+      </div>
+    )
+  }
+  <div class="huelle seitenkopf__innen">
+    {
+      mitDeko && (
+        <svg class="seitenkopf__deko" viewBox={blattViewBox} aria-hidden="true">
+          <use href="#ginkgo-linie-ruhig" x={BLATT_BOX.x} y={BLATT_BOX.y} width={BLATT_BOX.w} height={BLATT_BOX.h}></use>
+        </svg>
+      )
+    }
+    {
+      hatMotiv && (
+        <div class="seitenkopf__motiv">
+          <slot name="motiv" />
+        </div>
+      )
+    }
+    {
+      krumen.length > 0 && (
+        <nav class="brotkrumen" aria-label="Sie sind hier">
+          <ol>
+            {krumen.map((k, i) => (
+              <li>
+                {k.href && i < krumen.length - 1 ? (
+                  <a href={k.href}>{k.titel}</a>
+                ) : (
+                  <span aria-current="page">{k.titel}</span>
+                )}
+                {/* Trenner am Ende der Krume: Bricht die Zeile um, bleibt „›“ am Zeilenende */}
+                {i < krumen.length - 1 && <Icon name="winkel" groesse="1rem" />}
+              </li>
+            ))}
+          </ol>
+        </nav>
+      )
+    }
+    <div class="seitenkopf__text">
+      {dachzeile && <p class="dachzeile">{fest(dachzeile)}</p>}
+      <h1>{davor}{betont && <em>{betont}</em>}{danach}</h1>
+      {untertitel && <p class="seitenkopf__untertitel">{titelText(untertitel)}</p>}
+      {text && <p class="vorspann">{fest(text)}</p>}
+      {Astro.slots.has('default') && <div class="seitenkopf__zusatz reihe"><slot /></div>}
+    </div>
+    {
+      foto && (
+        <div class:list={['seitenkopf__foto', krumen.length > 0 && 'seitenkopf__foto--mit-krumen']}>
+          <Foto
+            format="quer"
+            bild={foto}
+            groessen="(min-width: 960px) min(32rem, 36vw), (min-width: 600px) calc(100vw - 9rem), calc(100vw - 2.5rem)"
+            vorrang
+          />
+        </div>
+      )
+    }
+  </div>
+</header>
+
+<style>
+  .seitenkopf {
+    position: relative;
+    overflow: hidden;
+    padding-block: clamp(1.25rem, 2.4vw, 2rem) clamp(2.75rem, 6vw, 5rem);
+  }
+  .seitenkopf--sandtief {
+    background: var(--sand-200);
+  }
+  .seitenkopf--tuerkis {
+    background: var(--tuerkis-100);
+  }
+  .seitenkopf--hell {
+    background: var(--sand-50);
+  }
+  .seitenkopf__innen {
+    position: relative;
+    display: grid;
+    gap: clamp(1.75rem, 4vw, 3.25rem);
+  }
+  .seitenkopf__deko {
+    position: absolute;
+    right: -3rem;
+    top: 0.5rem;
+    width: clamp(15rem, 30vw, 25rem);
+    transform: rotate(-12deg);
+    color: var(--tuerkis-500);
+    opacity: 0.42;
+    pointer-events: none;
+  }
+  /* Unter 900 px ist rechts kein Freiraum: Die Zeichnung entfällt, statt hinter dem Text zu liegen */
+  @media (max-width: 899px) {
+    .seitenkopf__deko {
+      display: none;
+    }
+  }
+  /* Ab 900 px lässt der Text der Zeichnung bzw. dem Motiv rechts Platz. --seitenkopf-bild ist der
+     ganze Platzbedarf: Breite und Versatz des Bildes plus 2.5rem Luft zum Text.
+     Zeichnung: Breite B = clamp(15rem, 30vw, 25rem), 3rem über den Rand hinaus, durch die Drehung
+     (−12°) seitlich rund 8 % breiter → B · 1.08 − 3rem + 2.5rem.
+     Motiv: Breite plus Abstand zum rechten Rand plus 2.5rem. Seiten können den Wert überschreiben. */
+  @media (min-width: 900px) {
+    .seitenkopf--mit-bild {
+      --seitenkopf-bild: calc(clamp(15rem, 30vw, 25rem) * 1.08 - 0.5rem);
+    }
+    .seitenkopf--mit-motiv {
+      --seitenkopf-bild: calc(clamp(13rem, 24vw, 20rem) + clamp(0rem, 2vw, 2rem) + 2.5rem);
+    }
+    .seitenkopf--mit-bild .seitenkopf__text {
+      max-width: min(50rem, 100% - var(--seitenkopf-bild));
+    }
+  }
+
+  /* ---------- Hintergrundfoto (Prop „hintergrund“) ----------
+     Ganzflächig hinter dem Kopf. Sichtbar ist es als Hauch: --hintergrund-deckkraft (16 %) gilt auf
+     der Bildseite rechts; zur Textseite hin läuft eine Maske auf ein Drittel aus (≈ 5 % unter der
+     Überschrift). 2 % wären auf Sand unsichtbar, ab etwa 20 % beginnt das Bild mit dem Text zu
+     konkurrieren. multiply + leichte Entsättigung: Helle Bildteile bleiben Sand, dunkle tönen ihn
+     nur an – so wirken alle Motive (blaue Handschuhe, oranger Tee) gleich ruhig.
+     Kontrast: Selbst die dunkelste Bildstelle senkt den Sand rechts nur um rund 15 %; Text liegt
+     links bei ≈ 5 % – Überschrift und Untertitel bleiben deutlich über AA. */
+  .seitenkopf--mit-hintergrund {
+    --hintergrund-deckkraft: 0.16;
+    isolation: isolate;
+  }
+  /* Der Grund muss am Kopf selbst liegen, damit multiply etwas zum Abdunkeln hat */
+  .seitenkopf--mit-hintergrund.seitenkopf--sand {
+    background: var(--sand-100);
+  }
+  .seitenkopf__hintergrund {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    opacity: var(--hintergrund-deckkraft);
+    mix-blend-mode: multiply;
+    pointer-events: none;
+    /* zwei Masken, die sich multiplizieren: oben weich aus der Kopfzeile heraus, nach links zum Text hin */
+    -webkit-mask-image:
+      linear-gradient(to bottom, rgb(0 0 0 / 0.25), #000 55%),
+      linear-gradient(to right, rgb(0 0 0 / 0.33) 0%, rgb(0 0 0 / 0.5) 38%, #000 78%);
+    -webkit-mask-composite: source-in;
+    mask-image:
+      linear-gradient(to bottom, rgb(0 0 0 / 0.25), #000 55%),
+      linear-gradient(to right, rgb(0 0 0 / 0.33) 0%, rgb(0 0 0 / 0.5) 38%, #000 78%);
+    mask-composite: intersect;
+  }
+  .seitenkopf__hintergrund :global(picture) {
+    display: contents;
+  }
+  .seitenkopf__hintergrund :global(.seitenkopf__hintergrund-bild) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: var(--fokus, 50% 50%);
+    filter: saturate(0.7);
+  }
+  /* Schmal steht der Text über die ganze Breite: Das Bild läuft von unten rechts nach oben links
+     aus, statt seitlich – unter der Überschrift bleibt es am zartesten */
+  @media (max-width: 899px) {
+    .seitenkopf__hintergrund {
+      -webkit-mask-image:
+        linear-gradient(to bottom, rgb(0 0 0 / 0.25), #000 45%),
+        linear-gradient(200deg, rgb(0 0 0 / 0.5) 0%, rgb(0 0 0 / 0.45) 30%, #000 100%);
+      mask-image:
+        linear-gradient(to bottom, rgb(0 0 0 / 0.25), #000 45%),
+        linear-gradient(200deg, rgb(0 0 0 / 0.5) 0%, rgb(0 0 0 / 0.45) 30%, #000 100%);
+    }
+  }
+  @media print {
+    .seitenkopf__hintergrund {
+      display: none;
+    }
+  }
+
+  /* ---------- Foto rechts (Prop „foto“) ----------
+     Ab 960 px zwei Spalten: Text links, das Foto rechts so hoch wie Brotkrumen und Text (es
+     bestimmt die Höhe nie, mindestens 18rem). Darunter steht es nach dem Text in voller Breite. */
+  .seitenkopf__foto :global(.foto) {
+    box-shadow: var(--schatten-weich);
+  }
+  @media (min-width: 600px) and (max-width: 959px) {
+    .seitenkopf__foto :global(.foto) {
+      --form: 2;
+    }
+  }
+  @media (min-width: 960px) {
+    /* 960–1199 px bekommt der Text etwas mehr (8 : 5), damit eine lange H1 wie
+       „Selbstzahlerleistungen“ in einer Zeile bleibt; breiter 7 : 5 */
+    .seitenkopf--mit-foto .seitenkopf__innen {
+      grid-template-columns: minmax(0, 8fr) minmax(0, 5fr);
+      column-gap: clamp(2.5rem, 5vw, 5rem);
+    }
+    .seitenkopf--mit-foto .seitenkopf__innen > * {
+      grid-column: 1;
+    }
+    .seitenkopf--mit-foto .seitenkopf__innen > .seitenkopf__foto {
+      position: relative;
+      grid-column: 2;
+      grid-row: 1;
+      align-self: stretch;
+      min-height: 18rem;
+    }
+    .seitenkopf--mit-foto .seitenkopf__innen > .seitenkopf__foto--mit-krumen {
+      grid-row: 1 / span 2;
+    }
+    .seitenkopf__foto :global(.foto-rahmen) {
+      position: absolute;
+      inset: 0;
+    }
+    .seitenkopf__foto :global(.foto) {
+      height: 100%;
+      aspect-ratio: auto;
+    }
+  }
+  @media (min-width: 1200px) {
+    .seitenkopf--mit-foto .seitenkopf__innen {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    }
+  }
+
+  /* ---------- Eigenes Motiv (Slot „motiv“) ---------- */
+  .seitenkopf__motiv {
+    justify-self: end;
+    width: min(8.5rem, 40%);
+    margin-bottom: -1.25rem;
+    pointer-events: none;
+  }
+  .seitenkopf__motiv > :global(*) {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  @media (max-width: 899px) {
+    /* klein über der Dachzeile: vor die Brotkrumen-Zeile gezogen, wenn es welche gibt */
+    .seitenkopf__motiv {
+      order: -1;
+    }
+  }
+  @media (min-width: 900px) {
+    .seitenkopf__motiv {
+      position: absolute;
+      right: clamp(0rem, 2vw, 2rem);
+      top: 50%;
+      width: clamp(13rem, 24vw, 20rem);
+      margin: 0;
+      transform: translateY(-50%);
+    }
+  }
+
+  /* ---------- Brotkrumen ---------- */
+  .brotkrumen ol {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 0.25rem;
+    font-size: var(--fs-mini);
+    color: var(--text-weich);
+  }
+  .brotkrumen li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+  .brotkrumen a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  }
+  .brotkrumen a:hover {
+    color: var(--akzent);
+    text-decoration-color: currentColor;
+  }
+  .brotkrumen [aria-current] {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  /* ---------- Text ---------- */
+  .seitenkopf__text {
+    position: relative;
+    display: grid;
+    gap: clamp(1rem, 2vw, 1.5rem);
+    justify-items: start;
+    max-width: 50rem;
+  }
+  .seitenkopf__text h1 {
+    max-width: 16em;
+  }
+  .seitenkopf__untertitel {
+    max-width: 30em;
+    margin-top: calc(clamp(1rem, 2vw, 1.5rem) * -0.45);
+    font-family: var(--schrift-serif);
+    font-style: italic;
+    font-weight: 380;
+    font-size: clamp(1.25rem, 1.12rem + 0.6vw, 1.625rem);
+    line-height: 1.3;
+    letter-spacing: -0.005em;
+    color: var(--text-weich);
+    text-wrap: balance;
+  }
+  .seitenkopf__zusatz {
+    margin-top: 0.5rem;
+  }
+</style>

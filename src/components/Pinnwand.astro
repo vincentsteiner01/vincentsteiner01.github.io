@@ -1,0 +1,460 @@
+---
+/**
+ * Pinnwand – Fotos als angepinnte Sofortbilder auf einer warmen Filzwand.
+ *
+ * Jedes Foto steht in einem hellen Rahmen mit Bildzeile darunter (kursive Serif),
+ * leicht schräg (−3° … 3°, fest je Position – sieht zufällig aus, ist es aber nicht)
+ * und mit einer Pinnnadel in Türkis oder Ziegel. Beim Überfahren oder Fokussieren richtet
+ * sich ein Bild auf und hebt sich leicht an; bei „Bewegung reduzieren“ nur der Schatten.
+ * Ein optionaler Zettel hängt zwischen den Fotos (nach dem zweiten).
+ *
+ * <Pinnwand notizen={fotos.pinnwand} titel="Unser Praxisteam"
+ *   zettel={{ titel: 'Vier Medizinische Fachangestellte', text: '…', pruefen: '…' }} />
+ *
+ * Bildzeilen beschreiben, was zu sehen ist („Am Empfang“) – nie Namen (Symbolbilder!).
+ * Spalten: 2 auf dem Handy (der Zettel dort über die ganze Breite), ab 40rem Wandbreite 3,
+ * ab 62rem bis zu 4 – je nach Anzahl so gewählt, dass keine Karte allein in der letzten
+ * Reihe steht. Ohne Fotos: drei ruhige Platzhalter („Foto folgt“).
+ */
+import { Picture } from 'astro:assets';
+import type { Bild } from '../data/fotos';
+import Pruefen from './Pruefen.astro';
+import { BLATT_BOX, blattViewBox } from '../lib/ginkgo';
+import { fest, titelText } from '../lib/text';
+
+interface Zettel {
+  titel: string;
+  text: string;
+  /** Prüfhinweis (nur im Entwurf sichtbar) */
+  pruefen?: string;
+}
+interface Props {
+  /** Fotos mit Bildzeile (Notiz aus src/data/fotos.ts); fehlt ein Bild, steht dort der Platzhalter */
+  notizen: ({ bild?: Bild; titel: string } | undefined)[];
+  /** Überschrift auf der Wand */
+  titel?: string;
+  /** Ebene der Überschrift (Standard h3, Aussehen bleibt) */
+  ebene?: 'h2' | 'h3' | 'h4';
+  /** Papierzettel zwischen den Fotos */
+  zettel?: Zettel;
+  class?: string;
+}
+
+const { notizen = [], titel, ebene: Ebene = 'h3', zettel, class: klasse } = Astro.props;
+
+type Eintrag =
+  | { art: 'foto'; bild?: Bild; titel: string; platzhalter?: boolean }
+  | { art: 'zettel'; zettel: Zettel };
+
+const vorhanden = notizen.filter((n): n is { bild?: Bild; titel: string } => Boolean(n));
+const eintraege: Eintrag[] = vorhanden.length
+  ? vorhanden.map((n) => ({ art: 'foto' as const, bild: n.bild?.src ? n.bild : undefined, titel: n.titel }))
+  : [1, 2, 3].map(() => ({ art: 'foto' as const, titel: 'Foto folgt', platzhalter: true }));
+if (zettel) eintraege.splice(Math.min(2, eintraege.length), 0, { art: 'zettel', zettel });
+
+/* Spalten: höchstens `max`, eine weniger, wenn die letzte Reihe dann voller wird */
+function spalten(n: number, max: number): number {
+  if (n <= max) return n;
+  const fuelle = (c: number) => (n % c === 0 ? 1 : (n % c) / c);
+  return fuelle(max - 1) > fuelle(max) ? max - 1 : max;
+}
+const anzahl = eintraege.length;
+const spaltenM = Math.max(2, spalten(anzahl, 3));
+const spaltenL = Math.max(2, spalten(anzahl, 4));
+
+/* Fest verteilte „Zufälle“: Neigung, Versatz nach unten, Lage und Farbe der Nadel */
+const WINKEL = [-2.2, 1.7, -1.1, 2.6, -2.7, 1.2, -1.6, 2.9, -0.8, 2.1, -2.9, 1.5];
+const VERSATZ = [0.2, 1.5, 0.6, 1.9, 0, 1.2, 0.9, 1.6];
+const NADEL_X = [-6, 5, -2, 8, 1, -7, 4, -4];
+const lage = (i: number) =>
+  `--winkel: ${WINKEL[i % WINKEL.length]}deg; --versatz: ${VERSATZ[i % VERSATZ.length]}rem; --nadel-x: ${NADEL_X[i % NADEL_X.length]}px`;
+const nadelFarbe = (i: number) => (i % 3 === 1 ? 'ziegel' : 'tuerkis');
+
+/* Bild im quadratischen Ausschnitt: Querformate werden breiter geladen, als der Rahmen ist */
+const KANTEN = [160, 240, 320, 400, 480, 640, 800];
+function bildMasse(b: Bild) {
+  const faktor = Math.max(1, b.src.width / b.src.height);
+  const r = (n: number) => Math.round(n * 100) / 100;
+  const breiten = [...new Set(KANTEN.map((k) => Math.round(k * faktor)))].filter((w) => w <= b.src.width);
+  return {
+    breiten: breiten.length ? breiten : [b.src.width],
+    groessen: `(min-width: 62rem) ${r(15 * faktor)}rem, (min-width: 46rem) ${r(26 * faktor)}vw, ${r(40 * faktor)}vw`,
+  };
+}
+const altText = (b: Bild) => (b.symbolbild && b.alt ? `Symbolbild: ${b.alt}` : b.alt);
+---
+
+<div class:list={['pinnwand', klasse]} style={`--spalten-m: ${spaltenM}; --spalten-l: ${spaltenL}`}>
+  {titel && <Ebene class="pinnwand__titel">{titelText(titel)}</Ebene>}
+  <ul class="pinnwand__liste" role="list">
+    {
+      eintraege.map((e, i) =>
+        e.art === 'zettel' ? (
+          <li class="pinnwand__eintrag pinnwand__eintrag--zettel" style={lage(i)}>
+            <div class="zettel">
+              <span class="nadel nadel--ziegel" aria-hidden="true" />
+              <p class="zettel__titel">{titelText(e.zettel.titel)}</p>
+              <p class="zettel__text">{fest(e.zettel.text)}</p>
+              <Pruefen text={e.zettel.pruefen} offen />
+            </div>
+          </li>
+        ) : (
+          <li class="pinnwand__eintrag" style={lage(i)} aria-hidden={e.platzhalter ? 'true' : undefined}>
+            <figure class="polaroid">
+              <span class:list={['nadel', `nadel--${nadelFarbe(i)}`]} aria-hidden="true" />
+              {e.bild ? (
+                <div class="polaroid__foto" style={e.bild.fokus ? `--fokus: ${e.bild.fokus}` : undefined}>
+                  <Picture
+                    src={e.bild.src}
+                    alt={altText(e.bild)}
+                    formats={['avif', 'webp']}
+                    widths={bildMasse(e.bild).breiten}
+                    sizes={bildMasse(e.bild).groessen}
+                    quality={72}
+                    loading="lazy"
+                    decoding="async"
+                    class="polaroid__img"
+                    pictureAttributes={{ class: 'polaroid__picture' }}
+                  />
+                  {e.bild.symbolbild && (
+                    <span class="polaroid__marke" aria-hidden="true">
+                      Symbolbild
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <div class:list={['polaroid__foto', 'polaroid__foto--leer', `polaroid__foto--motiv-${(i % 3) + 1}`]}>
+                  <svg class="polaroid__blatt" viewBox={blattViewBox} aria-hidden="true">
+                    <use href="#ginkgo-linie-ruhig" x={BLATT_BOX.x} y={BLATT_BOX.y} width={BLATT_BOX.w} height={BLATT_BOX.h} />
+                  </svg>
+                  {!e.platzhalter && <span class="nur-vorlesen">Foto folgt.</span>}
+                </div>
+              )}
+              <figcaption class="polaroid__zeile">{fest(e.titel)}</figcaption>
+            </figure>
+          </li>
+        ),
+      )
+    }
+  </ul>
+  {!vorhanden.length && <p class="nur-vorlesen">Hier folgen Fotos aus der Praxis.</p>}
+</div>
+
+<style>
+  /* ---------- Wand: warmer Sandfilz ---------- */
+  .pinnwand {
+    --luecke-x: clamp(0.875rem, 3vw, 2.75rem);
+    --luecke-y: clamp(1.75rem, 3.4vw, 3rem);
+    --karte: 17rem;
+    --spalten: 2;
+    /* eigene helle Fläche: Farben auch in dunklen Abschnitten (.auf-dunkel) hell gesetzt */
+    --text: var(--blau-900);
+    --text-weich: var(--blau-500);
+    --fokus: var(--petrol-700);
+    --ocker: #7a5510;
+    --ocker-grund: rgb(217 164 65 / 0.16);
+    color: var(--text);
+    container: pinnwand / inline-size;
+    position: relative;
+    padding: clamp(1.5rem, 4vw, 3.25rem) clamp(0.875rem, 3.6vw, 3.5rem) clamp(2.5rem, 5vw, 4.25rem);
+    border-radius: var(--r-xl);
+    background-color: #e9dcc4;
+    background-image:
+      /* feine Fasern wie Filz (SVG-Rauschen, inline – nichts wird nachgeladen) */
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='f' x='0' y='0'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .33 0 0 0 0 .2 0 0 0 .55 -.2'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23f)'/%3E%3C/svg%3E"),
+      /* weiches Licht von oben links, leicht ungleichmäßige Dichte, Rand etwas dunkler */
+      radial-gradient(120% 85% at 22% 0%, rgb(255 252 245 / 0.55), transparent 62%),
+      radial-gradient(45% 55% at 78% 70%, rgb(133 104 64 / 0.06), transparent 70%),
+      radial-gradient(35% 45% at 12% 85%, rgb(133 104 64 / 0.05), transparent 70%),
+      radial-gradient(140% 120% at 50% 40%, transparent 55%, rgb(133 104 64 / 0.13) 100%);
+    box-shadow:
+      inset 0 0 0 1px rgb(133 104 64 / 0.14),
+      inset 0 2px 3px rgb(255 255 255 / 0.5),
+      inset 0 -10px 30px -18px rgb(133 104 64 / 0.3);
+  }
+  .pinnwand__titel {
+    margin: 0 0 clamp(1.75rem, 3.6vw, 2.75rem);
+    font-size: var(--fs-h3);
+    text-align: center;
+  }
+
+  .pinnwand__liste {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--luecke-y) var(--luecke-x);
+  }
+  .pinnwand__eintrag {
+    position: relative;
+    flex: 0 0 calc((100% - (var(--spalten) - 1) * var(--luecke-x)) / var(--spalten));
+    max-width: var(--karte);
+    min-width: 0;
+  }
+  /* Handy: der Zettel über die ganze Breite (in einer halben Spalte wäre er zu eng) */
+  .pinnwand__eintrag--zettel {
+    flex-basis: 100%;
+    max-width: 19rem;
+  }
+  @container pinnwand (min-width: 40rem) {
+    .pinnwand__liste {
+      --spalten: var(--spalten-m);
+    }
+    .pinnwand__eintrag--zettel {
+      flex-basis: calc((100% - (var(--spalten) - 1) * var(--luecke-x)) / var(--spalten));
+      max-width: var(--karte);
+    }
+  }
+  @container pinnwand (min-width: 62rem) {
+    .pinnwand__liste {
+      --spalten: var(--spalten-l);
+    }
+  }
+
+  /* Karte (Foto oder Zettel): Neigung und Versatz aus dem Markup */
+  .polaroid,
+  .zettel {
+    container: karte / inline-size;
+    position: relative;
+    margin: 0;
+    rotate: var(--winkel);
+    translate: 0 calc(var(--versatz) * var(--versatz-faktor, 0.55));
+    box-shadow:
+      0 1px 1.5px rgb(20 38 63 / 0.12),
+      0 6px 12px -6px rgb(20 38 63 / 0.22),
+      0 20px 32px -22px rgb(20 38 63 / 0.38);
+    transition:
+      rotate var(--dauer) var(--kurve),
+      translate var(--dauer) var(--kurve),
+      scale var(--dauer) var(--kurve),
+      box-shadow var(--dauer) var(--kurve);
+  }
+  @container pinnwand (min-width: 40rem) {
+    .polaroid,
+    .zettel {
+      --versatz-faktor: 1;
+    }
+  }
+
+  /* ---------- Sofortbild ---------- */
+  .polaroid {
+    padding: 7% 7% 0;
+    background: linear-gradient(172deg, #fffefb 0%, #fdfaf4 70%, #f8f3ea 100%);
+    border-radius: 3px;
+  }
+  .polaroid__foto {
+    position: relative;
+    aspect-ratio: 1;
+    overflow: hidden;
+    background:
+      radial-gradient(95% 60% at 24% 10%, rgb(251 248 242 / 0.6), transparent 66%),
+      linear-gradient(168deg, var(--sand-200) 8%, #e6e2d0 46%, var(--tuerkis-100) 96%);
+  }
+  .polaroid__foto :global(.polaroid__picture) {
+    position: absolute;
+    inset: 0;
+    display: block;
+  }
+  .polaroid__foto :global(.polaroid__img) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: var(--fokus, 50% 50%);
+  }
+  /* zarte Innenkante wie bei echtem Fotopapier */
+  .polaroid__foto::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    box-shadow: inset 0 0 0 1px rgb(20 38 63 / 0.1);
+    pointer-events: none;
+  }
+  .polaroid__marke {
+    position: absolute;
+    z-index: 1;
+    left: 0.4rem;
+    bottom: 0.4rem;
+    padding: 0.1rem 0.42rem 0.12rem;
+    border-radius: var(--r-pille);
+    background: rgb(251 248 242 / 0.88);
+    color: var(--blau-900);
+    font-size: 0.625rem;
+    font-weight: 650;
+    letter-spacing: 0.07em;
+    line-height: 1.4;
+    text-transform: uppercase;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
+  @container pinnwand (min-width: 40rem) {
+    .polaroid__marke {
+      left: 0.55rem;
+      bottom: 0.55rem;
+      font-size: 0.6875rem;
+    }
+  }
+  .polaroid__foto--leer {
+    color: var(--tuerkis-500);
+  }
+  .polaroid__blatt {
+    position: absolute;
+    overflow: visible;
+  }
+  .polaroid__foto--motiv-1 .polaroid__blatt {
+    left: 14%;
+    top: 22%;
+    width: 72%;
+    transform: rotate(-9deg);
+  }
+  .polaroid__foto--motiv-2 .polaroid__blatt {
+    left: -28%;
+    bottom: -12%;
+    width: 120%;
+    transform: rotate(12deg);
+  }
+  .polaroid__foto--motiv-3 .polaroid__blatt {
+    left: 18%;
+    bottom: -10%;
+    width: 115%;
+    transform: rotate(-22deg);
+  }
+  .polaroid__zeile {
+    display: grid;
+    place-items: center;
+    min-height: 3.4em;
+    padding: 0.55em 0.15em 0.75em;
+    font-family: var(--schrift-serif);
+    font-style: italic;
+    font-weight: 380;
+    font-size: 1rem;
+    line-height: 1.22;
+    text-align: center;
+    text-wrap: balance;
+    color: var(--blau-900);
+  }
+  @container pinnwand (min-width: 40rem) {
+    .polaroid__zeile {
+      font-size: 1.1875rem;
+      padding-bottom: 0.85em;
+    }
+  }
+
+  /* ---------- Zettel ---------- */
+  .zettel {
+    padding: 1.7rem 1.15rem 1.25rem;
+    border-radius: 2px;
+    background:
+      linear-gradient(178deg, rgb(255 255 255 / 0.55), transparent 40%),
+      var(--tuerkis-50);
+  }
+  .zettel__titel {
+    font-family: var(--schrift-serif);
+    font-optical-sizing: auto;
+    font-weight: 400;
+    font-size: 1.3125rem;
+    line-height: 1.18;
+    letter-spacing: -0.008em;
+    text-wrap: balance;
+    color: var(--blau-900);
+  }
+  .zettel__text {
+    margin-top: 0.55rem;
+    font-size: var(--fs-mini);
+    line-height: 1.5;
+    color: var(--blau-500);
+    text-wrap: pretty;
+  }
+  .zettel :global(.pruefen--offen) {
+    margin-top: 0.75rem;
+  }
+
+  /* ---------- Pinnnadel: runder Kopf mit Glanzlicht und weichem Schatten ---------- */
+  .nadel {
+    --nadel: var(--tuerkis-500);
+    --nadel-tief: #1d6466;
+    position: absolute;
+    z-index: 2;
+    /* Größe und Lage wachsen mit der Karte (cqi = Breite der Karte) */
+    top: clamp(0.1rem, 1.2cqi, 0.3rem);
+    left: calc(50% + var(--nadel-x, 0px));
+    width: clamp(0.8rem, 7cqi, 1.3rem);
+    height: clamp(0.8rem, 7cqi, 1.3rem);
+    translate: -50% 0;
+  }
+  .nadel--ziegel {
+    --nadel: #b8573a;
+    --nadel-tief: #7d3523;
+  }
+  /* Schatten der Nadel auf dem Papier (fällt nach rechts unten) */
+  .nadel::after {
+    content: '';
+    position: absolute;
+    left: 45%;
+    top: 55%;
+    width: 85%;
+    height: 55%;
+    border-radius: 50%;
+    background: rgb(20 38 63 / 0.32);
+    filter: blur(2.5px);
+    rotate: 32deg;
+  }
+  .nadel::before {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle at 34% 30%, rgb(255 255 255 / 0.9) 0, rgb(255 255 255 / 0.4) 14%, transparent 34%),
+      radial-gradient(circle at 42% 38%, var(--nadel) 0 48%, var(--nadel-tief) 100%);
+    box-shadow:
+      inset -1px -1.5px 2px rgb(0 0 0 / 0.18),
+      0 1px 1px rgb(20 38 63 / 0.25);
+  }
+  .zettel .nadel {
+    top: 0.45rem;
+  }
+
+  /* ---------- Überfahren / Fokus: aufrichten und leicht anheben ---------- */
+  @media (hover: hover) {
+    .pinnwand__eintrag:hover {
+      z-index: 3;
+    }
+    .pinnwand__eintrag:hover > :is(.polaroid, .zettel) {
+      box-shadow:
+        0 2px 3px rgb(20 38 63 / 0.1),
+        0 14px 22px -10px rgb(20 38 63 / 0.26),
+        0 34px 48px -30px rgb(20 38 63 / 0.42);
+    }
+  }
+  .pinnwand__eintrag:focus-within {
+    z-index: 3;
+  }
+  .pinnwand__eintrag:focus-within > :is(.polaroid, .zettel) {
+    box-shadow:
+      0 2px 3px rgb(20 38 63 / 0.1),
+      0 14px 22px -10px rgb(20 38 63 / 0.26),
+      0 34px 48px -30px rgb(20 38 63 / 0.42);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .pinnwand__eintrag:focus-within > :is(.polaroid, .zettel) {
+      rotate: 0deg;
+      translate: 0 calc(var(--versatz) * var(--versatz-faktor, 0.55) - 0.4rem);
+      scale: 1.03;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) and (hover: hover) {
+    .pinnwand__eintrag:hover > :is(.polaroid, .zettel) {
+      rotate: 0deg;
+      translate: 0 calc(var(--versatz) * var(--versatz-faktor, 0.55) - 0.4rem);
+      scale: 1.03;
+    }
+  }
+
+  @media print {
+    .pinnwand {
+      background: none;
+      box-shadow: none;
+    }
+  }
+</style>

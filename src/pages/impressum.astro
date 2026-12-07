@@ -1,0 +1,37 @@
+---
+/**
+ * Impressum (/impressum/) – Rechtstext aus Markdown (Rezept 3 in LIESMICH.md).
+ * Text: src/inhalte/recht/impressum.md · offene Stellen: ==OFFEN: …== → <mark>
+ * Bildnachweis: %BILDNACHWEIS% im Text wird durch bildnachweisHtml() aus src/data/fotos.ts ersetzt.
+ *
+ * Aufbau über den Baustein Rechtstext: schlichter SeitenKopf, links die Sprungmarken
+ * aus den h2 (ab 960 px klebend, darunter aufklappbar), rechts die Lesespalte;
+ * im Entwurf oben der Hinweis mit der Zahl der offenen Stellen.
+ */
+import Basis from '../layouts/Basis.astro';
+import SeitenKopf from '../components/SeitenKopf.astro';
+import Rechtstext from '../components/Rechtstext.astro';
+import * as text from '../inhalte/recht/impressum.md';
+import { bereiteRechtstextAuf } from '../lib/recht';
+import { brotkrumenSchema } from '../lib/schema';
+import { bildnachweisHtml } from '../data/fotos';
+
+const titel = 'Impressum';
+const beschreibung =
+  'Impressum der Internistischen Hausarztpraxis Fuhlsbüttel in Hamburg: Anbieterangaben, Kontakt, zuständige Kammer und berufsrechtliche Regelungen.';
+
+/* Bildnachweis aus src/data/fotos.ts – so bleibt er mit den Fotos der Website synchron */
+const roh = await text.compiledContent();
+if (!roh.includes('%BILDNACHWEIS%')) throw new Error('[Impressum] Platzhalter %BILDNACHWEIS% fehlt in src/inhalte/recht/impressum.md.');
+const html = bereiteRechtstextAuf(roh.replaceAll('%BILDNACHWEIS%', bildnachweisHtml()));
+
+const schema = brotkrumenSchema([
+  { titel: 'Startseite', href: '/' },
+  { titel, href: '/impressum/' },
+]);
+---
+
+<Basis titel={titel} beschreibung={beschreibung} schema={schema}>
+  <SeitenKopf brotkrumen={[{ titel }]} titel={titel} deko={false} />
+  <Rechtstext html={html} label={titel} />
+</Basis>

@@ -1,0 +1,483 @@
+---
+/**
+ * Kopfzeile – Signet und Wortmarke, Hauptnavigation, Telefon, Termin-Knopf.
+ * Bleibt dezent am oberen Rand stehen (sticky).
+ *
+ * Ab 1040 px: volle Navigation, Telefonnummer und Termin-Knopf.
+ * 736–1039 px: Telefonnummer, Termin-Knopf und der Knopf „Menü“.
+ * 600–735 px: Telefonnummer und „Menü“ (Termin steht im Menü).
+ * Unter 600 px: Wortmarke und „Menü“ – Anrufen, Termin und Rezept stehen
+ *               dann in der fixen Aktionsleiste am unteren Rand.
+ * Die Schwellen sind so gewählt, dass auf jeder Breite von 320 bis 1440 px alles
+ * in die Inhaltsbreite passt (gemessen in 10-px-Schritten).
+ * (Die Stufen sind Container-Abfragen in em und wandern mit, wenn die Schrift
+ * im Browser größer gestellt ist.)
+ * Das Menü führt den Fokus (Rest der Seite ist währenddessen inaktiv), schließt
+ * mit Escape und enthält einen großen Telefon-Knopf, Termin und Rezept (die Notfallnummern
+ * stehen in der Fußzeile, im Notfallband und auf /leistungen/akut/#notfall).
+ * Ohne JavaScript führt „Menü“ als Link zur Navigation in der Fußzeile.
+ *
+ * <Kopfzeile pfad={Astro.url.pathname} />   (wird vom Layout Basis gesetzt)
+ */
+import { praxis, navigation, termin } from '../data/praxis';
+import { geschuetzt } from '../lib/text';
+import Signet from './Signet.astro';
+import Icon from './Icon.astro';
+import Knopf from './Knopf.astro';
+
+interface Props {
+  /** aktueller Pfad, z. B. „/leistungen/vorsorge/“ – markiert den aktiven Punkt */
+  pfad?: string;
+}
+const pfad = Astro.props.pfad ?? Astro.url.pathname;
+const aktiv = (href: string) => pfad === href || pfad.startsWith(href);
+const telefon = geschuetzt(praxis.telefon.anzeige);
+---
+
+<header class="kopfzeile" data-kopfzeile>
+  <div class="kopfzeile__rahmen">
+  <div class="huelle kopfzeile__innen">
+    <a class="marke" href="/" aria-label={`${praxis.name} – zur Startseite`}>
+      <Signet />
+      {/* {' '} zwischen den Zeilen: Textauszüge lesen „…Hausarztpraxis Fuhlsbüttel“ statt „…HausarztpraxisFuhlsbüttel“; im Grid unsichtbar */}
+      <span class="marke__text">
+        <span class="marke__zeile1">{praxis.nameZeile1}</span>{' '}
+        <span class="marke__zeile2">{praxis.nameZeile2}</span>
+      </span>
+    </a>
+
+    <nav class="kopfzeile__nav" aria-label="Hauptnavigation">
+      <ul>
+        {
+          navigation.map((n) => (
+            <li>
+              <a href={n.href} aria-current={aktiv(n.href) ? 'page' : undefined}>
+                {n.titel}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+
+    <a class="kopfzeile__telefon" href={praxis.telefon.href}>
+      <Icon name="telefon" />
+      <span><span class="nur-vorlesen">Telefon </span>{telefon}</span>
+    </a>
+
+    <a
+      class="knopf knopf--primaer knopf--klein kopfzeile__termin"
+      href={termin.href}
+      target={termin.extern ? '_blank' : undefined}
+      rel={termin.extern ? 'noopener' : undefined}
+      aria-label={termin.label}
+    >
+      <span class="kopfzeile__termin-lang">{termin.label}</span>
+      <span class="kopfzeile__termin-kurz">{termin.kurz}</span>
+    </a>
+
+    <button class="menue-knopf" type="button" data-menue-knopf aria-expanded="false" aria-controls="menue">
+      <span class="menue-knopf__striche" aria-hidden="true"><i></i><i></i></span>
+      <span data-menue-wort>Menü</span>
+    </button>
+    <a class="menue-knopf menue-knopf--ohne-js" href="#fuss-navigation">
+      <span class="menue-knopf__striche" aria-hidden="true"><i></i><i></i></span>
+      <span>Menü</span>
+    </a>
+  </div>
+  </div>
+
+  <div id="menue" class="menue" data-menue hidden>
+    <div class="huelle menue__innen">
+      <nav aria-label="Hauptnavigation im Menü">
+        <ul class="menue__liste">
+          {
+            navigation.map((n) => (
+              <li>
+                <a href={n.href} aria-current={aktiv(n.href) ? 'page' : undefined}>
+                  <span>{n.titel}</span>
+                  <Icon name="winkel" />
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </nav>
+
+      <div class="menue__aktionen">
+        <a class="knopf knopf--primaer knopf--gross knopf--breit" href={praxis.telefon.href}>
+          <Icon name="telefon" />
+          <span>Anrufen: {telefon}</span>
+        </a>
+        <Knopf href={termin.href} variante="sekundaer" icon="kalender" extern={termin.extern} breit>{termin.label}</Knopf>
+        <Knopf href="/service/?anliegen=rezept#anfrage" variante="sekundaer" icon="rezept" breit>Rezept anfragen</Knopf>
+      </div>
+
+    </div>
+  </div>
+</header>
+
+<style>
+  .kopfzeile {
+    position: sticky;
+    top: 0;
+    z-index: 60;
+    background: color-mix(in srgb, var(--sand-100) 94%, transparent);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid transparent;
+    transition:
+      border-color var(--dauer) var(--kurve),
+      box-shadow var(--dauer) var(--kurve);
+  }
+  .kopfzeile:global(.ist-gescrollt) {
+    border-bottom-color: var(--linie-zart);
+    box-shadow: 0 12px 24px -24px rgb(20 38 63 / 0.4);
+  }
+  :global(.menue-offen) .kopfzeile {
+    background: var(--sand-100);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .kopfzeile__rahmen {
+    container: kopf / inline-size;
+    font-size: 1rem;
+  }
+  .kopfzeile__innen {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: var(--kopf-h);
+  }
+
+  /* ---------- Wortmarke ---------- */
+  .marke {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-right: auto;
+    padding-block: 0.25rem;
+    color: var(--blau-900);
+    text-decoration: none;
+    --signet-groesse: 3.25rem;
+  }
+  .marke__text {
+    display: grid;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+  .marke__zeile1 {
+    font-size: 0.875rem;
+    font-weight: 650;
+    letter-spacing: 0.035em;
+    color: var(--blau-900);
+  }
+  .marke__zeile2 {
+    margin-top: 0.1rem;
+    font-family: var(--schrift-serif);
+    font-size: 1.5625rem;
+    font-weight: 420;
+    letter-spacing: -0.012em;
+    line-height: 1.05;
+  }
+
+  /* ---------- Navigation (ab 1000 px) ---------- */
+  .kopfzeile__nav {
+    display: none;
+  }
+  .kopfzeile__nav ul {
+    display: flex;
+  }
+  .kopfzeile__nav a {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding-inline: 0.55rem;
+    font-size: 1rem;
+    font-weight: 550;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .kopfzeile__nav a::after {
+    content: '';
+    position: absolute;
+    left: 0.55rem;
+    right: 0.55rem;
+    bottom: 0.4rem;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--petrol-700);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform var(--dauer) var(--kurve);
+  }
+  .kopfzeile__nav a:hover::after,
+  .kopfzeile__nav a[aria-current='page']::after {
+    transform: scaleX(1);
+  }
+  .kopfzeile__nav a[aria-current='page'] {
+    color: var(--petrol-700);
+  }
+
+  /* ---------- Telefon und Termin ---------- */
+  .kopfzeile__telefon {
+    display: none;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 2.75rem;
+    padding-inline: 0.5rem;
+    font-size: 1.0625rem;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums lining-nums;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .kopfzeile__telefon :global(.icon) {
+    color: var(--petrol-700);
+  }
+  .kopfzeile__telefon:hover {
+    color: var(--petrol-700);
+  }
+  .kopfzeile__termin {
+    display: none;
+  }
+  .kopfzeile__termin-lang {
+    display: none;
+  }
+
+  /* ---------- Menü-Knopf ---------- */
+  .menue-knopf {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 2.875rem;
+    padding: 0 1rem 0 0.9rem;
+    border: 0;
+    border-radius: var(--r-pille);
+    background: var(--blau-900);
+    color: var(--sand-50);
+    font: 600 1rem/1 var(--schrift-sans);
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color var(--dauer) var(--kurve);
+  }
+  .menue-knopf:hover {
+    background: var(--blau-700);
+  }
+  .menue-knopf__striche {
+    display: grid;
+    gap: 6px;
+    width: 1.15rem;
+  }
+  .menue-knopf__striche i {
+    display: block;
+    height: 2px;
+    border-radius: 2px;
+    background: currentColor;
+    transition: transform var(--dauer) var(--kurve);
+  }
+  .menue-knopf[aria-expanded='true'] .menue-knopf__striche i:first-child {
+    transform: translateY(4px) rotate(45deg);
+  }
+  .menue-knopf[aria-expanded='true'] .menue-knopf__striche i:last-child {
+    transform: translateY(-4px) rotate(-45deg);
+  }
+  .menue-knopf--ohne-js {
+    display: none;
+  }
+  :global(html:not(.js)) .menue-knopf {
+    display: none;
+  }
+  :global(html:not(.js)) .menue-knopf--ohne-js {
+    display: inline-flex;
+  }
+
+  /* ---------- Menü ---------- */
+  .menue {
+    position: fixed;
+    inset: var(--menue-oben, var(--kopf-h)) 0 0 0;
+    z-index: 55;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--sand-100);
+    border-top: 1px solid var(--linie-zart);
+  }
+  .menue__innen {
+    display: grid;
+    gap: 1.75rem;
+    padding-block: 0.5rem 2.5rem;
+    max-width: 34rem;
+  }
+  .menue__liste a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 3.75rem;
+    border-bottom: 1px solid var(--linie);
+    font-family: var(--schrift-serif);
+    font-size: 1.6875rem;
+    font-weight: 380;
+    letter-spacing: -0.012em;
+    line-height: 1.15;
+    text-decoration: none;
+  }
+  .menue__liste a :global(.icon) {
+    color: var(--petrol-700);
+  }
+  .menue__liste a[aria-current='page'] {
+    color: var(--petrol-700);
+    font-style: italic;
+  }
+  .menue__aktionen {
+    display: grid;
+    gap: 0.7rem;
+  }
+  :global(html.menue-offen) {
+    overflow: hidden;
+  }
+
+  /* ---------- Stufen ----------
+     Als Container-Abfragen in em: Die Kopfzeile richtet sich nach dem Platz, den sie
+     wirklich hat – auch wenn jemand die Schrift im Browser größer stellt. */
+  @container kopf (max-width: 26.25em) {
+    .kopfzeile__innen {
+      gap: 0.5rem;
+    }
+    .marke {
+      gap: 0.6rem;
+      --signet-groesse: 2.75rem;
+    }
+    .marke__zeile1 {
+      font-size: 0.8125rem;
+      letter-spacing: 0.02em;
+    }
+    .marke__zeile2 {
+      font-size: 1.375rem;
+    }
+  }
+  @container kopf (max-width: 24.25em) {
+    .marke__zeile1 {
+      white-space: normal;
+      max-width: 7.2rem;
+      line-height: 1.12;
+    }
+    .marke__zeile2 {
+      font-size: 1.25rem;
+    }
+    .menue-knopf {
+      padding-inline: 0.8rem 0.9rem;
+    }
+  }
+  /* Äußerst wenig Platz (schmal und große Schrift): nur Signet und „Menü“ */
+  @container kopf (max-width: 17.5em) {
+    .marke__text {
+      display: none;
+    }
+  }
+  /* Schmal und Menü offen: nur das Signet, damit „Schließen“ Platz hat */
+  @container kopf (max-width: 29.95em) {
+    :global(html.menue-offen) .marke__text {
+      display: none;
+    }
+  }
+  @container kopf (min-width: 37.5em) {
+    .kopfzeile__telefon {
+      display: inline-flex;
+    }
+  }
+  @container kopf (min-width: 46em) {
+    .kopfzeile__termin {
+      display: inline-flex;
+    }
+  }
+  @container kopf (min-width: 65em) {
+    .kopfzeile__nav {
+      display: block;
+    }
+    .menue-knopf,
+    :global(html:not(.js)) .menue-knopf--ohne-js {
+      display: none;
+    }
+    .kopfzeile__innen {
+      gap: 0.5rem;
+    }
+    .marke {
+      gap: 0.65rem;
+      --signet-groesse: 3rem;
+    }
+    .marke__zeile1 {
+      font-size: 0.8125rem;
+    }
+    .marke__zeile2 {
+      font-size: 1.4375rem;
+    }
+    .kopfzeile__nav a {
+      padding-inline: 0.42rem;
+    }
+    .kopfzeile__nav a::after {
+      left: 0.42rem;
+      right: 0.42rem;
+    }
+    .kopfzeile__telefon :global(.icon) {
+      display: none;
+    }
+    .kopfzeile__telefon {
+      padding-inline: 0.35rem 0.25rem;
+    }
+  }
+  @container kopf (min-width: 70em) {
+    .kopfzeile__innen {
+      gap: 0.75rem;
+    }
+    .kopfzeile__nav a {
+      padding-inline: 0.6rem;
+    }
+    .kopfzeile__nav a::after {
+      left: 0.6rem;
+      right: 0.6rem;
+    }
+    .kopfzeile__telefon :global(.icon) {
+      display: block;
+    }
+  }
+  @container kopf (min-width: 75em) {
+    .marke {
+      gap: 0.8rem;
+      --signet-groesse: 3.375rem;
+    }
+    .marke__zeile1 {
+      font-size: 0.875rem;
+    }
+    .marke__zeile2 {
+      font-size: 1.5625rem;
+    }
+    .kopfzeile__nav a {
+      padding-inline: 0.7rem;
+      font-size: 1.0625rem;
+    }
+    .kopfzeile__nav a::after {
+      left: 0.7rem;
+      right: 0.7rem;
+    }
+  }
+  @container kopf (min-width: 84em) {
+    .kopfzeile__termin-lang {
+      display: inline;
+    }
+    .kopfzeile__termin-kurz {
+      display: none;
+    }
+    .kopfzeile__innen {
+      gap: 1.1rem;
+    }
+    .kopfzeile__nav a {
+      padding-inline: 0.85rem;
+    }
+    .kopfzeile__nav a::after {
+      left: 0.85rem;
+      right: 0.85rem;
+    }
+  }
+</style>

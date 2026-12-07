@@ -1,0 +1,980 @@
+---
+/**
+ * GinkgoSplit – „Zwei Hälften, ein Blatt“ als bildschirmbreite Fläche.
+ *
+ * Die Fläche ist genau in der Bildschirmmitte geteilt (zwei mal 50vw); auf der Naht sitzt
+ * das Ginkgoblatt auf einer runden Sandscheibe. Linke Blatthälfte = linke Bildschirmhälfte
+ * (Innere Medizin), rechte = rechte (Naturheilkunde). Zeigt die Maus auf eine Hälfte oder
+ * steht der Fokus darin, leuchtet die zugehörige Blatthälfte, diese Bildschirmhälfte kommt
+ * nach vorn und die andere wird ruhiger. Unter 760 px liegen die Hälften untereinander, das
+ * Blatt liegt quer auf der waagerechten Naht; auf Touch-Geräten ist die Hälfte hervorgehoben,
+ * die gerade in der Bildschirmmitte steht (IntersectionObserver), Antippen wählt sie ebenfalls.
+ *
+ *   variante  bild   Startseite: je Hälfte ein Foto unter einer Tönung (links Dunkelblau,
+ *                    rechts tiefes Petrol), weiße Serif-Titel, kurzer Text, optional ein Link
+ *                    (dann ist die ganze Hälfte klickbar). Ohne Foto: ruhige Farbfläche mit
+ *                    feiner Blattzeichnung.
+ *            farbe  Seite Praxis: Farbflächen (Dunkelblau | Petrol), 1–2 Absätze je Hälfte;
+ *                    `hintergrund` liegt als kaum sichtbare Struktur über beiden Hälften
+ *                    (Graustufen, mix-blend-mode: soft-light, Deckkraft 0.32 – auf beiden
+ *                    Farben wahrnehmbar, aber nie lauter als ein Hauch).
+ *
+ * <GinkgoSplit
+ *   variante="bild"
+ *   links={{ titel: 'Innere Medizin', text: '…', bild: fotos.split.innere, href: '/praxis/#innere-medizin', linkLabel: 'Mehr zur Inneren Medizin' }}
+ *   rechts={{ titel: 'Naturheilkunde', text: '…', bild: fotos.split.natur }}
+ *   mitte="Zusammen ein Blatt: Ihre hausärztliche Begleitung."
+ * />
+ * <GinkgoSplit variante="farbe" ebene="h2" hintergrund={fotos.teamPraxis}
+ *   links={{ id: 'innere-medizin', titel: t.innereMedizin.titel, text: t.innereMedizin.text, pruefen: t.innereMedizin.pruefen }}
+ *   rechts={{ id: 'naturheilverfahren', titel: t.naturheilkunde.titel, text: t.naturheilkunde.text, pruefen: t.naturheilkunde.pruefen }} />
+ *
+ * Die Fläche tritt aus jeder Inhaltsbreite heraus (100vw, mittig zum Elternelement) – am
+ * besten direkt in <main> oder in einen Abschnitt mit abstand="kein" setzen.
+ * Braucht das GinkgoSprite (im Layout Basis enthalten) für die kleinen Blattmarken.
+ */
+import { Picture } from 'astro:assets';
+import GinkgoMarke from './GinkgoMarke.astro';
+import Pruefen from './Pruefen.astro';
+import Icon from './Icon.astro';
+import { blattRuhig, BLATT_BOX, blattViewBox } from '../lib/ginkgo';
+import { fest, slug, titelText } from '../lib/text';
+import type { Bild } from '../data/fotos';
+
+interface Haelfte {
+  titel: string;
+  /** ein Absatz oder mehrere */
+  text: string | string[];
+  /** Anker der Hälfte (z. B. „innere-medizin“); die Überschrift bekommt `${id}-titel` */
+  id?: string;
+  href?: string;
+  /** Beschriftung des Links (Standard „Mehr erfahren“) */
+  linkLabel?: string;
+  /** Foto der Hälfte (nur variante bild); fehlt es, steht eine ruhige Farbfläche da */
+  bild?: Bild;
+  /** Prüf-Markierung (nur im Entwurf sichtbar) */
+  pruefen?: string;
+}
+interface Props {
+  variante?: 'bild' | 'farbe';
+  links: Haelfte;
+  rechts: Haelfte;
+  /** ein kurzer Satz unter dem Blatt */
+  mitte?: string;
+  /** kaum sichtbares Foto über beiden Farbflächen (nur variante farbe) */
+  hintergrund?: Bild;
+  /** Überschriften-Ebene der beiden Titel */
+  ebene?: 'h2' | 'h3';
+  class?: string;
+}
+const { variante = 'bild', links, rechts, mitte, hintergrund, ebene: Titel = 'h2', class: klasse } = Astro.props;
+
+const absaetze = (text: string | string[]) => (Array.isArray(text) ? text : [text]).filter(Boolean);
+const altText = (bild: Bild) => (bild.symbolbild && bild.alt ? `Symbolbild: ${bild.alt}` : bild.alt);
+const kennung = (h: Haelfte) => h.id ?? `split-${slug(h.titel)}`;
+
+const haelften = [
+  { seite: 'a', h: links, k: kennung(links) },
+  { seite: 'b', h: rechts, k: kennung(rechts) },
+] as const;
+
+/* Bildbreiten fürs srcset: eine Hälfte ist ab 760 px halb, darunter ganz so breit wie der Bildschirm */
+const BREITEN = [480, 640, 800, 960, 1200, 1600];
+const breiten = (bild: Bild, liste = BREITEN) => liste.filter((b) => b <= bild.src.width);
+
+/* Scheibe: quadratischer Ausschnitt um den Schwerpunkt des Blatts (Fächer ohne Stiel liegt bei y ≈ −100,
+   mit Stiel wirkt die Mitte bei y ≈ −58) – die Mittelachse x = 0 liegt genau auf der Naht. */
+const PLATTE = { r: 262, cy: -58 };
+const platteViewBox = `${-PLATTE.r} ${PLATTE.cy - PLATTE.r} ${2 * PLATTE.r} ${2 * PLATTE.r}`;
+/* eindeutige Filter-id je Einbau (mehrere Splits auf einer Seite) */
+const schein = `split-schein-${slug(`${haelften[0].k}-${haelften[1].k}`)}`;
+const blattLabel = `Ginkgoblatt, das Zeichen der Praxis: Die eine Blatthälfte steht für ${links.titel}, die andere für ${rechts.titel}.`;
+---
+
+<div class:list={['split', `split--${variante}`, 'auf-dunkel', klasse]} data-split>
+  {
+    haelften.map(({ seite, h, k }) => (
+      <section
+        class:list={['split__haelfte', `split__haelfte--${seite}`, variante === 'bild' && h.href && 'split__haelfte--link']}
+        id={h.id}
+        aria-labelledby={`${k}-titel`}
+        data-split-seite={seite}
+      >
+        {variante === 'bild' && (
+          <div class:list={['split__grund', !h.bild && 'split__grund--leer']} aria-hidden={h.bild ? undefined : 'true'}>
+            {h.bild ? (
+              <Picture
+                src={h.bild.src}
+                alt={altText(h.bild)}
+                formats={['avif', 'webp']}
+                widths={breiten(h.bild)}
+                sizes="(min-width: 760px) 50vw, 100vw"
+                quality={70}
+                class="split__foto"
+                pictureAttributes={{ class: 'split__picture' }}
+                style={h.bild.fokus ? `--fokus: ${h.bild.fokus}` : undefined}
+              />
+            ) : (
+              <svg class="split__zeichnung" viewBox={blattViewBox} aria-hidden="true" focusable="false">
+                <use href="#ginkgo-linie-ruhig" x={BLATT_BOX.x} y={BLATT_BOX.y} width={BLATT_BOX.w} height={BLATT_BOX.h} />
+              </svg>
+            )}
+          </div>
+        )}
+        {variante === 'farbe' && <div class="split__licht" aria-hidden="true" />}
+        {variante === 'bild' && h.bild?.symbolbild && (
+          <span class="split__symbol" aria-hidden="true">
+            Symbolbild
+          </span>
+        )}
+
+        <div class="split__inhalt">
+          <GinkgoMarke teil={seite} groesse="2.75rem" class="split__marke" />
+          <Titel class="split__titel" id={`${k}-titel`}>
+            {titelText(h.titel)}
+          </Titel>
+          <div class="split__text">
+            {absaetze(h.text).map((absatz) => (
+              <p>{fest(absatz)}</p>
+            ))}
+          </div>
+          <Pruefen text={h.pruefen} class="split__pruefen" rechts={seite === 'b'} />
+          {h.href && (
+            <a class="split__link" href={h.href}>
+              <span>{fest(h.linkLabel ?? 'Mehr erfahren')}</span>
+              {!h.linkLabel && <span class="nur-vorlesen">{` über ${h.titel}`}</span>}
+              <Icon name="pfeil" />
+            </a>
+          )}
+        </div>
+      </section>
+    ))
+  }
+
+  {
+    variante === 'farbe' && hintergrund && (
+      <div class="split__hintergrund" aria-hidden="true">
+        <Picture
+          src={hintergrund.src}
+          alt=""
+          formats={['avif', 'webp']}
+          widths={breiten(hintergrund, [800, 1200, 1600, 2000])}
+          sizes="100vw"
+          quality={55}
+          class="split__hintergrund-foto"
+          pictureAttributes={{ class: 'split__picture' }}
+          style={hintergrund.fokus ? `--fokus: ${hintergrund.fokus}` : undefined}
+        />
+      </div>
+    )
+  }
+  {
+    variante === 'farbe' && hintergrund?.symbolbild && (
+      <span class="split__symbol split__symbol--hintergrund" aria-hidden="true">
+        Symbolbild
+      </span>
+    )
+  }
+
+  <div class="split__mitte">
+    <span class="split__linie split__linie--1" aria-hidden="true"></span>
+    <div class="split__platte">
+      <svg class="split__blatt" viewBox={platteViewBox} role="img" aria-label={blattLabel} focusable="false">
+        <defs>
+          <filter id={schein} x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur stdDeviation="18"></feGaussianBlur>
+          </filter>
+        </defs>
+        <path class="split__schein split__schein--a" d={blattRuhig.haelfteA} filter={`url(#${schein})`}></path>
+        <path class="split__schein split__schein--b" d={blattRuhig.haelfteB} filter={`url(#${schein})`}></path>
+        <path class="split__stiel" d={blattRuhig.stiel}></path>
+        <g class="split__blatt-a">
+          <path class="split__flaeche" d={blattRuhig.haelfteA}></path>
+          <path class="split__adern" d={blattRuhig.adernA}></path>
+        </g>
+        <g class="split__blatt-b">
+          <path class="split__flaeche" d={blattRuhig.haelfteB}></path>
+          <path class="split__adern" d={blattRuhig.adernB}></path>
+        </g>
+      </svg>
+    </div>
+    <div class="split__unten">
+      {mitte && <p class="split__satz">{fest(mitte)}</p>}
+      <span class="split__linie split__linie--2" aria-hidden="true"></span>
+    </div>
+  </div>
+</div>
+
+<style>
+  /* =====================================================================
+     Zustand als Zahl (von außen nur über data-aktiv gesetzt):
+       --a-an / --b-an    1 = diese Hälfte ist vorn
+       --a-aus / --b-aus  1 = die andere Hälfte ist vorn (diese wird ruhig)
+     Jede Hälfte und jede Blatthälfte liest daraus --an und --aus; alle Übergänge
+     rechnen mit diesen Zahlen. Ohne Skript übernimmt :has() Hover und Fokus.
+     ===================================================================== */
+  .split {
+    --a-an: 0;
+    --a-aus: 0;
+    --b-an: 0;
+    --b-aus: 0;
+    --dauer-split: 300ms;
+
+    /* Maße */
+    --platte: clamp(7.5rem, -1rem + 16vw, 15rem);
+    --ring: clamp(0.45rem, 0.7vw, 0.7rem);
+    --mitte-b: calc(var(--platte) + 2 * var(--ring) + 2.25rem);
+    --aussen: max(var(--rand), (100vw - var(--breite)) / 2);
+    --innen: calc(var(--mitte-b) / 2 + clamp(1rem, 2.2vw, 2.25rem));
+    --senkrecht: clamp(3.5rem, 2rem + 4vw, 6rem);
+    --hoehe: clamp(30rem, 72vh, 44rem);
+
+    /* Farben der Hälften (als RGB-Tripel für die Tönung der Fotos) */
+    --ton-a: 20 38 63; /* --blau-900 */
+    --ton-b: 14 70 78; /* tiefes Petrol zwischen --petrol-800 und --blau-900 */
+
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    width: 100vw;
+    margin-inline: calc(50% - 50vw);
+    color: var(--sand-100);
+  }
+  .split[data-aktiv='a'],
+  .split:not([data-bereit]):has(.split__haelfte--a:is(:hover, :focus-within)) {
+    --a-an: 1;
+    --b-aus: 1;
+  }
+  .split[data-aktiv='b'],
+  .split:not([data-bereit]):has(.split__haelfte--b:is(:hover, :focus-within)) {
+    --b-an: 1;
+    --a-aus: 1;
+  }
+  .split__haelfte--a,
+  .split__blatt-a,
+  .split__schein--a,
+  .split__platte::before {
+    --an: var(--a-an);
+    --aus: var(--a-aus);
+  }
+  .split__haelfte--b,
+  .split__blatt-b,
+  .split__schein--b,
+  .split__platte::after {
+    --an: var(--b-an);
+    --aus: var(--b-aus);
+  }
+
+  /* ---------- Hälften ---------- */
+  .split__haelfte {
+    position: relative;
+    display: grid;
+    min-height: var(--hoehe);
+    padding-block: var(--senkrecht);
+  }
+  .split__haelfte--a {
+    padding-inline: var(--aussen) var(--innen);
+    justify-items: start;
+  }
+  .split__haelfte--b {
+    padding-inline: var(--innen) var(--aussen);
+    justify-items: end;
+  }
+  .split--bild .split__haelfte {
+    align-items: end;
+  }
+  .split--farbe .split__haelfte {
+    align-items: center;
+  }
+
+  .split__inhalt {
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    width: 100%;
+    max-width: 34ch;
+    opacity: calc(1 - var(--aus) * 0.14);
+    transition: opacity var(--dauer-split) var(--kurve);
+  }
+  .split--farbe .split__inhalt {
+    max-width: 36ch;
+  }
+  /* Ist eine Prüf-Marke offen, liegt ihr Aufklapptext über Blatt und Nachbarhälfte */
+  .split__haelfte:has(:global(.pruefen):is(:hover, :focus-within)) .split__inhalt {
+    z-index: 5;
+  }
+  .split__inhalt :global(.split__marke) {
+    margin-bottom: 1rem;
+  }
+  .split__titel {
+    font-size: clamp(1.75rem, 0.9rem + 2.1vw, 3rem);
+    line-height: 1.08;
+    letter-spacing: -0.018em;
+    font-weight: 360;
+    color: #fff;
+    text-wrap: balance;
+  }
+  .split--farbe .split__titel {
+    font-size: clamp(1.625rem, 0.95rem + 1.6vw, 2.5rem);
+    line-height: 1.12;
+  }
+  .split__text {
+    display: grid;
+    gap: 0.85em;
+    margin-top: 1rem;
+    font-size: var(--fs-klein);
+    line-height: 1.6;
+    color: var(--sand-100);
+    text-wrap: pretty;
+  }
+  .split--bild .split__text {
+    font-size: var(--fs-text);
+    line-height: 1.55;
+  }
+  .split__inhalt :global(.split__pruefen) {
+    margin: 1rem 0 0;
+    z-index: 2;
+  }
+  /* Pille auf dunklem Grund: dunkle Unterlage, damit Ocker auch auf hellem Petrol und auf Fotos ≥ 4.5 : 1 bleibt */
+  .split__inhalt :global(.pruefen__pille) {
+    background: rgb(10 20 34 / 0.55);
+  }
+
+  /* Link: ruhige Pille mit Pfeil; in der Bild-Variante ist die ganze Hälfte klickbar */
+  .split__link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 2.75rem;
+    margin-top: 1.5rem;
+    padding: 0.55rem 1.05rem 0.55rem 1.25rem;
+    border: 1px solid rgb(246 240 230 / 0.6);
+    border-radius: var(--r-pille);
+    color: var(--sand-50);
+    font-weight: 600;
+    line-height: 1.3;
+    text-decoration: none;
+    transition:
+      background-color var(--dauer-split) var(--kurve),
+      color var(--dauer-split) var(--kurve),
+      border-color var(--dauer-split) var(--kurve);
+  }
+  .split__link :global(.icon) {
+    width: 1.15rem;
+    height: 1.15rem;
+    transition: transform var(--dauer-split) var(--kurve);
+  }
+  .split__link:focus-visible {
+    outline-color: var(--sand-50);
+  }
+  .split__haelfte--link .split__link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+  }
+  .split__haelfte--a {
+    --link-dunkel: var(--blau-900);
+  }
+  .split__haelfte--b {
+    --link-dunkel: var(--petrol-800);
+  }
+  /* Ganze Hälfte klickbar (bild mit href): Die Pille füllt sich, sobald die Hälfte vorn ist –
+     auch auf Touch-Geräten, wenn die Hälfte in der Bildschirmmitte steht */
+  .split__haelfte--link .split__link {
+    border-color: color-mix(in srgb, var(--sand-50) calc(var(--an) * 100%), rgb(246 240 230 / 0.6));
+    background-color: color-mix(in srgb, var(--sand-50) calc(var(--an) * 100%), transparent);
+    color: color-mix(in srgb, var(--link-dunkel) calc(var(--an) * 100%), var(--sand-50));
+  }
+  /* sonst nur der Link selbst */
+  .split__haelfte:not(.split__haelfte--link) .split__link:is(:hover, :focus-visible) {
+    border-color: var(--sand-50);
+    background-color: var(--sand-50);
+    color: var(--link-dunkel);
+  }
+  .split__haelfte--link:is(:hover, :focus-within) .split__link :global(.icon),
+  .split__link:is(:hover, :focus-visible) :global(.icon) {
+    transform: translateX(3px);
+  }
+
+  /* ---------- Variante bild: Foto unter Tönung ---------- */
+  .split__grund {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    background: rgb(var(--ton));
+  }
+  .split__haelfte--a {
+    --ton: var(--ton-a);
+  }
+  .split__haelfte--b {
+    --ton: var(--ton-b);
+  }
+  .split__grund :global(.split__picture) {
+    position: absolute;
+    inset: 0;
+    display: block;
+  }
+  .split__grund :global(.split__foto) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: var(--fokus, 50% 40%);
+    transform: scale(calc(1.001 + var(--an) * 0.04));
+    filter: saturate(calc(0.78 + var(--an) * 0.22 - var(--aus) * 0.38)) brightness(calc(1 + var(--an) * 0.03 - var(--aus) * 0.08));
+    transition:
+      transform 900ms var(--kurve),
+      filter var(--dauer-split) var(--kurve);
+  }
+  /* Tönung: Grundton über der ganzen Hälfte (wird vorn heller, hinten dichter) und ein
+     Verlauf unter dem Text – weißer Text bleibt auch über hellen Bildstellen ≥ 4.5 : 1 */
+  .split__grund::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-color: rgb(var(--ton) / calc(0.58 - var(--an) * 0.16 + var(--aus) * 0.2));
+    background-image: linear-gradient(to top, rgb(var(--ton) / 0.82), rgb(var(--ton) / 0.5) 34%, rgb(var(--ton) / 0) 66%);
+    transition: background-color var(--dauer-split) var(--kurve);
+  }
+  /* ohne Foto: ruhige Farbfläche mit feiner Blattzeichnung */
+  .split__grund--leer {
+    background:
+      radial-gradient(120% 90% at var(--licht-x, 100%) 45%, rgb(255 255 255 / 0.07), transparent 60%),
+      rgb(var(--ton));
+  }
+  .split__haelfte--b .split__grund--leer {
+    --licht-x: 0%;
+  }
+  .split__zeichnung {
+    position: absolute;
+    width: min(46rem, 120%);
+    color: var(--sand-100);
+    opacity: calc(0.3 + var(--an) * 0.12);
+    transition: opacity var(--dauer-split) var(--kurve);
+  }
+  .split__haelfte--a .split__zeichnung {
+    left: -18%;
+    top: -12%;
+    transform: rotate(-14deg);
+  }
+  .split__haelfte--b .split__zeichnung {
+    right: -22%;
+    top: -8%;
+    transform: rotate(18deg) scaleX(-1);
+  }
+
+  /* „Symbolbild“: kleine Marke oben außen (unten stehen Text und Blatt) */
+  .split__symbol {
+    position: absolute;
+    z-index: 2;
+    top: 1rem;
+    padding: 0.2rem 0.6rem 0.22rem;
+    border-radius: var(--r-pille);
+    background: rgb(251 248 242 / 0.88);
+    color: var(--blau-900);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    line-height: 1.4;
+    text-transform: uppercase;
+    pointer-events: none;
+  }
+  .split__haelfte--a .split__symbol {
+    left: 1rem;
+  }
+  .split__haelfte--b .split__symbol,
+  .split__symbol--hintergrund {
+    right: 1rem;
+  }
+
+  /* ---------- Variante farbe: Farbflächen, Hintergrundfoto als Hauch ---------- */
+  .split--farbe .split__haelfte--a {
+    background-color: color-mix(
+      in srgb,
+      #0d1a2c calc(var(--aus) * 100%),
+      color-mix(in srgb, var(--blau-800) calc(var(--an) * 100%), var(--blau-900))
+    );
+  }
+  .split--farbe .split__haelfte--b {
+    background-color: color-mix(
+      in srgb,
+      #0f3a44 calc(var(--aus) * 100%),
+      /* aktiv nicht ganz Petrol-700: mit Licht und Hintergrundfoto bliebe der Fließtext sonst stellenweise unter 4.5 : 1 */
+      color-mix(in srgb, color-mix(in srgb, var(--petrol-700) 55%, var(--petrol-800)) calc(var(--an) * 100%), var(--petrol-800))
+    );
+  }
+  .split--farbe .split__haelfte {
+    transition: background-color var(--dauer-split) var(--kurve);
+  }
+  /* Licht, das vom leuchtenden Blatt in die vordere Hälfte fällt */
+  .split__licht {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(70% 60% at var(--licht-x) 50%, rgb(140 207 203 / 0.16), transparent 70%);
+    opacity: var(--an);
+    transition: opacity var(--dauer-split) var(--kurve);
+    pointer-events: none;
+  }
+  .split__haelfte--a .split__licht {
+    --licht-x: 100%;
+  }
+  .split__haelfte--b .split__licht {
+    --licht-x: 0%;
+  }
+  /* Hintergrundfoto: Graustufen, weiches Licht, 0.32 Deckkraft – wirkt wie eine feine Struktur
+     im Dunkelblau und im Petrol, ohne den Text zu stören (Kontraste bleiben ≥ 4.5 : 1) */
+  .split__hintergrund {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    overflow: hidden;
+    opacity: 0.32;
+    mix-blend-mode: soft-light;
+    pointer-events: none;
+  }
+  .split__hintergrund :global(.split__picture) {
+    position: absolute;
+    inset: 0;
+    display: block;
+  }
+  .split__hintergrund :global(.split__hintergrund-foto) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: var(--fokus, 50% 40%);
+    filter: grayscale(1) contrast(1.1);
+  }
+  .split__symbol--hintergrund {
+    top: 1rem;
+    z-index: 2;
+  }
+
+  /* ---------- Mitte: Naht, Scheibe, Blatt, Satz ---------- */
+  .split__mitte {
+    position: absolute;
+    z-index: 3;
+    top: 0;
+    bottom: 0;
+    left: calc(50% - var(--mitte-b) / 2);
+    width: var(--mitte-b);
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
+    justify-items: center;
+    pointer-events: none;
+  }
+  .split__linie {
+    display: block;
+    width: 1px;
+    background: rgb(246 240 230 / 0.5);
+  }
+  .split__linie--1 {
+    align-self: stretch;
+    margin-bottom: calc(var(--ring) + 0.6rem);
+  }
+  .split__unten {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 0;
+  }
+  .split__linie--2 {
+    flex: 1;
+    margin-top: calc(var(--ring) + 0.6rem);
+  }
+  .split__satz + .split__linie--2 {
+    margin-top: 1.1rem;
+  }
+  .split__satz {
+    margin-top: calc(var(--ring) + 1.15rem);
+    max-width: var(--mitte-b);
+    font-family: var(--schrift-serif);
+    font-style: italic;
+    font-weight: 380;
+    font-size: clamp(1.0625rem, 0.95rem + 0.3vw, 1.25rem);
+    line-height: 1.38;
+    text-align: center;
+    text-wrap: balance;
+    color: #fff;
+    text-shadow: 0 1px 14px rgb(8 16 28 / 0.5);
+  }
+
+  .split__platte {
+    position: relative;
+    width: var(--platte);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(circle at 50% 38%, var(--sand-50) 0 40%, var(--sand-100) 100%);
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.6),
+      0 1.5rem 3rem -1.25rem rgb(6 14 26 / 0.6),
+      0 0.25rem 0.75rem -0.25rem rgb(6 14 26 / 0.25);
+  }
+  /* Ring um die Scheibe, in der Naht geteilt: die Ringhälfte der vorderen Seite leuchtet mit */
+  .split__platte::before,
+  .split__platte::after {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--ring));
+    border-radius: 50%;
+    border: 1.5px solid
+      color-mix(in srgb, var(--tuerkis-200) calc(var(--an) * 100%), rgb(246 240 230 / calc(0.5 - var(--aus) * 0.25)));
+    filter: drop-shadow(0 0 0.4rem rgb(140 207 203 / calc(var(--an) * 0.95)));
+    transition:
+      border-color var(--dauer-split) var(--kurve),
+      filter var(--dauer-split) var(--kurve);
+  }
+  .split__platte::before {
+    clip-path: inset(-2rem 50% -2rem -2rem);
+  }
+  .split__platte::after {
+    clip-path: inset(-2rem -2rem -2rem 50%);
+  }
+
+  .split__blatt {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .split__flaeche {
+    stroke-width: 0.6;
+    stroke-linejoin: round;
+    transition:
+      fill var(--dauer-split) var(--kurve),
+      stroke var(--dauer-split) var(--kurve);
+  }
+  /* Blatthälften: vorn heller, hinten Richtung Sand (wie die Ruhe-Farbe der GinkgoMarke) */
+  .split__blatt-a {
+    --voll: var(--blau-900);
+    --hell: var(--blau-700);
+  }
+  .split__blatt-b {
+    --voll: var(--petrol-600);
+    --hell: var(--tuerkis-500);
+  }
+  .split__blatt-a .split__flaeche,
+  .split__blatt-b .split__flaeche {
+    --farbe: color-mix(
+      in srgb,
+      var(--sand-300) calc(var(--aus) * 85%),
+      color-mix(in srgb, var(--hell) calc(var(--an) * 100%), var(--voll))
+    );
+    fill: var(--farbe);
+    stroke: var(--farbe);
+  }
+  .split__adern {
+    fill: none;
+    stroke: var(--sand-50);
+    stroke-width: 0.8px;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+    opacity: calc(0.42 + var(--an) * 0.5 - var(--aus) * 0.2);
+    transition: opacity var(--dauer-split) var(--kurve);
+  }
+  .split__stiel {
+    fill: none;
+    stroke: var(--blau-900);
+    stroke-width: 9;
+    stroke-linecap: round;
+  }
+  /* Schein: weich gezeichnete Kopie der Blatthälfte hinter ihr */
+  .split__schein {
+    opacity: var(--an);
+    transition: opacity var(--dauer-split) var(--kurve);
+  }
+  .split__schein--a {
+    fill: #5b7fb0;
+  }
+  .split__schein--b {
+    fill: var(--tuerkis-400);
+  }
+
+  /* Tablet (760–1023 px): Hälften sind nur 380–510 px breit – Scheibe, Mittelspalte und Ränder
+     werden enger, damit die Textspalten nicht unter ~17 rem fallen */
+  @media (min-width: 760px) and (max-width: 1023.98px) {
+    .split {
+      --mitte-b: calc(var(--platte) + 2 * var(--ring) + 1.25rem);
+      --innen: calc(var(--mitte-b) / 2 + 0.85rem);
+      --aussen: clamp(1.5rem, 3vw, 2.5rem);
+    }
+    .split__link {
+      gap: 0.45rem;
+      padding-inline: 1rem 0.85rem;
+      font-size: var(--fs-mini);
+    }
+    /* Der Satz stünde hier eingeklemmt auf Höhe der Titel – sichtbar erst ab 1024 px, vorgelesen immer */
+    .split__satz {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  /* =====================================================================
+     Schmal (unter 760 px): Hälften untereinander, Blatt quer auf der waagerechten Naht.
+     Raster: 1 = linke Hälfte · 2 = Scheibe und Satz · 3 = Text der rechten Hälfte.
+     Die rechte Hälfte reicht über 2 und 3 (subgrid), ihr Foto bzw. ihre Farbe liegt also
+     auch unter Scheibe und Satz – die Naht ist die Oberkante von Zeile 2.
+     ===================================================================== */
+  @media (max-width: 759.98px) {
+    .split {
+      --platte: 7.75rem;
+      --ring: 0.45rem;
+      --mitte-b: min(22rem, 100% - 2 * var(--rand));
+      --senkrecht: 3rem;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto auto auto;
+    }
+    .split__haelfte {
+      grid-column: 1;
+      min-height: 0;
+      justify-items: start;
+      padding-inline: var(--rand);
+    }
+    .split__haelfte--a {
+      grid-row: 1;
+      padding-block: var(--senkrecht) calc(var(--platte) / 2 + 2rem);
+    }
+    .split__haelfte--b {
+      grid-row: 2 / 4;
+      grid-template-rows: subgrid;
+      padding-block: 0 var(--senkrecht);
+    }
+    .split__haelfte--b > .split__inhalt {
+      grid-row: 2;
+    }
+    .split--bild .split__haelfte--a {
+      min-height: 31rem;
+    }
+    .split--bild .split__haelfte--b > .split__inhalt {
+      min-height: 21rem;
+      justify-content: flex-end;
+    }
+    .split--bild .split__text {
+      font-size: var(--fs-klein);
+    }
+    .split__inhalt,
+    .split--farbe .split__inhalt {
+      max-width: 36rem;
+    }
+    /* rechte Hälfte: oben dichter getönt (Satz unter der Scheibe), unten unter dem Text */
+    .split__haelfte--b .split__grund::after {
+      background-image:
+        linear-gradient(to bottom, rgb(var(--ton) / 0.9), rgb(var(--ton) / 0.55) 22%, rgb(var(--ton) / 0) 46%),
+        linear-gradient(to top, rgb(var(--ton) / 0.82), rgb(var(--ton) / 0.5) 30%, rgb(var(--ton) / 0) 60%);
+    }
+    /* „Symbolbild“ rechts – oben bzw. (rechte Hälfte, oben steht die Scheibe) unten */
+    .split__haelfte .split__symbol {
+      left: auto;
+      right: 1rem;
+    }
+    .split__haelfte--b .split__symbol {
+      top: auto;
+      bottom: 1rem;
+    }
+    .split__zeichnung {
+      width: 24rem;
+    }
+    .split__haelfte--a .split__zeichnung {
+      left: -5rem;
+      top: -3rem;
+    }
+    .split__haelfte--b .split__zeichnung {
+      right: -7rem;
+      top: auto;
+      bottom: -4rem;
+    }
+    .split__licht {
+      background: radial-gradient(90% 55% at 50% var(--licht-y), rgb(140 207 203 / 0.16), transparent 70%);
+    }
+    .split__haelfte--a .split__licht {
+      --licht-y: 100%;
+    }
+    .split__haelfte--b .split__licht {
+      --licht-y: 0%;
+    }
+
+    .split__mitte {
+      position: relative;
+      grid-row: 2;
+      grid-column: 1;
+      top: auto;
+      bottom: auto;
+      left: auto;
+      width: auto;
+      grid-template-rows: auto auto;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      padding-bottom: 1.75rem;
+    }
+    .split__platte {
+      grid-row: 1;
+      grid-column: 2;
+      margin-top: calc(var(--platte) / -2);
+    }
+    .split__linie {
+      grid-row: 1;
+      align-self: start;
+      justify-self: stretch;
+      width: auto;
+      height: 1px;
+      margin: 0;
+    }
+    .split__linie--1 {
+      grid-column: 1;
+      margin-right: calc(var(--ring) + 0.6rem);
+    }
+    .split__unten {
+      display: contents;
+    }
+    .split__linie--2,
+    .split__satz + .split__linie--2 {
+      grid-column: 3;
+      flex: none;
+      margin: 0 0 0 calc(var(--ring) + 0.6rem);
+    }
+    .split__satz {
+      grid-row: 2;
+      grid-column: 1 / -1;
+      justify-self: center;
+      max-width: var(--mitte-b);
+      margin-top: calc(var(--ring) + 0.9rem);
+    }
+    /* Blatt quer: linke Blatthälfte zeigt nach oben (obere Hälfte), rechte nach unten */
+    .split__blatt {
+      transform: rotate(90deg) translateY(5%);
+    }
+    .split__platte::before {
+      clip-path: inset(-2rem -2rem 50% -2rem);
+    }
+    .split__platte::after {
+      clip-path: inset(50% -2rem -2rem -2rem);
+    }
+  }
+
+  /* Weniger Bewegung: keine Vergrößerung, keine Pfeil-Verschiebung – nur Farbe und Licht */
+  @media (prefers-reduced-motion: reduce) {
+    .split__grund :global(.split__foto) {
+      transform: none;
+      transition: filter var(--dauer-split) var(--kurve);
+    }
+    .split__link :global(.icon) {
+      transform: none !important; /* gegen die Hover-Regeln oben */
+      transition: none;
+    }
+  }
+
+  @media print {
+    .split {
+      width: auto;
+      margin-inline: 0;
+    }
+    .split__mitte {
+      display: none;
+    }
+  }
+</style>
+
+<script>
+  /*
+   * GinkgoSplit: setzt data-aktiv="a" | "b" auf die Fläche.
+   * Vorrang: Maus (Zeigen) vor Tastaturfokus vor „in der Bildschirmmitte“ (nur Touch-Geräte).
+   * Ohne Skript übernimmt CSS (:has) Hover und Fokus.
+   */
+  type Seite = 'a' | 'b';
+
+  function starte(flaeche: HTMLElement) {
+    if (flaeche.hasAttribute('data-bereit')) return;
+    flaeche.setAttribute('data-bereit', '');
+    const haelften = Array.from(flaeche.querySelectorAll<HTMLElement>('[data-split-seite]'));
+    let maus: Seite | null = null;
+    let fokus: Seite | null = null;
+    let sicht: Seite | null = null;
+
+    const zeige = () => {
+      const seite = maus ?? fokus ?? sicht;
+      if (seite) flaeche.dataset.aktiv = seite;
+      else delete flaeche.dataset.aktiv;
+    };
+
+    for (const haelfte of haelften) {
+      const seite = haelfte.dataset.splitSeite as Seite;
+      haelfte.addEventListener('pointerenter', (e) => {
+        if (e.pointerType === 'touch') return;
+        maus = seite;
+        zeige();
+      });
+      haelfte.addEventListener('pointerleave', (e) => {
+        if (e.pointerType === 'touch' || maus !== seite) return;
+        maus = null;
+        zeige();
+      });
+      /* Antippen wählt die Hälfte (Tablet: beide stehen nebeneinander gleich im Bild) */
+      haelfte.addEventListener('pointerdown', (e) => {
+        if (e.pointerType !== 'touch') return;
+        sicht = seite;
+        zeige();
+      });
+      haelfte.addEventListener('focusin', () => {
+        fokus = seite;
+        zeige();
+      });
+      haelfte.addEventListener('focusout', (e) => {
+        if (haelfte.contains(e.relatedTarget as Node | null)) return;
+        if (fokus === seite) fokus = null;
+        zeige();
+      });
+    }
+
+    /* Touch: die Hälfte, die die Bildschirmmitte kreuzt, ist vorn (untereinander genau eine;
+       nebeneinander beide – dann bleibt es bei der angetippten bzw. bei keiner) */
+    const ohneHover = window.matchMedia('(hover: none)');
+    let mitteBeobachter: IntersectionObserver | null = null;
+    let sichtBeobachter: IntersectionObserver | null = null;
+    const inMitte = new Set<Seite>();
+
+    const beobachte = () => {
+      mitteBeobachter?.disconnect();
+      sichtBeobachter?.disconnect();
+      inMitte.clear();
+      if (!ohneHover.matches || !('IntersectionObserver' in window)) {
+        sicht = null;
+        zeige();
+        return;
+      }
+      mitteBeobachter = new IntersectionObserver(
+        (eintraege) => {
+          for (const eintrag of eintraege) {
+            const seite = (eintrag.target as HTMLElement).dataset.splitSeite as Seite;
+            if (eintrag.isIntersecting) inMitte.add(seite);
+            else inMitte.delete(seite);
+          }
+          if (inMitte.size === 1) {
+            sicht = [...inMitte][0];
+            zeige();
+          }
+        },
+        { rootMargin: '-48% 0px -48% 0px' },
+      );
+      haelften.forEach((h) => mitteBeobachter?.observe(h));
+      /* Fläche ganz aus dem Bild: zurück in den Ruhezustand */
+      sichtBeobachter = new IntersectionObserver((eintraege) => {
+        if (eintraege.some((e) => !e.isIntersecting)) {
+          sicht = null;
+          zeige();
+        }
+      });
+      sichtBeobachter.observe(flaeche);
+    };
+    beobachte();
+    ohneHover.addEventListener?.('change', beobachte);
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-split]').forEach(starte);
+</script>

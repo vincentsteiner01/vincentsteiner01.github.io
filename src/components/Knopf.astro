@@ -1,0 +1,79 @@
+---
+/**
+ * Knopf – Schaltfläche als Link (mit `href`) oder als Button (ohne `href`).
+ *
+ * Varianten: primaer (Petrol, gefüllt) · sekundaer (Kontur) · ruhig (nur Text)
+ * Größen:    normal (54 px hoch) · klein (46 px) · gross (60 px)
+ *
+ * <Knopf href="/kontakt/#termin" icon="kalender">Termin vereinbaren</Knopf>
+ * <Knopf href="/service/#anfrage" variante="sekundaer">Rezept anfragen</Knopf>
+ * <Knopf href="https://…" extern iconEnde="extern">Route planen</Knopf>
+ * <Knopf typ="submit" iconEnde="pfeil">Anfrage senden</Knopf>
+ *
+ * Weitere Attribute (id, data-…, aria-…) werden durchgereicht.
+ * Die Beschriftung läuft durch fest(): Telefonnummern und „E-Mail“ brechen nie um.
+ * Bis 360 px Breite darf die Beschriftung umbrechen; große Knöpfe verlieren dort
+ * ihr führendes Icon, damit „Anrufen: 040 50 47 50“ einzeilig bleibt.
+ */
+import Icon from './Icon.astro';
+import type { IconName } from '../lib/icons';
+import { festHtml } from '../lib/text';
+
+interface Props {
+  href?: string;
+  variante?: 'primaer' | 'sekundaer' | 'ruhig';
+  groesse?: 'normal' | 'klein' | 'gross';
+  /** Icon vor dem Text */
+  icon?: IconName;
+  /** Icon hinter dem Text (bewegt sich beim Überfahren leicht) */
+  iconEnde?: IconName;
+  /** Externer Link: öffnet in neuem Tab, mit Kennzeichnung für Screenreader */
+  extern?: boolean;
+  /** Nur für Buttons */
+  typ?: 'button' | 'submit' | 'reset';
+  /** Volle Breite */
+  breit?: boolean;
+  class?: string;
+  [attribut: string]: unknown;
+}
+
+const {
+  href,
+  variante = 'primaer',
+  groesse = 'normal',
+  icon,
+  iconEnde,
+  extern = false,
+  typ = 'button',
+  breit = false,
+  class: klasse,
+  ...rest
+} = Astro.props;
+
+const klassen = [
+  'knopf',
+  `knopf--${variante}`,
+  groesse !== 'normal' && `knopf--${groesse}`,
+  breit && 'knopf--breit',
+  klasse,
+];
+const ende = iconEnde ?? (extern ? 'extern' : undefined);
+const beschriftung = Astro.slots.has('default') ? festHtml(await Astro.slots.render('default')) : '';
+---
+
+{
+  href ? (
+    <a class:list={klassen} href={href} target={extern ? '_blank' : undefined} rel={extern ? 'noopener' : undefined} {...rest}>
+      {icon && <Icon name={icon} />}
+      <span set:html={beschriftung} />
+      {ende && <Icon name={ende} class="icon--ende" />}
+      {extern && <span class="nur-vorlesen"> (öffnet in neuem Tab)</span>}
+    </a>
+  ) : (
+    <button class:list={klassen} type={typ} {...rest}>
+      {icon && <Icon name={icon} />}
+      <span set:html={beschriftung} />
+      {ende && <Icon name={ende} class="icon--ende" />}
+    </button>
+  )
+}

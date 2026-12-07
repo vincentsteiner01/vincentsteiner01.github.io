@@ -1,0 +1,75 @@
+# Vorschau der Website auf GitHub Pages: https://vincentsteiner01.github.io/
+# Läuft bei jedem Push auf main (oder von Hand unter „Actions“). Nur für die Abstimmung mit der Praxis –
+# live geht die Website auf Strato (LIESMICH.md, „Livegang auf Strato“).
+#
+# Unterschiede zum Strato-Build:
+# - Canonical und Vorschaubild zeigen auf die Vorschau-Adresse (SITE_URL).
+# - Das Formular sendet nie (PUBLIC_OHNE_SERVER) und zeigt „Vorschau: Die Anfrage wurde nicht versendet.“
+# - Kein PHP und keine .htaccess (GitHub Pages kennt beides nicht), robots.txt sperrt alles.
+# - Bricht ab, wenn ENTWURF in src/data/praxis.ts aus ist: Die Vorschau darf nie indexierbar sein.
+
+name: Vorschau auf GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  bauen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Website bauen
+        run: npm run build
+        env:
+          SITE_URL: https://vincentsteiner01.github.io
+          PUBLIC_OHNE_SERVER: 'true'
+
+      - name: Build prüfen
+        run: node design/pruefe-build.mjs dist
+
+      - name: Nur im Entwurfsmodus veröffentlichen
+        run: |
+          if ! grep -q '<html[^>]*data-entwurf' dist/index.html; then
+            echo "::error::ENTWURF ist aus – die Vorschau wäre für Suchmaschinen sichtbar. Abbruch."
+            exit 1
+          fi
+
+      - name: Für GitHub Pages anpassen
+        run: |
+          rm -rf dist/api dist/.htaccess
+          printf 'User-agent: *\nDisallow: /\n' > dist/robots.txt
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  veroeffentlichen:
+    needs: bauen
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

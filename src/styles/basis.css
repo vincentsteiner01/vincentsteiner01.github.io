@@ -1,0 +1,815 @@
+/* =====================================================================
+   Basis: Reset, Grundtypografie, Hilfsklassen für Layout und Text,
+   Fließtext-Stil „.prosa“ für Markdown-Seiten.
+   ===================================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-padding-top: calc(var(--kopf-h) + 1rem);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html.sanft {
+    scroll-behavior: smooth;
+  }
+}
+
+body {
+  margin: 0;
+  background-color: var(--grund);
+  color: var(--text);
+  font-family: var(--schrift-sans);
+  font-size: var(--fs-text);
+  line-height: var(--zh-text);
+  font-kerning: normal;
+  font-variant-numeric: proportional-nums lining-nums;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  overflow-x: clip;
+  overflow-wrap: break-word;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+p,
+ul,
+ol,
+dl,
+dd,
+figure,
+blockquote,
+table,
+fieldset,
+legend {
+  margin: 0;
+  padding: 0;
+}
+fieldset {
+  border: 0;
+  min-inline-size: 0;
+}
+ul,
+ol {
+  list-style: none;
+}
+img,
+svg,
+video {
+  display: block;
+  max-width: 100%;
+}
+img {
+  height: auto;
+}
+address {
+  font-style: normal;
+}
+abbr[title] {
+  text-decoration: none;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+}
+[hidden] {
+  display: none !important;
+}
+
+a {
+  color: inherit;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+  transition:
+    color var(--dauer) var(--kurve),
+    text-decoration-color var(--dauer) var(--kurve);
+}
+
+:focus-visible {
+  outline: 3px solid var(--fokus);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+::selection {
+  background: var(--tuerkis-200);
+  color: var(--blau-900);
+}
+
+/* ---------------------------------------------------------------------
+   Überschriften: weiche Serif, leicht, Kursive nur als Betonung
+   --------------------------------------------------------------------- */
+h1,
+h2,
+h3,
+h4,
+.titel-display,
+.titel-1,
+.titel-2,
+.titel-3,
+.titel-4,
+.serif {
+  font-family: var(--schrift-serif);
+  font-optical-sizing: auto;
+  font-weight: 380;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+  /* Keine automatische Trennung: zusammen mit text-wrap: balance trennt der Browser sonst
+     auch Wörter, die ungetrennt passen („Selbstzah-lerleistungen“). Weiche Trennstellen (&shy;,
+     titelText() aus src/lib/text.ts) wirken weiter; break-word ist nur die Notbremse bei 320 px. */
+  hyphens: manual;
+  overflow-wrap: break-word;
+  /* als Raster- oder Flex-Kind nie breiter als die Spalte (sonst ragt ein langes Wort hinaus) */
+  min-width: 0;
+}
+/* Schmal: Notbremse auch für die Mindestbreite – ein überlanges Wort ragt nie aus dem Bild
+   (seite.ts ersetzt den harten Umbruch dann durch eine Trennung, siehe .trennt) */
+@media (max-width: 30em) {
+  h1,
+  h2,
+  h3,
+  h4,
+  .titel-display,
+  .titel-1,
+  .titel-2,
+  .titel-3,
+  .titel-4 {
+    overflow-wrap: anywhere;
+  }
+}
+/* Enthält eine Überschrift ein Wort, das allein nicht in die Zeile passt und keine weiche
+   Trennstelle hat, setzt seite.ts die Klasse „trennt“: Nur dann trennt der Browser selbst. */
+.trennt {
+  hyphens: auto !important; /* Zustand aus seite.ts – gilt auch gegen Baustein-Stile */
+  hyphenate-limit-chars: 10 4 4;
+}
+/* Mit Skript gelten auch die weichen Trennstellen (titelText) erst, wenn ein Wort ohne sie nicht in
+   die Zeile passt – seite.ts setzt dann „trennbar“. Sonst nutzt text-wrap: balance sie ohne Not
+   („Vorsorge-/untersuchungen“, „Naturheil-/verfahren“). Ohne Skript bleibt es bei hyphens: manual. */
+html.js :is(h1, h2, h3, h4, .titel-display, .titel-1, .titel-2, .titel-3, .titel-4, .akkordeon__frage):not(.trennbar, .trennt) {
+  hyphens: none;
+}
+.titel-display {
+  font-size: var(--fs-display);
+  line-height: 1.03;
+  letter-spacing: -0.024em;
+  font-weight: 360;
+}
+h1,
+.titel-1 {
+  font-size: var(--fs-h1);
+  line-height: 1.06;
+  letter-spacing: -0.022em;
+  font-weight: 360;
+}
+h2,
+.titel-2 {
+  font-size: var(--fs-h2);
+  line-height: 1.1;
+  letter-spacing: -0.018em;
+}
+h3,
+.titel-3 {
+  font-size: var(--fs-h3);
+  line-height: 1.18;
+  font-weight: 400;
+}
+h4,
+.titel-4 {
+  font-size: var(--fs-h4);
+  line-height: 1.25;
+  font-weight: 420;
+  letter-spacing: -0.005em;
+}
+h1 em,
+h2 em,
+h3 em,
+.titel-display em,
+.titel-1 em,
+.titel-2 em,
+.titel-3 em {
+  font-style: italic;
+  font-weight: 340;
+  color: var(--akzent);
+}
+
+/* ---------------------------------------------------------------------
+   Text-Hilfsklassen
+   --------------------------------------------------------------------- */
+.vorspann {
+  font-size: var(--fs-vorspann);
+  line-height: 1.55;
+  color: var(--text-weich);
+  max-width: 36em;
+  text-wrap: pretty;
+}
+/* Raster statt Flex: Die Textspalte darf schmaler werden als ihr längstes Wort –
+   lange Versalwörter laufen bei 320 px nicht mehr über den Rand. */
+/* ---------- Darstellungsschalter (src/data/praxis.ts) ----------
+   Basis.astro setzt die Klassen am <html>. Ausgeblendet wird für alle gleich – zurückholen
+   heißt: Schalter auf true. */
+.ohne-dachzeilen .dachzeile {
+  display: none !important;
+}
+.ohne-dachzeilen .dachzeile + :is(h1, h2, h3) {
+  margin-top: 0;
+}
+.ohne-bildmarken :is(.foto__marke, .karussell__marke, .kachel__marke, .polaroid__marke, .split__symbol, .arzt__marke) {
+  display: none !important;
+}
+.ohne-brotkrumen .brotkrumen {
+  display: none !important;
+}
+/* Ohne Brotkrumen beginnt der Seitenkopf direkt mit dem Titel: oben so viel Luft wie unten
+   (vorher füllten Brotkrumen und Abstand diesen Raum). html-Präfix, damit die Regel die
+   Grundwerte aus SeitenKopf.astro sicher überstimmt. */
+html.ohne-brotkrumen .seitenkopf {
+  padding-top: clamp(2.5rem, 5.5vw, 4.5rem);
+}
+.ohne-pruefhinweise mark.offen {
+  display: none !important;
+}
+
+.dachzeile {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 0.85rem;
+  font-family: var(--schrift-sans);
+  font-size: var(--fs-label);
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--akzent);
+}
+.dachzeile::before {
+  content: '';
+  flex: none;
+  width: 2.25rem;
+  height: 1px;
+  background: currentColor;
+}
+.dachzeile--ohne-strich {
+  grid-template-columns: minmax(0, 1fr);
+}
+.dachzeile--ohne-strich::before {
+  display: none;
+}
+@media (max-width: 23.75em) {
+  .dachzeile {
+    column-gap: 0.6rem;
+    hyphens: auto;
+    hyphenate-limit-chars: 10 4 4;
+  }
+  .dachzeile::before {
+    width: 1.25rem;
+  }
+}
+.etikett {
+  font-family: var(--schrift-sans);
+  font-size: var(--fs-label);
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--text-weich);
+}
+.klein {
+  font-size: var(--fs-klein);
+}
+.mini {
+  font-size: var(--fs-mini);
+  line-height: 1.5;
+}
+.weich {
+  color: var(--text-weich);
+}
+.kursiv-serif {
+  font-family: var(--schrift-serif);
+  font-style: italic;
+  font-weight: 380;
+}
+.ziffern {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.nicht-umbrechen,
+.zeit {
+  white-space: nowrap;
+}
+.zeit {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.mitte {
+  text-align: center;
+}
+
+.nur-vorlesen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.sprunglink {
+  position: fixed;
+  left: 1rem;
+  top: 1rem;
+  z-index: 200;
+  padding: 0.8rem 1.3rem;
+  border-radius: var(--r-pille);
+  background: var(--blau-900);
+  color: var(--sand-50);
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-250%);
+}
+.sprunglink:focus {
+  transform: none;
+  outline: 3px solid var(--petrol-700);
+  outline-offset: 3px;
+}
+
+/* Textlink mit Pfeil */
+.textlink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  font-weight: 600;
+  color: var(--akzent);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 0.3em;
+}
+.textlink:hover {
+  color: var(--akzent-stark);
+  text-decoration-color: currentColor;
+}
+.textlink .icon {
+  transition: transform var(--dauer) var(--kurve);
+}
+.textlink:hover .icon {
+  transform: translateX(3px);
+}
+
+/* Link im Fließtext */
+.link,
+.prosa a {
+  color: var(--akzent);
+  font-weight: 550;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+}
+.link:hover,
+.prosa a:hover {
+  color: var(--akzent-stark);
+  text-decoration-color: currentColor;
+}
+
+/* ---------------------------------------------------------------------
+   Layout-Hilfsklassen
+   --------------------------------------------------------------------- */
+.huelle {
+  width: min(100% - 2 * var(--rand), var(--breite));
+  margin-inline: auto;
+}
+.huelle--schmal {
+  width: min(100% - 2 * var(--rand), var(--breite-schmal));
+}
+.huelle--text {
+  width: min(100% - 2 * var(--rand), var(--breite-text));
+}
+
+/* senkrechter Rhythmus: Kinder mit gleichem Abstand stapeln */
+.stapel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--stapel, 1.5rem);
+}
+.stapel > * {
+  max-width: 100%;
+}
+.stapel--eng {
+  --stapel: 0.75rem;
+}
+.stapel--weit {
+  --stapel: 2.5rem;
+}
+.stapel--gestreckt {
+  align-items: stretch;
+}
+
+/* Elemente nebeneinander, brechen bei Bedarf um */
+.reihe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--reihe, 0.75rem 1rem);
+}
+
+.raster-2,
+.raster-3,
+.raster-4 {
+  display: grid;
+  gap: var(--spalt);
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 720px) {
+  .raster-2,
+  .raster-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 860px) {
+  .raster-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1100px) {
+  .raster-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Inhalt links, Seitenleiste (z. B. Faktenliste) rechts */
+.mit-seitenleiste {
+  display: grid;
+  gap: clamp(2rem, 5vw, 4.5rem);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+@media (min-width: 960px) {
+  .mit-seitenleiste {
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
+  }
+  .mit-seitenleiste > .seitenleiste {
+    position: sticky;
+    top: calc(var(--kopf-h) + 1.5rem);
+  }
+}
+
+/* zwei gleichwertige Hälften: Text links, Inhalt rechts */
+.haelften {
+  display: grid;
+  gap: clamp(2rem, 5vw, 4.5rem);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+@media (min-width: 900px) {
+  .haelften {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  }
+  .haelften--gleich {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.trenner {
+  border: 0;
+  border-top: 1px solid var(--linie);
+  margin: 0;
+}
+
+/* ---------------------------------------------------------------------
+   Listen
+   --------------------------------------------------------------------- */
+.strich-liste,
+.haken-liste {
+  display: grid;
+  gap: 0.45rem;
+}
+.strich-liste > li,
+.haken-liste > li {
+  position: relative;
+  padding-left: 1.7rem;
+  line-height: 1.5;
+}
+/* Strich in ganzen Pixeln: 1,5 px wurden je nach Lage im Pixelraster mal 1, mal 2 px kräftig
+   gezeichnet. 2 px mit etwas weniger Deckkraft wirken überall gleich. */
+.strich-liste > li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: calc(0.75em - 1px);
+  width: 0.85rem;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--akzent);
+  opacity: 0.62;
+}
+.haken-liste > li::before {
+  content: '';
+  position: absolute;
+  left: 0.1rem;
+  top: 0.36em;
+  width: 0.5rem;
+  height: 0.85rem;
+  border: solid var(--akzent);
+  border-width: 0 2px 2px 0;
+  transform: rotate(40deg);
+  transform-origin: center;
+}
+.nummern-liste {
+  display: grid;
+  gap: 1rem;
+  counter-reset: schritt;
+}
+.nummern-liste > li {
+  position: relative;
+  padding-left: 3rem;
+  counter-increment: schritt;
+  min-height: 2.25rem;
+}
+.nummern-liste > li::before {
+  content: counter(schritt);
+  position: absolute;
+  left: 0;
+  top: -0.05rem;
+  display: grid;
+  place-items: center;
+  width: 2.125rem;
+  height: 2.125rem;
+  border-radius: 50%;
+  background: var(--tuerkis-100);
+  color: var(--petrol-800);
+  font-weight: 650;
+  font-size: 1rem;
+  font-variant-numeric: lining-nums;
+}
+
+/* Faktenliste: Begriff links, Wert rechts, feine Linien.
+   Die Begriffsspalte ist mindestens so breit wie ihr längstes Wort (nie mitten im Wort
+   getrennt); in schmalen Flächen (Container unter 26rem) stehen Begriff und Wert untereinander. */
+.faktenliste {
+  container: faktenliste / inline-size;
+  border-top: 1px solid var(--text);
+}
+.faktenliste > div {
+  display: grid;
+  grid-template-columns: minmax(auto, 0.42fr) minmax(0, 1fr);
+  column-gap: 1.5rem;
+  align-items: baseline;
+  padding-block: 0.95rem;
+  border-bottom: 1px solid var(--linie);
+}
+/* Mindestbreite der Begriffsspalte: das längste Wort (automatische Untergrenze min-content), aber
+   nie unter 7.5rem. Ein min-width würde die automatische Untergrenze ersetzen – die Spalte würde
+   dann schmaler als „Zusatzbezeichnung“. Deshalb trägt ein unsichtbarer Block die 7.5rem bei. */
+.faktenliste > div > dt::after {
+  content: '';
+  display: block;
+  width: 7.5rem;
+  max-width: 100%;
+  height: 0;
+}
+.faktenliste > div > dt {
+  font-size: var(--fs-label);
+  font-weight: 650;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--text-weich);
+  hyphens: manual;
+  overflow-wrap: normal;
+}
+.faktenliste > div > dd {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+/* Alle Zeilen teilen sich dieselbe Begriffsspalte (so breit wie das längste Wort) */
+@supports (grid-template-columns: subgrid) {
+  .faktenliste {
+    display: grid;
+    grid-template-columns: minmax(auto, 0.42fr) minmax(0, 1fr);
+    column-gap: 1.5rem;
+  }
+  .faktenliste > div {
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+}
+@media (max-width: 480px) {
+  .faktenliste > div {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0.15rem;
+  }
+}
+@container faktenliste (max-width: 26rem) {
+  .faktenliste > div {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0.15rem;
+  }
+  .faktenliste > div > dt {
+    overflow-wrap: break-word;
+  }
+}
+
+/* ---------------------------------------------------------------------
+   Prosa: Fließtext für Markdown-Seiten (Impressum, Datenschutz …)
+   --------------------------------------------------------------------- */
+/* Zeilenlänge 37rem: mit Figtree 18 px rund 65–75 Zeichen. Automatische Trennung nur
+   unterhalb der Tablet-Breite; Links trennen nie, lange Adressen dürfen aber umbrechen. */
+.prosa {
+  max-width: 37rem;
+  hyphens: auto;
+  hyphenate-limit-chars: 8 4 4;
+}
+@media (min-width: 48em) {
+  .prosa {
+    hyphens: manual;
+  }
+}
+.prosa a {
+  hyphens: manual;
+  overflow-wrap: anywhere;
+}
+.prosa a[href^='tel:'] {
+  white-space: nowrap;
+}
+.prosa > * + * {
+  margin-top: 1.1em;
+}
+.prosa h2 {
+  font-size: var(--fs-h3);
+  line-height: 1.18;
+  font-weight: 400;
+  margin-top: 2.4em;
+  padding-top: 1.1em;
+  border-top: 1px solid var(--linie);
+}
+.prosa > h2:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.prosa h3 {
+  font-size: var(--fs-h4);
+  line-height: 1.25;
+  font-weight: 420;
+  margin-top: 1.9em;
+}
+.prosa h4 {
+  font-family: var(--schrift-sans);
+  font-size: var(--fs-text);
+  font-weight: 650;
+  letter-spacing: 0;
+  margin-top: 1.6em;
+}
+.prosa h2 + *,
+.prosa h3 + *,
+.prosa h4 + * {
+  margin-top: 0.6em;
+}
+.prosa p,
+.prosa li {
+  text-wrap: pretty;
+}
+.prosa strong {
+  font-weight: 650;
+}
+.prosa ul,
+.prosa ol {
+  display: grid;
+  gap: 0.45em;
+  padding-left: 0;
+}
+.prosa ul > li {
+  position: relative;
+  padding-left: 1.7rem;
+}
+.prosa ul > li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: calc(0.78em - 1px);
+  width: 0.85rem;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--akzent);
+  opacity: 0.62;
+}
+.prosa ol {
+  counter-reset: prosa;
+}
+.prosa ol > li {
+  position: relative;
+  padding-left: 2.2rem;
+  counter-increment: prosa;
+}
+.prosa ol > li::before {
+  content: counter(prosa) '.';
+  position: absolute;
+  left: 0;
+  top: 0;
+  min-width: 1.6rem;
+  font-weight: 650;
+  color: var(--akzent);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.prosa li > ul,
+.prosa li > ol {
+  margin-top: 0.45em;
+}
+.prosa hr {
+  border: 0;
+  border-top: 1px solid var(--linie);
+  margin-block: 2.4em;
+}
+.prosa blockquote {
+  padding: 0.2em 0 0.2em 1.4rem;
+  border-left: 2px solid var(--akzent);
+  color: var(--text-weich);
+}
+.prosa table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-klein);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.prosa th,
+.prosa td {
+  padding: 0.7rem 1rem 0.7rem 0;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--linie);
+}
+.prosa thead th {
+  font-size: var(--fs-label);
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-weich);
+  border-bottom-color: var(--text);
+}
+.prosa code {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.9em;
+  padding: 0.1em 0.35em;
+  border-radius: 5px;
+  background: var(--sand-200);
+}
+/* Offene Stelle im Text (==OFFEN: …==) – dieselbe Sprache wie der Baustein „Pruefen“ */
+mark,
+.prosa mark {
+  padding: 0.08em 0.35em;
+  border-radius: 6px;
+  border-bottom: 1.5px dotted var(--ocker);
+  background: var(--ocker-grund);
+  color: inherit;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+/* ---------------------------------------------------------------------
+   Bewegung: Einblenden beim Scrollen (nur als Zugabe, siehe seite.ts)
+   --------------------------------------------------------------------- */
+@media (prefers-reduced-motion: no-preference) {
+  [data-einblenden].wartet {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+  [data-einblenden].kommt {
+    transition:
+      opacity 300ms var(--kurve),
+      transform 300ms var(--kurve);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  body {
+    background: #fff;
+  }
+  .kopfzeile,
+  .aktionsleiste,
+  .sprunglink {
+    display: none !important;
+  }
+}

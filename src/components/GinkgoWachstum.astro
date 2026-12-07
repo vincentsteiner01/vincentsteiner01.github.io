@@ -1,0 +1,566 @@
+---
+/**
+ * GinkgoWachstum – Ginkgo-Zeichnung, die beim Scrollen wächst. Rein dekorativ (aria-hidden).
+ *
+ *   variante blatt  Großes Blatt als Linienzeichnung: erst der Stiel, dann der Umriss (beide
+ *                   Ränder vom Blattgrund aus bis zur Kerbe), dann fächern die Adern auf, zuletzt
+ *                   blendet die zarte zweifarbige Fläche ein (links Dunkelblau, rechts Türkis).
+ *                   Für eine Seitenspalte neben Text, rund 18–26rem breit.
+ *   variante stiel  Feiner senkrechter Trieb am Rand eines Abschnitts, der beim Scrollen nach
+ *                   unten wächst; an einigen Stellen entfalten sich kleine Blätter. Erst ab 1024 px.
+ *
+ * <GinkgoWachstum sticky />                                   Blatt, klebt in seiner Spalte
+ * <GinkgoWachstum variante="stiel" seite="links">             Trieb links neben dem Inhalt
+ *   <Leistungsliste bereiche={bereiche} />
+ * </GinkgoWachstum>
+ * <GinkgoWachstum variante="stiel" blaetter={4} />            ohne Inhalt: legt sich an den Rand des
+ *                                                             nächsten positionierten Elternelements
+ *
+ * Fortschritt: eine Zahl --gw-p (0 … 1). Mit CSS-Scroll-Animationen (animation-timeline: view())
+ * treibt der Browser sie selbst; sonst (Safari bis 25, Firefox) übernimmt das Skript unten
+ * (IntersectionObserver + requestAnimationFrame, passive Listener). Alle Teile leiten ihren
+ * Zustand per calc() aus --gw-p ab – beide Wege zeichnen also gleich.
+ * Ohne JavaScript, bei „Bewegung reduzieren“ und im Druck steht die Zeichnung fertig da.
+ * Ersatzweg zum Testen erzwingen: Adresse mit ?wachstum=js aufrufen.
+ *
+ * Variante blatt mit `sticky`: Der Baustein füllt die Höhe seiner Spalte (Rasterzelle mit
+ * align-self: stretch) – das Blatt klebt darin unter der Kopfzeile und wächst, während die
+ * Spalte durchs Bild läuft. Ohne hohe Spalte wächst es, solange es selbst im Bild ist.
+ *
+ * Stellschrauben (CSS-Variablen am Baustein oder darüber):
+ *   --gw-breite   blatt: größte Breite (Standard 26rem; sonst so breit wie die Spalte)
+ *   --gw-oben     blatt: Abstand beim Kleben (Standard Kopfzeile + 2rem)
+ *   --gw-abstand  stiel: Abstand des Triebs vom Inhalt (Standard halber Seitenrand)
+ */
+import { blatt, blattViewBox, markeViewBox } from '../lib/ginkgo';
+
+interface Props {
+  variante?: 'blatt' | 'stiel';
+  /** blatt: klebt in seiner Spalte (die Spalte muss dafür höher sein als das Blatt) */
+  sticky?: boolean;
+  /** stiel: Anzahl der kleinen Blätter (0–8, Standard 3) */
+  blaetter?: number;
+  /** stiel: Seite, an der der Trieb wächst */
+  seite?: 'links' | 'rechts';
+  class?: string;
+}
+const { variante = 'blatt', sticky = false, blaetter = 3, seite = 'links', class: klasse } = Astro.props;
+
+const r3 = (x: number) => Math.round(x * 1000) / 1000;
+const r1 = (x: number) => Math.round(x * 10) / 10;
+
+/* =====================================================================
+   Variante blatt – Zeitplan über den Fortschritt p (Start, Dauer)
+   ===================================================================== */
+const PHASE = {
+  stiel: [0, 0.16],
+  umriss: [0.12, 0.44],
+  adern: [0.42, 0.46],
+} as const;
+
+/* Adern einzeln, damit sie nacheinander wachsen: Jede Ader beginnt, wenn die „Wachstumsfront“
+   ihren Ansatz erreicht (kurze Seitenadern setzen weiter außen an). Äußere Adern folgen etwas
+   später – so öffnet sich das Blatt wie ein Fächer von der Mitte zu den Rändern. */
+const VERZUG = 0.3;
+const SPREIZUNG = 75;
+const adern = variante === 'blatt'
+  ? blatt.adern
+      .split('M')
+      .filter(Boolean)
+      .map((teil) => {
+        const z = (teil.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+        const [x0, y0, x1, y1] = [z[0], z[1], z[z.length - 2], z[z.length - 1]];
+        const t0 = Math.min(0.95, Math.hypot(x0, y0) / Math.max(1, Math.hypot(x1, y1)));
+        const winkel = (Math.abs(Math.atan2(x1, -y1)) * 180) / Math.PI;
+        const verzug = VERZUG * Math.min(1, winkel / SPREIZUNG);
+        const [start, dauer] = PHASE.adern;
+        return {
+          d: `M${teil}`,
+          a: r3(start + (dauer * (t0 + verzug)) / (1 + VERZUG)),
+          dauer: r3((dauer * (1 - t0)) / (1 + VERZUG)),
+        };
+      })
+  : [];
+/* Umriss als zwei offene Linien: links vom Blattgrund hinauf zur Kerbe; rechts liegt die Linie
+   andersherum (Kerbe → Blattgrund) und wird deshalb vom Ende her gezeichnet. */
+const umrissLinks = blatt.haelfteA.replace(/Z$/, '');
+const umrissRechts = blatt.haelfteB.replace(/Z$/, '');
+const zeit = (phase: readonly [number, number]) => `--a:${phase[0]};--d:${phase[1]}`;
+
+/* =====================================================================
+   Variante stiel – sanft geschwungener Trieb (viewBox 24 × 1000, gestreckt)
+   ===================================================================== */
+const TRIEB_B = 24;
+const TRIEB_H = 1000;
+const schwung = (f: number) =>
+  TRIEB_B / 2 + 2.4 * Math.sin(2 * Math.PI * f * 1.3 + 0.7) + 1.1 * Math.sin(2 * Math.PI * f * 3.2 + 2.1);
+
+/** glatte Linie durch Punkte (Catmull-Rom als kubische Bézier-Segmente) */
+function glatt(pkt: [number, number][]) {
+  let d = `M${r1(pkt[0][0])} ${r1(pkt[0][1])}`;
+  for (let i = 0; i < pkt.length - 1; i++) {
+    const p0 = pkt[i - 1] ?? pkt[i];
+    const p1 = pkt[i];
+    const p2 = pkt[i + 1];
+    const p3 = pkt[i + 2] ?? p2;
+    d += `C${r1(p1[0] + (p2[0] - p0[0]) / 6)} ${r1(p1[1] + (p2[1] - p0[1]) / 6)} ${r1(p2[0] - (p3[0] - p1[0]) / 6)} ${r1(p2[1] - (p3[1] - p1[1]) / 6)} ${r1(p2[0])} ${r1(p2[1])}`;
+  }
+  return d;
+}
+const trieb = glatt(Array.from({ length: 21 }, (_, i) => [schwung(i / 20), (i / 20) * TRIEB_H] as [number, number]));
+
+/* Blätter: gleichmäßig verteilt, leicht unregelmäßig, abwechselnd nach außen und innen.
+   Jedes Blatt entfaltet sich, sobald die Spitze des Triebs es erreicht (Fenster --w). */
+const hatInhalt = Astro.slots.has('default');
+const anzahl = variante === 'stiel' ? Math.max(0, Math.min(8, Math.round(blaetter))) : 0;
+const aussen = seite === 'links' ? -1 : 1;
+const zweige = Array.from({ length: anzahl }, (_, i) => {
+  const f = Math.min(0.9, 0.1 + (0.8 * (i + 0.5)) / anzahl + 0.025 * Math.sin(i * 2.4 + 1));
+  return {
+    f: r3(f),
+    x: r1(schwung(f)),
+    w: r3(Math.min(0.12, (1 - f) * 0.8)),
+    r: i % 2 === 0 ? aussen : -aussen,
+  };
+});
+---
+
+{
+  variante === 'blatt' ? (
+    <div
+      class:list={['gw', 'gw--blatt', sticky && 'gw--sticky', klasse]}
+      data-gw="blatt"
+      aria-hidden="true"
+    >
+      <div class="gw__buehne">
+        <svg class="gw__blatt" viewBox={blattViewBox} focusable="false">
+          <g class="gw__flaeche">
+            <path class="gw__haelfte gw__haelfte--a" d={blatt.haelfteA} />
+            <path class="gw__haelfte gw__haelfte--b" d={blatt.haelfteB} />
+          </g>
+          <g class="gw__adern">
+            {adern.map((a) => (
+              <path class="gw__strich gw__ader" d={a.d} pathLength="1" style={`--a:${a.a};--d:${a.dauer}`} />
+            ))}
+          </g>
+          <path class="gw__strich gw__umriss" d={umrissLinks} pathLength="1" style={zeit(PHASE.umriss)} />
+          <path class="gw__strich gw__strich--zurueck gw__umriss" d={umrissRechts} pathLength="1" style={zeit(PHASE.umriss)} />
+          <path class="gw__strich gw__strich--zurueck gw__stiel" d={blatt.stiel} pathLength="1" style={zeit(PHASE.stiel)} />
+        </svg>
+      </div>
+    </div>
+  ) : (
+    <div class:list={['gw-rahmen', hatInhalt ? 'gw-rahmen--inhalt' : 'gw-rahmen--leer', klasse]}>
+      <slot />
+      <div class:list={['gw', 'gw--stiel', `gw--${seite}`]} data-gw="stiel" aria-hidden="true">
+        <svg class="gw__ranke" viewBox={`0 0 ${TRIEB_B} ${TRIEB_H}`} preserveAspectRatio="none" focusable="false">
+          <path class="gw__trieb" d={trieb} />
+        </svg>
+        {zweige.map((z) => (
+          <svg class="gw__zweig" viewBox={markeViewBox} focusable="false" style={`--f:${z.f};--x:${z.x};--w:${z.w};--r:${z.r}`}>
+            <use href="#ginkgo-marke" x="-205" y="-214" width="410" height="330" />
+          </svg>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+<style>
+  /* Fortschritt 0 … 1 – registriert, damit die Scroll-Animation ihn stufenlos verändern kann */
+  @property --gw-p {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 1;
+  }
+  @keyframes gw-wachsen {
+    from {
+      --gw-p: 0;
+    }
+    to {
+      --gw-p: 1;
+    }
+  }
+
+  .gw {
+    --gw-p: 1;
+    pointer-events: none;
+    user-select: none;
+  }
+  /* Ersatzweg (Browser ohne Scroll-Animationen, mit Skript): leer beginnen, das Skript setzt
+     den Stand sofort – so blitzt die fertige Zeichnung beim Laden nicht kurz auf. */
+  @supports not (animation-timeline: view()) {
+    :global(html.js) .gw {
+      --gw-p: 0;
+    }
+  }
+
+  /* =====================================================================
+     Variante blatt
+     ===================================================================== */
+  .gw--blatt {
+    --gw-breite: 26rem;
+    --gw-oben: calc(var(--kopf-h) + 2rem);
+    --gw-linie: var(--petrol-600);
+    --gw-ader: color-mix(in srgb, var(--tuerkis-500) 70%, transparent);
+    --gw-flaeche-a: color-mix(in srgb, var(--blau-900) 11%, transparent);
+    --gw-flaeche-b: color-mix(in srgb, var(--tuerkis-400) 24%, transparent);
+    container-type: inline-size;
+    view-timeline: --gw-zeit block;
+    width: 100%;
+  }
+  .gw__buehne {
+    /* Breite des Blatts – daraus folgt seine Höhe (Seitenverhältnis 420 : 352) */
+    --gw-b: min(100cqi, var(--gw-breite));
+    --gw-h: calc(var(--gw-b) * 0.838);
+    width: var(--gw-b);
+    margin-inline: auto;
+  }
+  .gw__blatt {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 420 / 352;
+    overflow: visible;
+  }
+  /* Kleben nur, wenn das Blatt bequem ins Fenster passt. Dann füllt der Baustein seine Spalte
+     (Rasterzelle mit align-self: stretch) und misst den Fortschritt an ihr. */
+  @media (min-height: 34rem) {
+    .gw--sticky {
+      height: 100%;
+    }
+    .gw--sticky .gw__buehne {
+      position: sticky;
+      top: var(--gw-oben);
+    }
+  }
+
+  /* Linien: pathLength = 1. Strichmuster „1 lang, 3 Lücke“: Bei --gw-t = 0 liegt die ganze
+     Linie in der Lücke (ohne Punkt der runden Kappe), bei 1 ganz im Strich. */
+  .gw__strich {
+    --gw-t: clamp(0, (var(--gw-p, 1) - var(--a)) / var(--d), 1);
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 1 3;
+    stroke-dashoffset: calc(1.01 * (1 - var(--gw-t)));
+  }
+  .gw__strich--zurueck {
+    stroke-dashoffset: calc(-1.01 * (1 - var(--gw-t)));
+  }
+  /* Strichstärken in Einheiten der Zeichnung (420 breit): bei 22rem ≈ 1.3 / 0.8 / 2 px.
+     Bewusst ohne vector-effect: non-scaling-stroke – damit stimmen die Strichmuster (pathLength) nicht mehr. */
+  .gw__umriss {
+    stroke: var(--gw-linie);
+    stroke-width: 1.55;
+  }
+  .gw__stiel {
+    stroke: var(--gw-linie);
+    stroke-width: 2.4;
+  }
+  .gw__ader {
+    stroke: var(--gw-ader);
+    stroke-width: 0.95;
+  }
+  /* kleineres Blatt: Linien etwas kräftiger, damit sie nicht zu dünn werden */
+  @container (max-width: 20rem) {
+    .gw__umriss {
+      stroke-width: 1.8;
+    }
+    .gw__stiel {
+      stroke-width: 2.8;
+    }
+    .gw__ader {
+      stroke-width: 1.1;
+    }
+  }
+  @container (max-width: 15rem) {
+    .gw__umriss {
+      stroke-width: 2.1;
+    }
+    .gw__stiel {
+      stroke-width: 3.2;
+    }
+    .gw__ader {
+      stroke-width: 1.25;
+    }
+  }
+  /* zweifarbige Fläche zum Schluss */
+  .gw__flaeche {
+    opacity: clamp(0, (var(--gw-p, 1) - 0.8) / 0.2, 1);
+  }
+  .gw__haelfte--a {
+    fill: var(--gw-flaeche-a);
+  }
+  .gw__haelfte--b {
+    fill: var(--gw-flaeche-b);
+  }
+  :global(.auf-dunkel) .gw--blatt {
+    --gw-linie: var(--tuerkis-300);
+    --gw-ader: color-mix(in srgb, var(--tuerkis-400) 75%, transparent);
+    --gw-flaeche-a: color-mix(in srgb, var(--sand-100) 10%, transparent);
+    --gw-flaeche-b: color-mix(in srgb, var(--tuerkis-300) 20%, transparent);
+  }
+
+  /* =====================================================================
+     Variante stiel
+     ===================================================================== */
+  /* Mit Inhalt: Der Rahmen umschließt ihn und trägt den Trieb. Ohne Inhalt tritt er zurück
+     (display: contents) – der Trieb legt sich an das nächste positionierte Elternelement. */
+  .gw-rahmen--inhalt {
+    position: relative;
+  }
+  .gw-rahmen--leer {
+    display: contents;
+  }
+  .gw--stiel {
+    --gw-abstand: calc(var(--rand) / 2);
+    --gw-trieb: color-mix(in srgb, var(--petrol-600) 40%, transparent);
+    --gw-blatt: clamp(1.05rem, var(--gw-abstand) * 0.8, 1.75rem);
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    /* Die Fläche reicht vom Inhalt bis zum doppelten Abstand – genau um den Trieb herum.
+       Was darüber hinausginge, wird abgeschnitten (nie waagerechtes Scrollen). */
+    width: calc(2 * var(--gw-abstand));
+    overflow: clip;
+    contain: paint;
+  }
+  .gw--links {
+    left: calc(-2 * var(--gw-abstand));
+  }
+  .gw--rechts {
+    right: calc(-2 * var(--gw-abstand));
+  }
+  .gw__ranke {
+    position: absolute;
+    top: 0;
+    left: calc(50% - 12px);
+    width: 24px;
+    height: 100%;
+    overflow: visible;
+    /* weich auslaufende Spitze, die mit dem Fortschritt nach unten wandert */
+    --gw-kante: calc(var(--gw-p, 1) * (100% + 5rem));
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(var(--gw-kante) - 5rem), transparent var(--gw-kante));
+    mask-image: linear-gradient(to bottom, #000 calc(var(--gw-kante) - 5rem), transparent var(--gw-kante));
+  }
+  .gw__trieb {
+    fill: none;
+    stroke: var(--gw-trieb);
+    stroke-width: 1.25px;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+  }
+  /* Blatt: Drehpunkt ist das Ende des Blattstiels (45.6 % / 95.2 % der Marke) – er sitzt am Trieb */
+  .gw__zweig {
+    --u: clamp(0, (var(--gw-p, 1) - var(--f)) / var(--w), 1);
+    --ue: calc(var(--u) * var(--u) * (3 - 2 * var(--u)));
+    --marke-a: color-mix(in srgb, var(--tuerkis-500) 58%, transparent);
+    --marke-b: color-mix(in srgb, var(--tuerkis-300) 85%, transparent);
+    --marke-stiel: var(--gw-trieb);
+    position: absolute;
+    top: calc(var(--f) * 100%);
+    left: calc(50% - 12px + var(--x) * 1px);
+    width: var(--gw-blatt);
+    height: auto;
+    aspect-ratio: 410 / 330;
+    overflow: visible;
+    translate: -45.6% -95.2%;
+    transform-origin: 45.6% 95.2%;
+    rotate: calc(var(--r) * (12deg + 40deg * var(--ue)));
+    scale: calc(0.18 + 0.82 * var(--ue)) calc(0.4 + 0.6 * var(--ue));
+    opacity: clamp(0, var(--u) * 4, 1);
+  }
+  @media (max-width: 1023.98px) {
+    .gw--stiel {
+      display: none;
+    }
+  }
+
+  /* =====================================================================
+     Scroll-Animation (CSS-Weg)
+     ===================================================================== */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      /* Achtung beim Bauen: Der CSS-Minifier fasst Einzelangaben zur Kurzform „animation“
+         zusammen und schreibt die Zeitleiste hinein – das verwirft Chrome. Deshalb stehen
+         Zeitleiste und Bereich in einer eigenen Regel mit anderem Selektor. */
+      .gw--blatt:not(.gw--js) .gw__buehne,
+      .gw--stiel:not(.gw--js) {
+        animation-name: gw-wachsen;
+        animation-timing-function: linear;
+        animation-fill-mode: both;
+      }
+      /* blatt: beginnt, sobald das Blatt ganz im Bild ist; endet, wenn das Ende der Spalte
+         bei 75 % der Fensterhöhe steht – mindestens aber nach 45 % Fensterhöhe Scrollweg */
+      .gw.gw--blatt:not(.gw--js) .gw__buehne {
+        animation-timeline: --gw-zeit;
+        animation-range:
+          cover calc(var(--gw-h) + 1rem)
+          cover max(calc(100% - 75vh), calc(var(--gw-h) + 1rem + 45vh));
+      }
+      /* stiel: Die Spitze steht etwa auf 62 % der Fensterhöhe – dort, wo gerade gelesen wird */
+      .gw.gw--stiel:not(.gw--js) {
+        animation-timeline: view();
+        animation-range: cover 38vh cover calc(100% - 62vh);
+      }
+    }
+  }
+
+  /* fertige Zeichnung: Bewegung reduzieren und Druck */
+  @media (prefers-reduced-motion: reduce) {
+    .gw {
+      --gw-p: 1 !important;
+    }
+  }
+  @media print {
+    .gw {
+      --gw-p: 1 !important;
+    }
+    .gw__buehne,
+    .gw--stiel {
+      animation: none !important;
+    }
+    .gw--stiel {
+      display: none;
+    }
+  }
+</style>
+
+<script>
+  /* Ersatzweg ohne CSS-Scroll-Animationen: Fortschritt selbst berechnen – dieselben Bereiche
+     wie im CSS oben. Lesen und Schreiben getrennt, ein Durchgang je Frame, passive Listener. */
+  type Art = 'blatt' | 'stiel';
+  interface Instanz {
+    el: HTMLElement;
+    art: Art;
+    buehne: HTMLElement | null;
+    p: number;
+  }
+
+  const wurzeln = Array.from(document.querySelectorAll<HTMLElement>('[data-gw]'));
+  const erzwingen = new URLSearchParams(location.search).get('wachstum') === 'js';
+  /* CSS-Weg nur, wenn der Browser genau die Schreibweisen versteht, die oben benutzt werden –
+     sonst übernimmt das Skript (die Klasse gw--js schaltet die CSS-Animation ab). */
+  const mitCss =
+    !erzwingen &&
+    typeof CSS !== 'undefined' &&
+    CSS.supports('animation-timeline', 'view()') &&
+    CSS.supports('view-timeline', '--gw-zeit block') &&
+    CSS.supports('animation-range', 'cover calc(10cqi + 1rem) cover max(calc(100% - 75vh), calc(10cqi + 45vh))');
+
+  /* Sicherheitsnetz: Läuft die CSS-Animation trotz Unterstützung nicht (z. B. verworfene
+     Angabe), übernimmt ebenfalls das Skript. Bei „Bewegung reduzieren“ ist sie bewusst aus. */
+  const cssLaeuft = () =>
+    matchMedia('(prefers-reduced-motion: reduce)').matches ||
+    wurzeln.every((el) => {
+      const ziel = el.querySelector<HTMLElement>('.gw__buehne') ?? el;
+      const stil = getComputedStyle(ziel);
+      return stil.animationName === 'gw-wachsen' && stil.getPropertyValue('animation-timeline') !== 'auto';
+    });
+
+  if (wurzeln.length && !(mitCss && cssLaeuft())) {
+    const reduziert = matchMedia('(prefers-reduced-motion: reduce)');
+    /* wie der Browser: Die Scroll-Animation rechnet mit dem Fenster abzüglich scroll-padding
+       (oben die Kopfzeile, unten ggf. eine schwebende Leiste) */
+    const masse = () => {
+      const stil = getComputedStyle(document.documentElement);
+      return {
+        rem: parseFloat(stil.fontSize) || 16,
+        oben: parseFloat(stil.scrollPaddingTop) || 0,
+        unten: parseFloat(stil.scrollPaddingBottom) || 0,
+      };
+    };
+    const alle: Instanz[] = wurzeln.map((el) => {
+      el.classList.add('gw--js');
+      return { el, art: el.dataset.gw === 'stiel' ? 'stiel' : 'blatt', buehne: el.querySelector('.gw__buehne'), p: -1 };
+    });
+    const nachEl = new Map(alle.map((i) => [i.el as Element, i]));
+    const sichtbar = new Set<Instanz>();
+    const nachzuziehen = new Set<Instanz>();
+    let geplant = false;
+    let mass = masse();
+    let letzteY = window.scrollY;
+
+    const begrenzt = (x: number) => Math.min(1, Math.max(0, x));
+    /** Scrollweg o ab „cover 0%“ (Oberkante tritt unten ins Sichtfeld); „cover 100%“ = ganz =
+     *  Sichtfeld ohne scroll-padding plus Höhe – dieselben Bereiche wie animation-range im CSS. */
+    function stand(i: Instanz, vh: number): number {
+      const box = i.el.getBoundingClientRect();
+      if (box.height === 0 && box.width === 0) return i.p; // ausgeblendet (display: none)
+      const o = vh - mass.unten - box.top;
+      const ganz = vh - mass.unten - mass.oben + box.height;
+      const [start, ende] =
+        i.art === 'stiel'
+          ? [0.38 * vh, ganz - 0.62 * vh]
+          : (() => {
+              const s = (i.buehne?.offsetWidth ?? box.width) * 0.838 + mass.rem;
+              return [s, Math.max(ganz - 0.75 * vh, s + 0.45 * vh)];
+            })();
+      return begrenzt((o - start) / Math.max(1, ende - start));
+    }
+
+    function zeichnen() {
+      geplant = false;
+      if (reduziert.matches) return;
+      const vh = window.innerHeight;
+      // Sprung (Anker, wiederhergestellte Position): auch übersprungene Zeichnungen nachziehen
+      const y = window.scrollY;
+      if (Math.abs(y - letzteY) > vh / 2) alle.forEach((i) => nachzuziehen.add(i));
+      letzteY = y;
+      const auftrag = new Set([...sichtbar, ...nachzuziehen]);
+      nachzuziehen.clear();
+      if (!auftrag.size) return;
+      mass = masse(); // scroll-padding kann sich ändern (z. B. wenn eine Leiste erscheint)
+      // erst alles lesen …
+      const werte = Array.from(auftrag, (i) => [i, stand(i, vh)] as const);
+      // … dann schreiben
+      for (const [i, p] of werte) {
+        if (Math.abs(p - i.p) < 0.0005) continue;
+        i.p = p;
+        i.el.style.setProperty('--gw-p', p.toFixed(4));
+      }
+    }
+    function planen() {
+      if (geplant) return;
+      geplant = true;
+      requestAnimationFrame(zeichnen);
+    }
+
+    const beobachter = new IntersectionObserver(
+      (eintraege) => {
+        for (const e of eintraege) {
+          const i = nachEl.get(e.target);
+          if (!i) continue;
+          if (e.isIntersecting) sichtbar.add(i);
+          else sichtbar.delete(i);
+          nachzuziehen.add(i); // beim Verlassen einmal auf 0 bzw. 1 setzen
+        }
+        planen();
+      },
+      { rootMargin: '25% 0px 25% 0px' },
+    );
+    for (const i of alle) {
+      beobachter.observe(i.el);
+      nachzuziehen.add(i);
+    }
+    zeichnen();
+
+    window.addEventListener('scroll', planen, { passive: true });
+    window.addEventListener(
+      'resize',
+      () => {
+        alle.forEach((i) => nachzuziehen.add(i));
+        planen();
+      },
+      { passive: true },
+    );
+    reduziert.addEventListener('change', () => {
+      alle.forEach((i) => {
+        i.p = -1;
+        nachzuziehen.add(i);
+      });
+      planen();
+    });
+  }
+</script>

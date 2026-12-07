@@ -1,0 +1,831 @@
+---
+/**
+ * Musterseite: zeigt alle Bausteine sowie Formular-, Tabellen- und Prosa-Stile.
+ * Nur für die Arbeit am Entwurf (noindex, nicht in der Sitemap).
+ * Referenz mit Props und Rezepten: src/components/LIESMICH.md
+ */
+import Basis from '../../layouts/Basis.astro';
+import Abschnitt from '../../components/Abschnitt.astro';
+import AbschnittsKopf from '../../components/AbschnittsKopf.astro';
+import SeitenKopf from '../../components/SeitenKopf.astro';
+import Signet from '../../components/Signet.astro';
+import Icon from '../../components/Icon.astro';
+import Knopf from '../../components/Knopf.astro';
+import Chip from '../../components/Chip.astro';
+import Hinweis from '../../components/Hinweis.astro';
+import Pruefen from '../../components/Pruefen.astro';
+import Foto from '../../components/Foto.astro';
+import { fotos } from '../../data/fotos';
+import GinkgoTafel from '../../components/GinkgoTafel.astro';
+import Akkordeon from '../../components/Akkordeon.astro';
+import Leistungsliste from '../../components/Leistungsliste.astro';
+import Sprechzeiten from '../../components/Sprechzeiten.astro';
+import PraxisTafel from '../../components/PraxisTafel.astro';
+import Notfallband from '../../components/Notfallband.astro';
+import KontaktBlock from '../../components/KontaktBlock.astro';
+import Lageplan from '../../components/Lageplan.astro';
+import TerminBand from '../../components/TerminBand.astro';
+import Sprungmarken from '../../components/Sprungmarken.astro';
+import GinkgoMarke from '../../components/GinkgoMarke.astro';
+import Rechtstext from '../../components/Rechtstext.astro';
+import { ICONS } from '../../lib/icons';
+import { bereiteRechtstextAuf } from '../../lib/recht';
+import { fest } from '../../lib/text';
+import { datumsSpanne } from '../../lib/zeiten';
+import type { IconName } from '../../lib/icons';
+import { ENTWURF } from '../../data/praxis';
+
+const farben = [
+  { gruppe: 'Sand', werte: [['--sand-50', '#FBF8F2', 'Karten, helle Flächen'], ['--sand-100', '#F6F0E6', 'Seitengrund'], ['--sand-200', '#EDE3D2', 'tiefe Bänder'], ['--sand-300', '#DCCDB4', 'Dekor'], ['--sand-400', '#C4B08D', 'Dekor'], ['--sand-600', '#857863', 'Feldränder']] },
+  { gruppe: 'Dunkelblau', werte: [['--blau-900', '#14263F', 'Text, Tafel, Fußzeile'], ['--blau-800', '#1D3350', 'Flächen auf Blau'], ['--blau-700', '#2A4263', 'Hover auf Blau'], ['--blau-500', '#45566F', 'Sekundärtext']] },
+  { gruppe: 'Petrol und Türkis', werte: [['--petrol-800', '#124B54', 'Hover'], ['--petrol-700', '#176B6D', 'Knopf, Links'], ['--petrol-600', '#1F7F80', 'Grafik'], ['--tuerkis-500', '#2F8F92', 'Linienzeichnung'], ['--tuerkis-300', '#8CCFCB', 'Akzent auf Blau'], ['--tuerkis-200', '#BFE1DC', 'Auswahl'], ['--tuerkis-100', '#D5ECE8', 'zarte Fläche'], ['--tuerkis-50', '#E6F2EE', 'Hauch']] },
+];
+const dunkel = new Set(['--blau-900', '--blau-800', '--blau-700', '--blau-500', '--petrol-800', '--petrol-700', '--petrol-600', '--tuerkis-500', '--sand-600']);
+
+const iconNamen = Object.keys(ICONS) as IconName[];
+
+const saeulen = [
+  { titel: 'Innere Medizin', text: 'Beispieltext zur linken Blatthälfte: kurz und sachlich, zwei bis drei Zeilen.' },
+  { titel: 'Naturheilkunde', text: 'Beispieltext zur rechten Blatthälfte: ergänzend, wo es medizinisch sinnvoll ist.' },
+  { titel: 'Hausärztliche Begleitung', text: 'Beispieltext zum Stiel: Er trägt beide Hälften.' },
+];
+const fragen = [
+  { frage: 'Wie sieht eine geöffnete Frage aus?', antwort: ['Antworten bestehen aus einem bis drei Absätzen in ruhiger Sekundärfarbe.', 'Ein zweiter Absatz folgt mit etwas Abstand.'], link: { label: 'Zum Rezeptformular', href: '/service/#anfrage' } },
+  { frage: 'Und eine geschlossene Frage mit Prüfhinweis?', antwort: ['Der Prüfhinweis steht im Entwurf offen unter der Antwort.'], pruefen: 'Beispiel: Diese Antwort muss die Praxis noch bestätigen.' },
+  { frage: 'Eine längere Frage, die auf schmalen Bildschirmen über zwei Zeilen läuft – bleibt sie gut lesbar?', antwort: ['Ja. Die Fläche zum Antippen ist die ganze Zeile.'] },
+];
+const bereiche = [
+  { slug: 'vorsorge', nummer: '01', titel: 'Vorsorge und Früherkennung', claim: 'Regelmäßig nachsehen – auch ohne Beschwerden', stichworte: ['Gesundheits-Check-up', 'Hautkrebs-Screening', 'Krebsfrüherkennung'] },
+  { slug: 'eignung-atteste', nummer: '05', titel: 'Eignungsuntersuchungen und Atteste', claim: 'Für Tauchsport, Führerschein, Schule und Beruf', stichworte: ['Tauchtauglichkeit', 'Lkw- und Busführerschein'], verweis: { label: 'Selbstzahlerleistung – zur Preisübersicht', href: '/selbstzahler/' } },
+];
+---
+
+<Basis titel="Bausteine (Entwurf)" beschreibung="Musterseite mit allen Bausteinen des Designsystems der Internistischen Hausarztpraxis Fuhlsbüttel." noindex>
+  <SeitenKopf
+    brotkrumen={[{ titel: 'Entwurf', href: '/entwurf/bausteine/' }, { titel: 'Bausteine' }]}
+    dachzeile="Designsystem"
+    titel="Bausteine der Website"
+    betonung="Bausteine"
+    untertitel="Untertitel: kursive Serif-Zeile unter der H1 (Prop untertitel)"
+    text="Alle Bausteine, Formular-, Tabellen- und Textstile auf einen Blick. Diese Seite ist der Baukasten für die Unterseiten – die Referenz mit allen Angaben steht in src/components/LIESMICH.md."
+  >
+    <Chip ton="tuerkis" icon="haken">Baustein: SeitenKopf</Chip>
+    <Chip ton="hell">ENTWURF = {String(ENTWURF)}</Chip>
+    <Chip ton="linie">Slot „motiv“: eigenes Bild statt der Zeichnung</Chip>
+    <div slot="motiv"><GinkgoMarke groesse="100%" titel="Ginkgoblatt (Beispiel für den Slot „motiv“)" /></div>
+  </SeitenKopf>
+
+  <!-- ============ Farben und Schrift ============ -->
+  <Abschnitt grund="hell" abstand="klein" titelId="m-farben">
+    <AbschnittsKopf dachzeile="Grundlagen" titel="Farben und Schrift" id="m-farben" />
+    <div class="muster-stapel">
+      {
+        farben.map((g) => (
+          <div>
+            <p class="etikett">{g.gruppe}</p>
+            <ul class="farben">
+              {g.werte.map(([token, hex, zweck]) => (
+                <li>
+                  <span class:list={['farben__feld', dunkel.has(token) && 'farben__feld--dunkel']} style={`background:var(${token})`}>
+                    {hex}
+                  </span>
+                  <code>{token}</code>
+                  <span class="mini weich">{zweck}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))
+      }
+    </div>
+
+    <div class="schrift">
+      <div>
+        <p class="etikett">Fraunces, weich – Überschriften</p>
+        <p class="titel-display">Innere <em>Medizin</em></p>
+        <p class="titel-1">Überschrift 1 mit <em>Betonung</em></p>
+        <p class="titel-2">Überschrift 2 für Abschnitte</p>
+        <p class="titel-3">Überschrift 3 für Karten und Zeilen</p>
+        <p class="titel-4">Überschrift 4 für kleine Blöcke</p>
+      </div>
+      <div class="stapel">
+        <p class="etikett">Figtree – Text und Bedienung</p>
+        <p class="dachzeile">Dachzeile über Überschriften</p>
+        <p class="vorspann">Vorspann: der einleitende Absatz, etwas größer und in ruhiger Sekundärfarbe gesetzt.</p>
+        <p>Fließtext in 18 px mit 1,6 Zeilenhöhe. Zeitspannen wie <span class="zeit">9:00–11:30&nbsp;Uhr</span> brechen nie um, Nummern wie <span class="ziffern">040&nbsp;50&nbsp;47&nbsp;50</span> stehen in Tabellenziffern. Ein <a class="link" href="#m-farben">Link im Text</a> ist petrol und unterstrichen.</p>
+        <p class="klein weich">.klein .weich – 17 px, kleinste Größe für Lesetext.</p>
+        <p class="mini weich">.mini .weich – 16 px für Hilfstexte und Fußnoten.</p>
+        <a class="textlink" href="#m-farben">.textlink mit Pfeil <Icon name="pfeil" /></a>
+      </div>
+    </div>
+  </Abschnitt>
+
+  <!-- ============ Knöpfe, Chips, Icons, Signet ============ -->
+  <Abschnitt abstand="klein" titelId="m-knoepfe">
+    <AbschnittsKopf dachzeile="Bedienung" titel="Knöpfe, Chips, Icons und Signet" id="m-knoepfe" />
+    <div class="muster-stapel">
+      <div>
+        <p class="etikett">Knopf – Varianten</p>
+        <div class="reihe">
+          <Knopf href="#m-knoepfe" iconEnde="pfeil">Primär</Knopf>
+          <Knopf href="#m-knoepfe" variante="sekundaer">Sekundär</Knopf>
+          <Knopf href="#m-knoepfe" variante="ruhig" iconEnde="pfeil">Ruhig</Knopf>
+          <Knopf href="https://www.openstreetmap.org/" variante="sekundaer" extern>Externer Link</Knopf>
+          <Knopf typ="button" icon="kopieren" variante="sekundaer" data-kopieren="rezepte@hausarztpraxis-fuhlsbuettel.de">Adresse kopieren</Knopf>
+          <Knopf disabled>Deaktiviert</Knopf>
+        </div>
+      </div>
+      <div>
+        <p class="etikett">Knopf – Größen und Icons</p>
+        <div class="reihe">
+          <Knopf href="#m-knoepfe" groesse="klein" icon="kalender">Klein</Knopf>
+          <Knopf href="#m-knoepfe" icon="kalender">Normal</Knopf>
+          <Knopf href="#m-knoepfe" groesse="gross" icon="telefon">Groß</Knopf>
+          <a class="anruf" href="tel:+4940504750">
+            <span class="anruf__icon"><Icon name="telefon" /></span>
+            <span class="anruf__text">
+              <span class="anruf__wort">Anrufen</span>
+              <span class="anruf__nummer">040&nbsp;50&nbsp;47&nbsp;50</span>
+            </span>
+          </a>
+        </div>
+      </div>
+      <div class="muster-dunkel auf-dunkel">
+        <p class="etikett">Auf Dunkelblau (.auf-dunkel)</p>
+        <div class="reihe">
+          <Knopf href="#m-knoepfe" iconEnde="pfeil">Primär</Knopf>
+          <Knopf href="#m-knoepfe" variante="sekundaer">Sekundär</Knopf>
+          <Knopf href="#m-knoepfe" variante="ruhig">Ruhig</Knopf>
+          <Pruefen text="So sieht die Markierung auf dunklem Grund aus." />
+        </div>
+      </div>
+      <div>
+        <p class="etikett">Chip</p>
+        <div class="chips">
+          <Chip>Sand (Standard)</Chip>
+          <Chip ton="tuerkis" icon="haken">Türkis mit Icon</Chip>
+          <Chip ton="blau">Blau</Chip>
+          <Chip ton="hell">Hell</Chip>
+          <Chip ton="linie">Linie</Chip>
+        </div>
+      </div>
+      <div>
+        <p class="etikett">Pruefen – nur sichtbar, solange ENTWURF = true</p>
+        <p>
+          Sprechzeiten Montag 9:00–11:30&nbsp;Uhr
+          <Pruefen text="Beispiel: Zeiten bitte bestätigen. Der Text erscheint beim Überfahren, Antippen oder per Tastatur." />
+          – oder offen ausgeschrieben:
+        </p>
+        <Pruefen text="Beispiel für die offene Form: Pille und Prüftext stehen sichtbar als eigene Zeile." offen />
+      </div>
+      <div>
+        <p class="etikett">Signet – Varianten</p>
+        <div class="reihe signets">
+          <figure><Signet groesse="5rem" /><figcaption>standard</figcaption></figure>
+          <figure><Signet variante="klein" groesse="2rem" /><figcaption>klein</figcaption></figure>
+          <figure class="signets__dunkel"><Signet variante="invers" groesse="5rem" /><figcaption>invers</figcaption></figure>
+          <figure class="signets__dunkel"><Signet variante="invers-klein" groesse="2rem" /><figcaption>invers-klein</figcaption></figure>
+          <figure><Signet variante="mono" groesse="5rem" /><figcaption>mono</figcaption></figure>
+        </div>
+      </div>
+      <div>
+        <p class="etikett">Icon – {iconNamen.length} Zeichen</p>
+        <ul class="icons">
+          {
+            iconNamen.map((name) => (
+              <li>
+                <Icon name={name} groesse="1.5rem" />
+                <code>{name}</code>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+    </div>
+  </Abschnitt>
+
+  <!-- ============ Hinweise und Karten ============ -->
+  <Abschnitt grund="hell" abstand="klein" titelId="m-hinweise">
+    <AbschnittsKopf dachzeile="Inhalt" titel="Hinweise und Karten" id="m-hinweise" />
+    <div class="raster-2">
+      <Hinweis titel="Info">Bitte bringen Sie zu jedem Termin Ihren Impfpass mit.</Hinweis>
+      <Hinweis art="warnung" titel="Warnung">Dieses Formular ist nicht für akute Beschwerden gedacht.</Hinweis>
+      <Hinweis art="notfall" titel="Im Notfall">Bei Lebensgefahr wählen Sie sofort die <a href="tel:112">112</a>.</Hinweis>
+      <Hinweis art="erfolg" titel="Vielen Dank" rolle="status">Ihre Anfrage ist bei uns eingegangen.</Hinweis>
+      <Hinweis art="fehler" titel="Das hat nicht geklappt" rolle="alert">Bitte prüfen Sie die markierten Felder.</Hinweis>
+      <Hinweis>Ohne Titel: ein kurzer Hinweis in einer Zeile.</Hinweis>
+    </div>
+    <div class="raster-3 muster-abstand">
+      <article class="karte">
+        <span class="karte__icon"><Icon name="schild" /></span>
+        <h3 class="karte__titel">Karte</h3>
+        <p class="karte__text">.karte mit Icon, Titel und Text auf heller Fläche.</p>
+      </article>
+      <article class="karte karte--link karte--schatten">
+        <span class="karte__icon"><Icon name="rezept" /></span>
+        <h3 class="karte__titel"><a href="#m-hinweise">Klickbare Karte</a></h3>
+        <p class="karte__text">.karte--link: Die ganze Karte ist Linkfläche. .karte--schatten hebt sie leicht an.</p>
+        <p class="karte__fuss"><span class="textlink" aria-hidden="true">Mehr erfahren <Icon name="pfeil" /></span></p>
+      </article>
+      <article class="karte karte--tuerkis">
+        <h3 class="karte__titel">Getönte Karte</h3>
+        <p class="karte__text">.karte--tuerkis und .karte--sand für ruhige Hervorhebungen.</p>
+        <ul class="haken-liste klein">
+          <li>.haken-liste</li>
+          <li>für kurze Aufzählungen</li>
+        </ul>
+      </article>
+    </div>
+    <div class="raster-3 muster-abstand">
+      <div>
+        <p class="etikett">.strich-liste</p>
+        <ul class="strich-liste">
+          <li>Versichertenkarte</li>
+          <li>Medikamentenplan</li>
+          <li>Impfpass</li>
+        </ul>
+      </div>
+      <div>
+        <p class="etikett">.nummern-liste</p>
+        <ol class="nummern-liste">
+          <li>Anfrage senden</li>
+          <li>Wir prüfen Ihr Anliegen</li>
+          <li>Rezept abholen</li>
+        </ol>
+      </div>
+      <div>
+        <p class="etikett">.faktenliste</p>
+        <dl class="faktenliste">
+          <div><dt>Für wen</dt><dd>Versicherte ab 35 Jahren</dd></div>
+          <div><dt>Wie oft</dt><dd>alle drei Jahre</dd></div>
+          <div><dt>Dauer</dt><dd>etwa 30 Minuten</dd></div>
+        </dl>
+      </div>
+    </div>
+  </Abschnitt>
+
+  <!-- ============ Köpfe ============ -->
+  <Abschnitt abstand="klein" titelId="m-koepfe">
+    <AbschnittsKopf dachzeile="AbschnittsKopf · gestapelt" titel="Überschrift mit kursiver Betonung" betonung="kursiver Betonung" text="Dachzeile, Überschrift und Einleitung stehen linksbündig untereinander." id="m-koepfe" />
+    <AbschnittsKopf dachzeile="AbschnittsKopf · geteilt" titel="Überschrift links, Einleitung rechts" text="Für breite Abschnitte: Die Einleitung steht ab 900 px rechts neben der Überschrift." anordnung="geteilt" />
+    <AbschnittsKopf dachzeile="AbschnittsKopf · mitte" titel="Zentriert für kurze Zwischentitel" ebene="h3" grad="2" anordnung="mitte" />
+  </Abschnitt>
+
+  <!-- ============ Bilder ============ -->
+  <Abschnitt grund="sandtief" abstand="klein" titelId="m-bilder">
+    <AbschnittsKopf dachzeile="Bilder" titel="Fotos, Platzhalter und Ginkgo-Tafel" id="m-bilder" text="Drei Formate. Mit Foto aus src/data/fotos.ts (Symbolbilder tragen die Marke „Symbolbild“), ohne Foto der Platzhalter mit drei Anschnitten der Blattzeichnung – die Formen bleiben gleich." />
+    <div class="fotos">
+      <figure><Foto format="bogen" echo bild={fotos.hero} /><figcaption class="mini weich">bogen · echo · Symbolbild</figcaption></figure>
+      <figure><Foto format="portrait" bild={fotos.portraits['knoeppel-frenz']} /><figcaption class="mini weich">portrait · Detailfoto</figcaption></figure>
+      <figure><Foto format="portrait" bild={fotos.teamStart} /><figcaption class="mini weich">portrait · Symbolbild</figcaption></figure>
+      <figure class="fotos__quer"><Foto format="quer" bild={fotos.teamPraxis} /><figcaption class="mini weich">quer · Symbolbild</figcaption></figure>
+    </div>
+    <div class="fotos muster-abstand">
+      <figure><Foto format="bogen" echo /><figcaption class="mini weich">bogen · motiv 1 · echo</figcaption></figure>
+      <figure><Foto format="portrait" motiv={2} beschriftung="Porträt folgt" /><figcaption class="mini weich">portrait · motiv 2</figcaption></figure>
+      <figure><Foto format="portrait" motiv={3} beschriftung="Porträt folgt" /><figcaption class="mini weich">portrait · motiv 3</figcaption></figure>
+      <figure class="fotos__quer"><Foto format="quer" motiv={3} beschriftung="Teamfoto folgt" /><figcaption class="mini weich">quer · motiv 3</figcaption></figure>
+    </div>
+    <div class="muster-abstand">
+      <GinkgoTafel saeulen={saeulen} schluss="Schlusssatz der Tafel: zwei Hälften, ein Blatt." />
+    </div>
+  </Abschnitt>
+
+  <!-- ============ Praxisdaten ============ -->
+  <Abschnitt abstand="klein" titelId="m-praxis">
+    <AbschnittsKopf dachzeile="Praxisdaten" titel="Sprechzeiten, Tafel, Notfall, Kontakt" id="m-praxis" text="Diese Bausteine lesen ihre Inhalte aus src/data/praxis.ts." />
+    <div class="muster-stapel">
+      <div>
+        <p class="etikett">PraxisTafel (mit angedocktem Notfallband)</p>
+        <PraxisTafel id="m-tafel" />
+      </div>
+      <div class="raster-2">
+        <div class="karte">
+          <p class="etikett">Sprechzeiten · tabelle · heute · hinweise</p>
+          <Sprechzeiten heute hinweise />
+        </div>
+        <div class="stapel stapel--gestreckt">
+          <div class="karte">
+            <p class="etikett">Sprechzeiten · kompakt</p>
+            <Sprechzeiten variante="kompakt" />
+          </div>
+          <div class="karte muster-schmal">
+            <p class="etikett">Sprechzeiten · schmale Fläche (Zeilenform)</p>
+            <Sprechzeiten pruefen={false} />
+          </div>
+        </div>
+      </div>
+      <div>
+        <p class="etikett">Notfallband (eigenständig)</p>
+        <Notfallband />
+      </div>
+      <div class="haelften haelften--gleich">
+        <div>
+          <p class="etikett">KontaktBlock</p>
+          <KontaktBlock sprechzeiten />
+        </div>
+        <div>
+          <p class="etikett">Lageplan</p>
+          <Lageplan />
+        </div>
+      </div>
+    </div>
+  </Abschnitt>
+
+  <!-- ============ Listen ============ -->
+  <Abschnitt grund="hell" abstand="klein" titelId="m-listen">
+    <AbschnittsKopf dachzeile="Listen" titel="Leistungsliste und Akkordeon" id="m-listen" />
+    <Leistungsliste bereiche={bereiche} />
+    <div class="muster-abstand">
+      <Akkordeon eintraege={fragen} offen={0} />
+    </div>
+  </Abschnitt>
+
+  <!-- ============ Formular ============ -->
+  <Abschnitt abstand="klein" breite="schmal" titelId="m-formular">
+    <AbschnittsKopf dachzeile="Formular" titel="Felder, Auswahl, Dateien, Meldungen" id="m-formular" text="Alle Klassen sind global und können direkt im Markup stehen. Felder sind 54 px hoch, Beschriftungen stehen immer über dem Feld." />
+    <form class="formular" action="#m-formular" method="get" novalidate onsubmit="return false">
+      <fieldset class="feld">
+        <legend class="feldsatz__titel">Ihr Anliegen <span class="feld__pflicht">(Pflichtfeld)</span></legend>
+        <div class="wahlkarten">
+          <label class="wahlkarte">
+            <input type="radio" name="anliegen" value="rezept" checked />
+            <span class="wahlkarte__titel">Rezept</span>
+            <span class="wahlkarte__text">Für Medikamente, die Sie bereits von uns erhalten</span>
+          </label>
+          <label class="wahlkarte">
+            <input type="radio" name="anliegen" value="ueberweisung" />
+            <span class="wahlkarte__titel">Überweisung</span>
+            <span class="wahlkarte__text">Zu einer Fachärztin oder einem Facharzt</span>
+          </label>
+          <label class="wahlkarte">
+            <input type="radio" name="anliegen" value="befund" />
+            <span class="wahlkarte__titel">Befund senden</span>
+            <span class="wahlkarte__text">Arztbericht oder Laborwerte hochladen</span>
+          </label>
+        </div>
+      </fieldset>
+
+      <div class="feldgruppe feldgruppe--2">
+        <div class="feld">
+          <label class="feld__label" for="m-vorname">Vorname</label>
+          <input class="eingabe" id="m-vorname" name="vorname" type="text" autocomplete="given-name" />
+        </div>
+        <div class="feld">
+          <label class="feld__label" for="m-nachname">Nachname</label>
+          <input class="eingabe" id="m-nachname" name="nachname" type="text" autocomplete="family-name" value="Mustermann" />
+        </div>
+        <div class="feld">
+          <label class="feld__label" for="m-geburt">Geburtsdatum</label>
+          <input class="eingabe" id="m-geburt" name="geburtsdatum" type="text" inputmode="numeric" placeholder="TT.MM.JJJJ" aria-describedby="m-geburt-hilfe" />
+          <p class="feld__hilfe" id="m-geburt-hilfe">Damit wir Sie eindeutig zuordnen können.</p>
+        </div>
+        <div class="feld feld--fehler">
+          <label class="feld__label" for="m-mail">E-Mail-Adresse</label>
+          <input class="eingabe" id="m-mail" name="email" type="email" value="name@beispiel" aria-invalid="true" aria-describedby="m-mail-fehler" />
+          <p class="feld__fehler" id="m-mail-fehler"><Icon name="warnung" />Bitte geben Sie eine vollständige E-Mail-Adresse ein.</p>
+        </div>
+      </div>
+
+      <div class="feld">
+        <label class="feld__label" for="m-versicherung">Versicherung</label>
+        <select class="eingabe" id="m-versicherung" name="versicherung">
+          <option value="">Bitte wählen</option>
+          <option>Gesetzlich versichert</option>
+          <option>Privat versichert</option>
+        </select>
+      </div>
+
+      <div class="feld">
+        <label class="feld__label" for="m-nachricht">Ihre Nachricht</label>
+        <textarea class="eingabe" id="m-nachricht" name="nachricht" rows="4" placeholder="z.&nbsp;B. Pantoprazol 40&nbsp;mg, 100&nbsp;Stück"></textarea>
+      </div>
+
+      <div class="feld">
+        <span class="feld__label" id="m-datei-label">Dateien anhängen</span>
+        <div class="datei">
+          <span class="datei__icon"><Icon name="upload" /></span>
+          <span class="datei__titel"><u>Dateien auswählen</u> oder hierher ziehen</span>
+          <span class="datei__hilfe">PDF, JPG oder PNG – bis zu fünf Dateien mit je höchstens 8&nbsp;MB</span>
+          <input type="file" name="dateien[]" multiple accept=".pdf,.jpg,.jpeg,.png" aria-labelledby="m-datei-label" data-dateiliste="m-dateiliste" data-max-mb="8" />
+        </div>
+        <ul class="dateiliste" id="m-dateiliste" aria-live="polite"></ul>
+        <ul class="dateiliste" aria-label="Beispiel für eine gefüllte Dateiliste">
+          <li>
+            <Icon name="dokument" />
+            <span class="dateiliste__name">Arztbericht-Kardiologie.pdf</span>
+            <span class="dateiliste__groesse">1,2&nbsp;MB</span>
+            <button type="button" class="dateiliste__weg" aria-label="Arztbericht-Kardiologie.pdf entfernen"><Icon name="schliessen" /></button>
+          </li>
+          <li class="zu-gross">
+            <Icon name="dokument" />
+            <span class="dateiliste__name">Roentgenbild-gross.jpg</span>
+            <span class="dateiliste__groesse">11,4&nbsp;MB – zu groß</span>
+            <button type="button" class="dateiliste__weg" aria-label="Roentgenbild-gross.jpg entfernen"><Icon name="schliessen" /></button>
+          </li>
+        </ul>
+      </div>
+
+      <label class="kontrolle">
+        <input type="checkbox" name="datenschutz" />
+        <span>Ich habe die <a class="link" href="/datenschutz/">Datenschutzhinweise</a> zur Kenntnis genommen.</span>
+      </label>
+
+      <div class="reihe">
+        <Knopf typ="submit" iconEnde="pfeil">Anfrage senden</Knopf>
+        <Knopf typ="reset" variante="ruhig">Eingaben löschen</Knopf>
+      </div>
+
+      <Hinweis art="erfolg" titel="Vielen Dank" rolle="status">Ihre Anfrage ist bei uns eingegangen. Wir bearbeiten sie während unserer Sprechzeiten.</Hinweis>
+      <Hinweis art="fehler" titel="Ihre Anfrage konnte nicht gesendet werden" rolle="alert">Bitte prüfen Sie die markierten Felder oder rufen Sie uns an.</Hinweis>
+    </form>
+  </Abschnitt>
+
+  <!-- ============ Tabellen ============ -->
+  <Abschnitt grund="hell" abstand="klein" titelId="m-tabellen">
+    <AbschnittsKopf dachzeile="Tabellen" titel="Preisliste und allgemeine Tabelle" id="m-tabellen" />
+    <table class="preisliste">
+      <caption class="titel-4">.preisliste – Leistung / Hinweis / Preis (761–1100 px zweispaltig, darunter gestapelt)</caption>
+      <thead>
+        <tr>
+          <th scope="col">Leistung</th>
+          <th scope="col">Hinweis</th>
+          <th scope="col">Preis</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">Tauchtauglichkeit<span class="preisliste__beschreibung">Ärztliche Untersuchung mit Bescheinigung für das Sporttauchen.</span></th>
+          <td class="preisliste__hinweis">Keine Kassenleistung. Der Umfang richtet sich nach Alter und Vorgeschichte.<span class="preisliste__goae">GOÄ 1, 8, 70, 651</span></td>
+          <td class="preisliste__preis"><span class="preisliste__label" aria-hidden="true">Orientierungspreis</span><span class="preisliste__betrag">ca.&nbsp;80–150&nbsp;€</span> <Pruefen text="Beispiel: Preis von der Praxis bestätigen." kurz="offen" rechts /></td>
+        </tr>
+        <tr>
+          <th scope="row">Kurze Bescheinigung<span class="preisliste__beschreibung">Attest ohne zusätzliche Untersuchung.</span></th>
+          <td class="preisliste__hinweis">Die Krankschreibung für den Arbeitgeber bleibt Kassenleistung.</td>
+          <td class="preisliste__preis"><span class="preisliste__label" aria-hidden="true">Orientierungspreis</span><span class="preisliste__betrag">ca.&nbsp;3–6&nbsp;€</span></td>
+        </tr>
+        <tr>
+          <th scope="row">Ärztliche Stellungnahme<span class="preisliste__beschreibung">Lange Angabe mit Zusatz – darf umbrechen, der Betrag nie.</span></th>
+          <td class="preisliste__hinweis">Abrechnung nach GOÄ; der Umfang richtet sich nach dem Anlass.</td>
+          <td class="preisliste__preis"><span class="preisliste__label" aria-hidden="true">Orientierungspreis</span><span class="preisliste__betrag">ca.&nbsp;18–40&nbsp;€</span><span class="preisliste__zusatz">umfangreiche Stellungnahmen nach Zeitaufwand</span></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="tabelle-rahmen muster-abstand">
+      <table class="tabelle">
+        <caption>.tabelle – allgemeine Tabelle in .tabelle-rahmen (scrollt bei Bedarf seitlich)</caption>
+        <thead>
+          <tr><th scope="col">Impfung</th><th scope="col">Für wen</th><th scope="col">Auffrischung</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Tetanus und Diphtherie</th><td>alle Erwachsenen</td><td>alle 10 Jahre</td></tr>
+          <tr><th scope="row">Grippe</th><td>ab 60 Jahren und bei Vorerkrankungen</td><td>jährlich im Herbst</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </Abschnitt>
+
+  <!-- ============ Prosa ============ -->
+  <Abschnitt abstand="klein" breite="text" titelId="m-prosa">
+    <AbschnittsKopf dachzeile="Prosa" titel="Fließtext für Rechtstexte" id="m-prosa" />
+    <div class="prosa">
+      <h2>Überschrift zweiter Ordnung</h2>
+      <p>Die Klasse <code>.prosa</code> setzt Markdown-Inhalte wie Impressum und Datenschutz: ruhige Zeilenlänge, klare Abstände, <a href="#m-prosa">Links in Petrol</a> und <strong>Hervorhebungen</strong> in halbfetter Schrift.</p>
+      <p><mark>OFFEN: So sieht eine offene Stelle aus, die vor dem Livegang geklärt werden muss.</mark></p>
+      <h3>Überschrift dritter Ordnung</h3>
+      <ul>
+        <li>Aufzählungspunkt mit feinem Strich</li>
+        <li>Zweiter Punkt mit etwas mehr Text, damit der Umbruch in die zweite Zeile sichtbar wird und der Einzug stimmt</li>
+      </ul>
+      <ol>
+        <li>Nummerierter Schritt</li>
+        <li>Zweiter Schritt</li>
+      </ol>
+      <table>
+        <thead><tr><th>Zweck</th><th>Rechtsgrundlage</th></tr></thead>
+        <tbody>
+          <tr><td>Bereitstellung der Website</td><td>Art.&nbsp;6 Abs.&nbsp;1 Buchst.&nbsp;f DSGVO</td></tr>
+          <tr><td>Bearbeitung von Anfragen</td><td>Art.&nbsp;6 Abs.&nbsp;1 Buchst.&nbsp;b DSGVO</td></tr>
+        </tbody>
+      </table>
+      <blockquote>Ein Zitat oder eine Anmerkung steht mit feiner Linie am Rand.</blockquote>
+    </div>
+  </Abschnitt>
+
+  <!-- ============ Neu: Fertigstellung ============ -->
+  <Abschnitt grund="sandtief" abstand="klein" titelId="m-neu">
+    <AbschnittsKopf
+      dachzeile="AbschnittsKopf · geteilt · oben · Slot rechts"
+      titel="Neue Bausteine und Varianten"
+      text="Seit der Fertigstellung: Sprungmarken, Blattmarke, Rechtstext und neue Optionen an bestehenden Bausteinen. Der Text steht links unter dem Titel, rechts ein freier Slot."
+      id="m-neu"
+      anordnung="geteilt"
+      ausrichtung="oben"
+    >
+      <Sprungmarken
+        slot="rechts"
+        titel="Auf dieser Seite"
+        ton="hell"
+        eintraege={[
+          { titel: 'Sprungmarken', href: '#m-sprung' },
+          { titel: 'Blattmarke', href: '#m-marke' },
+          { titel: 'Chips und Knöpfe', href: '#m-chips' },
+          { titel: 'Hinweis groß', href: '#m-hinweis-gross' },
+          { titel: 'Akkordeon', href: '#m-akkordeon' },
+          { titel: 'Sprechzeiten', href: '#m-zeiten' },
+        ]}
+      />
+    </AbschnittsKopf>
+
+    <div class="muster-stapel">
+      <div id="m-sprung">
+        <p class="etikett">Sprungmarken · mobil umbrechend (Standard)</p>
+        <Sprungmarken
+          titel=""
+          eintraege={[
+            { titel: 'Arbeitsweise', href: '#m-sprung' },
+            { titel: 'Innere Medizin', href: '#m-marke' },
+            { titel: 'Naturheilverfahren', href: '#m-chips' },
+            { titel: 'Werte', href: '#m-hinweis-gross' },
+            { titel: 'Team', href: '#m-akkordeon' },
+          ]}
+        />
+      </div>
+      <div>
+        <p class="etikett">Sprungmarken · mobil="scrollen" (unter 760 px wischbar, Verlauf am Rand)</p>
+        <Sprungmarken
+          mobil="scrollen"
+          ton="hell"
+          eintraege={[
+            { titel: 'Termin', href: '#m-sprung' },
+            { titel: 'Erster Besuch', href: '#m-marke' },
+            { titel: 'Anfahrt', href: '#m-chips' },
+            { titel: 'Notfall', href: '#m-hinweis-gross' },
+            { titel: 'Sprechzeiten', href: '#m-zeiten' },
+            { titel: 'Barrierefreiheit', href: '#m-akkordeon' },
+          ]}
+        />
+      </div>
+
+      <div id="m-marke">
+        <p class="etikett">GinkgoMarke · teil = a · b · stiel · ganz</p>
+        <div class="reihe marken">
+          <figure><GinkgoMarke teil="a" /><figcaption>a</figcaption></figure>
+          <figure><GinkgoMarke teil="b" /><figcaption>b</figcaption></figure>
+          <figure><GinkgoMarke teil="stiel" /><figcaption>stiel</figcaption></figure>
+          <figure><GinkgoMarke /><figcaption>ganz</figcaption></figure>
+          <figure class="auf-dunkel marken__dunkel"><GinkgoMarke teil="b" /><figcaption>auf Dunkel</figcaption></figure>
+          <figure><GinkgoMarke groesse="6rem" titel="Ginkgoblatt" /><figcaption>groesse="6rem"</figcaption></figure>
+        </div>
+      </div>
+
+      <div id="m-chips" class="raster-2">
+        <div>
+          <p class="etikett">Chip als Link · zweizeilig</p>
+          <div class="chips">
+            <Chip href="/selbstzahler/" icon="euro" pfeil zusatz=" – zur Kostenübersicht">Selbstzahlerleistung</Chip>
+            <Chip ton="tuerkis" icon="haken">Kassenleistung</Chip>
+            <Chip ton="hell" class="muster-chip-schmal">Kasse oder Selbstzahler – je nach Anlass</Chip>
+          </div>
+        </div>
+        <div>
+          <p class="etikett">Knopf groß mit Telefonnummer · Kopier-Knopf (ohne JS unsichtbar)</p>
+          <div class="reihe">
+            <a class="knopf knopf--primaer knopf--gross" href="tel:+4940504750"><Icon name="telefon" /><span>{fest('Anrufen: 040 50 47 50')}</span></a>
+            <Knopf variante="sekundaer" icon="kopieren" data-kopieren="info@hausarztpraxis-fuhlsbuettel.de">E-Mail-Adresse kopieren</Knopf>
+          </div>
+        </div>
+      </div>
+
+      <div id="m-hinweis-gross">
+        <Hinweis titel='Hinweis · groesse="gross"' ebene="h3" groesse="gross">
+          <p>Mehr Innenabstand, Titel in Serif, Text in Lesegröße; mobil steht das Zeichen über dem Text.</p>
+          <ul class="strich-liste">
+            <li>Erster Punkt einer längeren Liste</li>
+            <li>Zweiter Punkt mit E-Mail und der Nummer 116 117 – beides bricht nicht um</li>
+            <li>Der Strich sitzt jetzt am Pixelraster und wirkt in jeder Zeile gleich kräftig</li>
+          </ul>
+        </Hinweis>
+      </div>
+
+      <div id="m-akkordeon">
+        <p class="etikett">Akkordeon · praefix (verlinkbar) · ebene="h3"</p>
+        <Akkordeon eintraege={fragen} praefix="m-frage" ebene="h3" gruppe="m-gruppe" />
+        <p class="muster-abstand-klein">
+          <a class="link" href={`#m-frage-und-eine-geschlossene-frage-mit-pruefhinweis`}>Link öffnet die zweite Frage</a>
+        </p>
+      </div>
+
+      <div id="m-zeiten" class="raster-2">
+        <div class="karte">
+          <p class="etikett">Sprechzeiten · heute · schliesszeiten</p>
+          <Sprechzeiten heute schliesszeiten />
+        </div>
+        <div class="stapel stapel--gestreckt">
+          <div class="karte">
+            <p class="etikett">Sprechzeiten · kompakt · pruefen</p>
+            <Sprechzeiten variante="kompakt" pruefen />
+          </div>
+          <div class="karte">
+            <p class="etikett">KontaktBlock · grosseNummer</p>
+            <KontaktBlock grosseNummer rezepte={false} />
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <p class="etikett">.faktenliste · langer Begriff (Spalte so breit wie das längste Wort)</p>
+        <dl class="faktenliste">
+          <div><dt>Zusatzbezeichnung</dt><dd>Naturheilverfahren</dd></div>
+          <div><dt>Sprachen</dt><dd>Deutsch, Englisch</dd></div>
+          <div><dt>Schließzeit</dt><dd>{datumsSpanne('2026-12-24', '2026-12-26')}</dd></div>
+        </dl>
+      </div>
+    </div>
+  </Abschnitt>
+
+  {/* Die Muster-Stelle ==OFFEN== nur im Entwurf – sonst greift die Build-Sperre des Rechtstexts
+      (diese Seite wird im Live-Build ohnehin entfernt, gerendert wird sie vorher trotzdem). */}
+  <Rechtstext
+    label="Rechtstext (Muster)"
+    html={bereiteRechtstextAuf(
+      '<!-- Kommentar wird entfernt --><h2 id="m-recht-a">Rechtstext · erster Abschnitt</h2><p>Der Baustein Rechtstext setzt Markdown-HTML in die Lesespalte. Kontakt per E-Mail an <a href="mailto:info@hausarztpraxis-fuhlsbuettel.de">info@hausarztpraxis-fuhlsbuettel.de</a> oder unter 040 50 47 50.</p>' +
+        (ENTWURF ? '<p>==OFFEN: So erscheint eine offene Stelle; sie wird oben im Entwurfs-Hinweis mitgezählt.==</p>' : '') +
+        '<h2 id="m-recht-b">Rechtstext · zweiter Abschnitt</h2><p>Das Inhaltsverzeichnis entsteht aus den h2 des fertigen HTML.</p>',
+    )}
+  />
+
+  <TerminBand
+    id="m-terminband"
+    dachzeile="TerminBand · zweiteAktion"
+    titel="Ihre Frage war nicht dabei?"
+    betonung="nicht dabei"
+    text="Zweite Aktion konfigurierbar, im Slot Zusätzliches unter dem Text."
+    zweiteAktion={{ href: '/service/#anfrage', label: 'Zum Formular', icon: 'rezept' }}
+  >
+    <Sprechzeiten variante="kompakt" />
+  </TerminBand>
+
+  <!-- ============ Gründe ============ -->
+  <Abschnitt grund="tuerkis" gefasst abstand="klein" titelId="m-gruende">
+    <AbschnittsKopf dachzeile="Abschnitt · tuerkis · gefasst" titel="Zarte Türkis-Fläche als weiche Tafel" id="m-gruende" text="Mit gefasst liegt die Grundfarbe als gerundete Fläche innerhalb der Inhaltsbreite." />
+    <div class="reihe">
+      <Knopf href="#m-gruende" iconEnde="pfeil">Primär auf Türkis</Knopf>
+      <Knopf href="#m-gruende" variante="sekundaer">Sekundär</Knopf>
+    </div>
+  </Abschnitt>
+  <Abschnitt grund="dunkel" abstand="klein" titelId="m-dunkel">
+    <AbschnittsKopf dachzeile="Abschnitt · dunkel" titel="Dunkelblau: Farben stellen sich um" betonung="stellen sich um" id="m-dunkel" text="Text, Linien, Akzente und Fokusringe wechseln automatisch (Klasse .auf-dunkel)." />
+    <div class="reihe">
+      <Knopf href="#m-dunkel" iconEnde="pfeil">Primär</Knopf>
+      <Knopf href="#m-dunkel" variante="sekundaer">Sekundär</Knopf>
+      <a class="textlink" href="#m-dunkel">Textlink <Icon name="pfeil" /></a>
+    </div>
+  </Abschnitt>
+
+  <TerminBand />
+</Basis>
+
+<style>
+  .muster-stapel {
+    display: grid;
+    gap: 2.5rem;
+  }
+  .muster-stapel > div > .etikett,
+  .karte > .etikett,
+  .haelften > div > .etikett,
+  .raster-3 > div > .etikett {
+    margin-bottom: 0.9rem;
+  }
+  .muster-abstand {
+    margin-top: clamp(2rem, 4vw, 3rem);
+  }
+  .muster-dunkel {
+    padding: 1.5rem;
+    border-radius: var(--r-l);
+    background: var(--blau-900);
+  }
+  .muster-schmal {
+    max-width: 21rem;
+  }
+  .muster-abstand-klein {
+    margin-top: 1rem;
+  }
+  :global(.muster-chip-schmal) {
+    max-width: 14rem;
+  }
+  .marken {
+    --reihe: 1rem;
+    align-items: stretch;
+  }
+  .marken figure {
+    display: grid;
+    justify-items: center;
+    align-content: end;
+    gap: 0.5rem;
+    min-width: 6.5rem;
+    padding: 1rem 0.9rem 0.7rem;
+    border-radius: var(--r-m);
+    background: var(--sand-50);
+    font-size: 0.9375rem;
+  }
+  .marken figure.marken__dunkel {
+    background: var(--blau-900);
+  }
+  .farben {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+    gap: 1rem;
+  }
+  .farben li {
+    display: grid;
+    gap: 0.15rem;
+  }
+  .farben__feld {
+    display: flex;
+    align-items: flex-end;
+    height: 4.5rem;
+    padding: 0.5rem 0.7rem;
+    border-radius: var(--r-s);
+    box-shadow: inset 0 0 0 1px var(--linie-zart);
+    font-size: 0.875rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .farben__feld--dunkel {
+    color: #fff;
+  }
+  code {
+    font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-size: 0.875rem;
+  }
+  .schrift {
+    display: grid;
+    gap: 2.5rem var(--spalt);
+    margin-top: 3rem;
+    padding-top: 2.5rem;
+    border-top: 1px solid var(--linie);
+  }
+  .schrift > div:first-child {
+    display: grid;
+    gap: 1rem;
+  }
+  @media (min-width: 900px) {
+    .schrift {
+      grid-template-columns: 1.2fr 1fr;
+    }
+  }
+  .signets {
+    --reihe: 1.25rem;
+    align-items: stretch;
+  }
+  .signets figure {
+    display: grid;
+    justify-items: center;
+    align-content: end;
+    gap: 0.6rem;
+    min-width: 7rem;
+    padding: 1.25rem 1rem 0.8rem;
+    border-radius: var(--r-m);
+    background: var(--sand-50);
+    font-size: 0.9375rem;
+  }
+  .signets__dunkel {
+    background: var(--blau-900) !important;
+    color: var(--sand-100);
+  }
+  .icons {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+    gap: 0.5rem;
+  }
+  .icons li {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    padding: 0.6rem 0.8rem;
+    border-radius: var(--r-s);
+    background: var(--sand-50);
+  }
+  .fotos {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--spalt);
+    align-items: end;
+  }
+  .fotos figcaption {
+    margin-top: 0.6rem;
+  }
+  .fotos__quer {
+    grid-column: 1 / -1;
+  }
+  @media (min-width: 900px) {
+    .fotos {
+      grid-template-columns: 1.25fr 1fr 1fr 1.9fr;
+    }
+    .fotos__quer {
+      grid-column: auto;
+    }
+  }
+</style>

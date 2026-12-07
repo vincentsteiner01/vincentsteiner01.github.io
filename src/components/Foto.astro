@@ -1,0 +1,304 @@
+---
+/**
+ * Foto – Bild in der Formsprache der Website: Bogen oben oder weich gerundet.
+ *
+ * Mit `bild` (Eintrag aus src/data/fotos.ts) zeigt es das Foto, optimiert über astro:assets
+ * (AVIF, WebP, JPEG in passenden Breiten). Ohne `bild` zeigt es den Platzhalter: feine
+ * Ginkgo-Linienzeichnung in Türkis auf einem Verlauf von Sand zu zartem Türkis.
+ *
+ * Formate (zugleich die Vorgabe für das Shooting):
+ *   bogen     4:5, Bogen oben – Hero und große Bilder; Motiv mittig, Köpfe im oberen Drittel
+ *   portrait  4:5, Bogen oben – Ärztinnen und Team
+ *   quer      3:2, weich gerundet – Teamfoto, Praxisräume
+ * Seiten dürfen die Form überschreiben (z. B. Hero mobil quadratisch:
+ * `.auftakt__bild :global(.foto) { --form: 1 }`). Das Foto füllt die Form immer ganz,
+ * `fokus` in fotos.ts legt fest, welcher Teil dabei sichtbar bleibt.
+ *
+ * <Foto format="bogen" echo bild={fotos.hero} groessen="(min-width: 900px) 28rem, min(22rem, 100vw - 2.5rem)" vorrang />
+ * <Foto format="portrait" bild={fotos.portraits.schmidt} />
+ * <Foto format="quer" motiv={2} beschriftung="Teamfoto folgt" />          Platzhalter
+ *
+ * Beschriftung: Ist `beschriftung` gesetzt, steht sie als Pille unten links (Platzhalter
+ * ohne Angabe: „Foto folgt“). Symbolbilder (`symbolbild: true` in fotos.ts) tragen dort
+ * sonst die Marke „Symbolbild“; Screenreader hören „Symbolbild:“ als Anfang des
+ * Alternativtexts. Ein leerer Alternativtext (schmückendes Detailfoto) bleibt leer.
+ *
+ * Braucht für den Platzhalter die Vorlagen aus GinkgoSprite (im Layout Basis enthalten).
+ */
+import { Picture } from 'astro:assets';
+import Icon from './Icon.astro';
+import { BLATT_BOX, blattViewBox } from '../lib/ginkgo';
+import type { Bild } from '../data/fotos';
+
+type Format = 'bogen' | 'portrait' | 'quer';
+
+interface Props {
+  format?: Format;
+  /** Foto aus src/data/fotos.ts; ohne Angabe erscheint der Platzhalter */
+  bild?: Bild;
+  /** sizes-Attribut: wie breit das Bild auf der Seite erscheint (Standard je Format) */
+  groessen?: string;
+  /** Bild steht beim Laden oben im Bild (Hero): sofort und mit Vorrang laden */
+  vorrang?: boolean;
+  /** Text der Pille unten links */
+  beschriftung?: string;
+  /** Beschreibung für Screenreader – nur für den Platzhalter; Fotos bringen ihren Text aus fotos.ts mit */
+  alt?: string;
+  /** Platzhalter: Anschnitt der Blattzeichnung: 1 mittig · 2 von links unten · 3 von rechts */
+  motiv?: 1 | 2 | 3;
+  /** Feine Echo-Linie um den Bogen (nur Format bogen) */
+  echo?: boolean;
+  class?: string;
+}
+const {
+  format = 'bogen',
+  bild,
+  groessen,
+  vorrang = false,
+  beschriftung,
+  alt = 'Platzhalter: Hier folgt ein Foto aus der Praxis.',
+  motiv = 1,
+  echo = false,
+  class: klasse,
+} = Astro.props;
+
+/** Breiten für srcset – bis etwa zur doppelten Anzeigebreite */
+const BREITEN: Record<Format, number[]> = {
+  bogen: [360, 480, 640, 800, 960, 1200],
+  portrait: [240, 320, 480, 640, 800],
+  quer: [480, 640, 800, 1000, 1200, 1500],
+};
+const GROESSEN: Record<Format, string> = {
+  bogen: '(min-width: 720px) 28rem, min(22rem, 100vw - 2.5rem)',
+  portrait: '(min-width: 640px) 18rem, 40vw',
+  quer: '(min-width: 900px) 34rem, min(34rem, 100vw - 2.5rem)',
+};
+
+const pille = beschriftung ?? (bild ? undefined : 'Foto folgt');
+const marke = bild?.symbolbild && !beschriftung;
+const breiten = bild ? BREITEN[format].filter((b) => b <= bild.src.width) : [];
+---
+
+<div class:list={['foto-rahmen', echo && 'foto-rahmen--echo', klasse]}>
+  {
+    bild ? (
+      <div class:list={['foto', `foto--${format}`, 'foto--bild']} style={bild.fokus ? `--fokus: ${bild.fokus}` : undefined}>
+        <Picture
+          src={bild.src}
+          alt={bild.symbolbild && bild.alt ? `Symbolbild: ${bild.alt}` : bild.alt}
+          formats={['avif', 'webp']}
+          widths={breiten}
+          sizes={groessen ?? GROESSEN[format]}
+          quality={72}
+          priority={vorrang}
+          class="foto__img"
+          pictureAttributes={{ class: 'foto__picture' }}
+        />
+        {marke && (
+          <span class="foto__marke" aria-hidden="true">
+            Symbolbild
+          </span>
+        )}
+        {pille && (
+          <span class="foto__pille">
+            <Icon name="kamera" />
+            <span>{pille}</span>
+          </span>
+        )}
+      </div>
+    ) : (
+      <div class:list={['foto', `foto--${format}`, `foto--motiv-${motiv}`]} role="img" aria-label={alt}>
+        <svg class="foto__blatt" viewBox={blattViewBox} aria-hidden="true">
+          <use
+            href={format === 'bogen' ? '#ginkgo-linie' : '#ginkgo-linie-ruhig'}
+            x={BLATT_BOX.x}
+            y={BLATT_BOX.y}
+            width={BLATT_BOX.w}
+            height={BLATT_BOX.h}
+          />
+        </svg>
+        <span class="foto__pille">
+          <Icon name="kamera" />
+          <span>{pille}</span>
+        </span>
+      </div>
+    )
+  }
+</div>
+
+<style>
+  .foto-rahmen {
+    position: relative;
+  }
+  .foto {
+    --form: 0.8;
+    container-type: inline-size;
+    position: relative;
+    aspect-ratio: var(--form);
+    overflow: hidden;
+    isolation: isolate;
+    border-radius: 50% 50% var(--r-l) var(--r-l) / calc(50% * var(--form)) calc(50% * var(--form)) var(--r-l) var(--r-l);
+    background:
+      radial-gradient(95% 60% at 24% 10%, rgb(251 248 242 / 0.6), transparent 66%),
+      linear-gradient(168deg, var(--sand-200) 8%, #e6e2d0 46%, var(--tuerkis-100) 96%);
+    color: var(--tuerkis-500);
+  }
+  .foto--quer {
+    --form: 1.5;
+    border-radius: var(--r-l);
+  }
+
+  /* ---------- Foto ---------- */
+  .foto :global(.foto__picture) {
+    position: absolute;
+    inset: 0;
+    display: block;
+  }
+  .foto :global(.foto__img) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: var(--fokus, 50% 50%);
+  }
+  /* Feine Innenkante: helle Fotos verlieren auf dem Sandgrund sonst ihre Form */
+  .foto--bild::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px rgb(20 38 63 / 0.08);
+    pointer-events: none;
+  }
+  .foto__marke {
+    position: absolute;
+    z-index: 1;
+    left: clamp(0.75rem, 5%, 1.25rem);
+    bottom: clamp(0.75rem, 5%, 1.25rem);
+    padding: 0.2rem 0.6rem 0.22rem;
+    border-radius: var(--r-pille);
+    background: rgb(251 248 242 / 0.86);
+    color: var(--blau-900);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    line-height: 1.4;
+    text-transform: uppercase;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
+
+  /* ---------- Platzhalter ---------- */
+  .foto__blatt {
+    position: absolute;
+    overflow: visible;
+  }
+
+  /* Motiv 1: ganzes Blatt, mittig, leicht geneigt */
+  .foto--motiv-1 .foto__blatt {
+    left: 10%;
+    top: 25%;
+    width: 78%;
+    transform: rotate(-9deg);
+    transform-origin: 50% 60%;
+  }
+  /* Motiv 2: groß von links unten angeschnitten */
+  .foto--motiv-2 .foto__blatt {
+    left: -38%;
+    bottom: -6%;
+    width: 150%;
+    transform: rotate(12deg);
+    transform-origin: 50% 80%;
+  }
+  /* Motiv 3: von rechts angeschnitten */
+  .foto--motiv-3 .foto__blatt {
+    left: 12%;
+    bottom: -2%;
+    width: 140%;
+    transform: rotate(-24deg);
+    transform-origin: 50% 80%;
+  }
+  .foto--quer.foto--motiv-1 .foto__blatt {
+    left: 30%;
+    top: 12%;
+    width: 46%;
+  }
+  .foto--quer.foto--motiv-2 .foto__blatt {
+    left: -8%;
+    bottom: -42%;
+    width: 78%;
+  }
+  .foto--quer.foto--motiv-3 .foto__blatt {
+    left: 44%;
+    bottom: -36%;
+    width: 72%;
+  }
+
+  .foto__pille {
+    position: absolute;
+    z-index: 1;
+    left: clamp(0.9rem, 6%, 1.5rem);
+    bottom: clamp(0.9rem, 6%, 1.5rem);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.4rem 0.95rem 0.4rem 0.75rem;
+    border-radius: var(--r-pille);
+    background: rgb(251 248 242 / 0.94);
+    box-shadow: inset 0 0 0 1px var(--linie-zart);
+    color: var(--blau-900);
+    font-size: var(--fs-mini);
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+  .foto__pille :global(.icon) {
+    width: 1.1rem;
+    height: 1.1rem;
+    color: var(--petrol-700);
+  }
+
+  /* Kleine Flächen (z. B. Porträts neben dem Namen bei 320–390 px): die Beschriftung bleibt –
+     ohne Kamera-Zeichen, über die ganze Breite, zur Not zweizeilig („Porträt / folgt“) */
+  @container (max-width: 10.5rem) {
+    .foto__pille {
+      left: 0.375rem;
+      right: 0.375rem;
+      bottom: 0.375rem;
+      justify-content: center;
+      padding: 0.3rem 0.3rem 0.35rem;
+      border-radius: 0.75rem;
+      line-height: 1.2;
+      text-align: center;
+      white-space: normal;
+      hyphens: auto;
+      hyphenate-limit-chars: 6 3 3;
+    }
+    .foto__pille :global(.icon) {
+      display: none;
+    }
+    .foto__marke {
+      left: 0.375rem;
+      bottom: 0.375rem;
+      max-width: calc(100% - 0.75rem);
+      overflow: hidden;
+      padding: 0.12rem 0.4rem 0.14rem;
+      font-size: 0.5625rem;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+    }
+  }
+
+  /* Echo: feine Linie, leicht versetzt – gibt dem frei stehenden Bogen Halt */
+  .foto-rahmen--echo {
+    padding: 1.1rem 1.1rem 0 0;
+  }
+  .foto-rahmen--echo::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 1.1rem 1.1rem;
+    border: 1px solid var(--linie);
+    border-radius: 50% 50% var(--r-l) var(--r-l) / calc(50% * 0.8) calc(50% * 0.8) var(--r-l) var(--r-l);
+    pointer-events: none;
+  }
+</style>

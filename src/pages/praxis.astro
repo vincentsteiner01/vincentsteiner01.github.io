@@ -1,0 +1,582 @@
+---
+/**
+ * Seite „Praxis und Team“ (/praxis/) – aufgebaut aus den Bausteinen (src/components/LIESMICH.md).
+ * Texte: src/inhalte/praxis-seite.ts · Ärztinnen und Team: src/data/praxis.ts · Fotos: src/data/fotos.ts.
+ *
+ * Aufbau (bildgeführt, wenig Text):
+ *   SeitenKopf → Karussell (fotos.karussell, halb auf Sand, halb auf dem hellen Abschnitt darunter)
+ *   → „Wie wir arbeiten“ mit wachsendem Ginkgoblatt (GinkgoWachstum, klebt neben den Textblöcken)
+ *   → GinkgoSplit „farbe“ (Innere Medizin | Naturheilverfahren, Hintergrund fotos.split.natur)
+ *   → Werte → Ärztinnen als senkrechte Karten (Foto oben) → Pinnwand „Unser Praxisteam“.
+ *
+ * Sprungmarken: #haltung · #innere-medizin · #naturheilverfahren · #werte · #team,
+ * dazu je Ärztin #<slug> (Ziel der Person-Einträge aus aerztinnenSchema() in praxisSchema()).
+ * Eigene Überschriften laufen durch titelText(), eigene Absätze durch fest().
+ */
+import { Picture } from 'astro:assets';
+import Basis from '../layouts/Basis.astro';
+import SeitenKopf from '../components/SeitenKopf.astro';
+import Abschnitt from '../components/Abschnitt.astro';
+import AbschnittsKopf from '../components/AbschnittsKopf.astro';
+import Chip from '../components/Chip.astro';
+import Pruefen from '../components/Pruefen.astro';
+import Icon from '../components/Icon.astro';
+import TerminBand from '../components/TerminBand.astro';
+import Sprungmarken from '../components/Sprungmarken.astro';
+import Karussell from '../components/Karussell.astro';
+import GinkgoWachstum from '../components/GinkgoWachstum.astro';
+import GinkgoSplit from '../components/GinkgoSplit.astro';
+import Pinnwand from '../components/Pinnwand.astro';
+
+import { aerztinnen, team } from '../data/praxis';
+import { fotos, type Bild } from '../data/fotos';
+import { praxisSchema, brotkrumenSchema } from '../lib/schema';
+import { BLATT_BOX, blattViewBox } from '../lib/ginkgo';
+import { fest, fach, titelText } from '../lib/text';
+import { praxisSeite as t } from '../inhalte/praxis-seite';
+import { startseite } from '../inhalte/startseite';
+
+/* ---------- Gliederung ----------
+   Dachzeilen und Titel der Abschnitte sind kurze Navigationstexte; das Inhaltsmodul
+   sieht dafür (noch) keine Felder vor. Der Team-Titel kommt aus den Texten der Startseite. */
+const gliederung = {
+  haltung: { dachzeile: 'Arbeitsweise', titel: 'Wie wir arbeiten' },
+  werte: { dachzeile: 'Werte', titel: 'Was uns wichtig ist', betonung: 'wichtig' },
+  team: { dachzeile: startseite.team.dachzeile, titel: startseite.team.titel },
+};
+/** „Was uns wichtig ist“ (Werte) – auf Kundenwunsch vom 25.11.2026 vorerst ausgeblendet; true holt den Abschnitt zurück */
+const werteZeigen = false;
+const sprungmarken = [
+  { titel: 'Arbeitsweise', href: '#haltung' },
+  { titel: 'Innere Medizin', href: '#innere-medizin' },
+  { titel: 'Naturheilverfahren', href: '#naturheilverfahren' },
+  ...(werteZeigen ? [{ titel: 'Werte', href: '#werte' }] : []),
+  { titel: 'Team', href: '#team' },
+];
+
+/* ---------- Haltung: Verweis zum Formular, das der dritte Textblock erwähnt ----------
+   `zusatz` steht ab 360 px sichtbar dabei; darunter wird er nur vorgelesen, damit der Link einzeilig bleibt. */
+const haltungVerweis: Record<number, { label: string; zusatz?: string; href: string } | undefined> = {
+  2: { label: 'Zum Formular', zusatz: ' im Bereich Service', href: '/service/#anfrage' },
+};
+
+/* ---------- Ärztinnen: senkrechte Karten, Foto über die ganze Kartenbreite ---------- */
+const mitTitel = (name: string) => name.replace(/Dr\.\s*med\./, 'Dr. med.');
+const altText = (b: Bild) => (b.symbolbild && b.alt ? `Symbolbild: ${b.alt}` : b.alt);
+/* Breiten fürs srcset: Das Foto ist höchstens 37.5rem breit (zwei Karten in 80rem), bei doppelter Dichte 1200 px */
+const PORTRAIT_BREITEN = [400, 560, 720, 900, 1200];
+const portraitBreiten = (b: Bild) => {
+  const liste = PORTRAIT_BREITEN.filter((w) => w <= b.src.width);
+  return liste.length ? liste : [b.src.width];
+};
+const portraitGroessen = '(min-width: 1422px) 37.5rem, (min-width: 720px) calc(50vw - 5rem), calc(100vw - 3.5rem)';
+
+/* ---------- Praxisteam: Pinnwand mit Zettel ---------- */
+const zahlwort = ['', 'Eine', 'Zwei', 'Drei', 'Vier', 'Fünf', 'Sechs', 'Sieben', 'Acht'];
+/* Solange Namen fehlen, steht auf dem Zettel nur die Zeile „Vier Medizinische Fachangestellte“ – keine leeren Namen. */
+const namenFehlen = team.some((m) => !m.name || /^name folgt$/i.test(m.name.trim()));
+const teamRolle = team.every((m) => m.rolle === team[0]?.rolle) ? team[0]?.rolle : 'Mitarbeitende';
+const teamZeile = `${zahlwort[team.length] ?? team.length} ${teamRolle}`;
+const teamPruefen = [...new Set(team.map((m) => m.pruefen).filter(Boolean))].join(' ');
+const aufzaehlen = (namen: string[]) =>
+  namen.length < 2 ? namen.join('') : `${namen.slice(0, -1).join(', ')} und ${namen[namen.length - 1]}`;
+const zettel = {
+  titel: teamZeile,
+  text: namenFehlen ? 'Ihr erster Kontakt am Telefon und am Empfang.' : aufzaehlen(team.map((m) => m.name)),
+  pruefen: teamPruefen || undefined,
+};
+
+/* ---------- Strukturierte Daten: die Praxis (#praxis, Ziel von worksFor) und je Ärztin eine Person, dazu die Brotkrumen ----------
+   SEO/GEO 25.11.2026: vorher nur die Ärztinnen – deren worksFor zeigte auf eine Praxis, die diese Seite nicht beschrieb. */
+const schema = [
+  ...praxisSchema(),
+  ...brotkrumenSchema([
+    { titel: 'Startseite', href: '/' },
+    { titel: 'Praxis', href: '/praxis/' },
+  ]),
+];
+---
+
+<Basis titel={t.seo.title} beschreibung={t.seo.description} schema={schema}>
+  <SeitenKopf
+    brotkrumen={[{ titel: 'Praxis' }]}
+    dachzeile={t.kopf.dachzeile}
+    titel={t.kopf.titel}
+    betonung="internistisch"
+    text={t.kopf.text}
+    class="praxis-kopf"
+  >
+    <Sprungmarken eintraege={sprungmarken} />
+  </SeitenKopf>
+
+  <!-- ============ Bildstreifen: halb auf dem Seitengrund, halb auf dem hellen Abschnitt darunter ============ -->
+  <div class="streifen">
+    <Karussell bilder={fotos.karussell} vorn />
+  </div>
+
+  <!-- ============ Haltung: wie wir arbeiten ============ -->
+  <Abschnitt id="haltung" grund="hell" titelId="haltung-titel" class="haltung-abschnitt">
+    <!-- Reihenfolge im Quelltext = Reihenfolge auf schmalen Bildschirmen: Überschrift, Blatt, Textblöcke.
+         Ab 720 px steht das Blatt rechts und wächst, während die Textblöcke vorbeiziehen. -->
+    <div class="haltung">
+      <AbschnittsKopf
+        dachzeile={gliederung.haltung.dachzeile}
+        titel={gliederung.haltung.titel}
+        id="haltung-titel"
+        class="haltung__kopf"
+      />
+
+      <div class="haltung__blatt">
+        <GinkgoWachstum variante="blatt" sticky />
+      </div>
+
+      <div class="haltung__bloecke">
+        {
+          t.haltung.map((block, i) => {
+            const verweis = haltungVerweis[i];
+            return (
+              <div class="haltung__block">
+                <h3>{titelText(block.titel)}</h3>
+                <div class="haltung__absaetze">
+                  {block.text.map((absatz) => (
+                    <p>{fest(absatz)}</p>
+                  ))}
+                </div>
+                {verweis && (
+                  <a class="textlink" href={verweis.href}>
+                    <span>{verweis.label}{verweis.zusatz && <span class="haltung__zusatz">{verweis.zusatz}</span>}</span>
+                    <Icon name="pfeil" />
+                  </a>
+                )}
+                <Pruefen text={block.pruefen} offen />
+              </div>
+            );
+          })
+        }
+      </div>
+    </div>
+  </Abschnitt>
+
+  <!-- ============ Zwei Hälften: Innere Medizin und Naturheilverfahren ============ -->
+  <GinkgoSplit
+    variante="farbe"
+    hintergrund={fotos.split.natur ?? fotos.haltung}
+    links={{ id: 'innere-medizin', ...t.innereMedizin }}
+    rechts={{ id: 'naturheilverfahren', ...t.naturheilkunde }}
+  />
+  <div class="huelle medizin-fuss">
+    <a class="textlink" href="/leistungen/">
+      Alle Leistungen im Überblick
+      <Icon name="pfeil" />
+    </a>
+  </div>
+
+  <!-- ============ Werte (ausgeblendet, siehe werteZeigen) ============ -->
+  {werteZeigen && (
+  <div class="werte-raum">
+    <Abschnitt id="werte" grund="dunkel" gefasst abstand="kein" titelId="werte-titel">
+      <AbschnittsKopf
+        dachzeile={gliederung.werte.dachzeile}
+        titel={gliederung.werte.titel}
+        betonung={gliederung.werte.betonung}
+        id="werte-titel"
+      />
+      <ul class="werte">
+        {
+          t.werte.map((wert) => (
+            <li class="wert">
+              <h3>{titelText(wert.titel)}</h3>
+              <p>{fest(wert.text)}</p>
+            </li>
+          ))
+        }
+      </ul>
+    </Abschnitt>
+  </div>
+  )}
+
+  <!-- ============ Team ============ -->
+  <Abschnitt id="team" titelId="team-titel">
+    <AbschnittsKopf
+      dachzeile={gliederung.team.dachzeile}
+      titel={gliederung.team.titel}
+      text={t.teamEinleitung[0]}
+      id="team-titel"
+      anordnung="geteilt"
+      ausrichtung="oben"
+    >
+      {t.teamEinleitung.slice(1).map((absatz) => <p class="vorspann">{fest(absatz)}</p>)}
+    </AbschnittsKopf>
+
+    <div class="aerztinnen">
+      {
+        aerztinnen.map((a, i) => {
+          const bild = fotos.portraits[a.slug];
+          return (
+            <article class="arzt" id={a.slug} aria-labelledby={`${a.slug}-name`} data-einblenden>
+              {bild ? (
+                <div class="arzt__bild" style={bild.fokus ? `--fokus: ${bild.fokus}` : undefined}>
+                  <Picture
+                    src={bild.src}
+                    alt={altText(bild)}
+                    formats={['avif', 'webp']}
+                    widths={portraitBreiten(bild)}
+                    sizes={portraitGroessen}
+                    quality={72}
+                    loading="lazy"
+                    decoding="async"
+                    class="arzt__img"
+                    pictureAttributes={{ class: 'arzt__picture' }}
+                  />
+                  {bild.symbolbild && (
+                    <span class="arzt__marke" aria-hidden="true">
+                      Symbolbild
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <div class:list={['arzt__bild', 'arzt__bild--leer', `arzt__bild--motiv-${(i % 2) + 1}`]} aria-hidden="true">
+                  <svg class="arzt__blatt" viewBox={blattViewBox} focusable="false">
+                    <use href="#ginkgo-linie-ruhig" x={BLATT_BOX.x} y={BLATT_BOX.y} width={BLATT_BOX.w} height={BLATT_BOX.h} />
+                  </svg>
+                </div>
+              )}
+              <div class="arzt__wer">
+                <h3 id={`${a.slug}-name`}>{mitTitel(a.name)}</h3>
+                <p class="arzt__fach">{fach(a.facharzt)}</p>
+              </div>
+              <div class="arzt__angaben">
+                <dl class="faktenliste arzt__fakten">
+                  {a.zusatz.length > 0 && (
+                    <div>
+                      <dt>{a.zusatz.length > 1 ? 'Zusatzbezeichnungen' : 'Zusatzbezeichnung'}</dt>
+                      <dd>
+                        <ul class="chips">
+                          {a.zusatz.map((z) => (
+                            <Chip ton="tuerkis" als="li">
+                              {z}
+                            </Chip>
+                          ))}
+                        </ul>
+                      </dd>
+                    </div>
+                  )}
+                  {a.schwerpunkte.length > 0 && (
+                    <div>
+                      <dt>Schwerpunkte</dt>
+                      <dd>
+                        <ul class="strich-liste">
+                          {a.schwerpunkte.map((s) => (
+                            <li>{fest(s)}</li>
+                          ))}
+                        </ul>
+                      </dd>
+                    </div>
+                  )}
+                  {a.sprachen.length > 0 && (
+                    <div>
+                      <dt>{a.sprachen.length > 1 ? 'Sprachen' : 'Sprache'}</dt>
+                      <dd>{a.sprachen.join(', ')}</dd>
+                    </div>
+                  )}
+                  {a.vita.length > 0 && (
+                    <div>
+                      <dt>Werdegang</dt>
+                      <dd>
+                        <ul class="strich-liste">
+                          {a.vita.map((station) => (
+                            <li>{fest(station)}</li>
+                          ))}
+                        </ul>
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+                <Pruefen text={a.pruefen} offen />
+              </div>
+            </article>
+          );
+        })
+      }
+    </div>
+
+    <Pinnwand notizen={fotos.pinnwand} titel="Unser Praxisteam" zettel={zettel} class="praxisteam" />
+  </Abschnitt>
+
+  <TerminBand />
+</Basis>
+
+<style>
+  /* ---------- Bildstreifen ----------
+     Der Streifen liegt auf der Grenze zwischen Seitenkopf (Sand) und „Wie wir arbeiten“ (hell):
+     die untere Hälfte steht schon auf dem hellen Grund – Kopf und Inhalt hängen so zusammen. */
+  .streifen {
+    background: linear-gradient(to bottom, transparent 50%, var(--sand-50) 50%);
+  }
+  /* Der Streifen rückt etwas näher an die Sprungmarken – mehr Bild im ersten Blick */
+  :global(body .seitenkopf.praxis-kopf) {
+    padding-bottom: clamp(2.25rem, 4.5vw, 3.75rem);
+  }
+  .haltung-abschnitt {
+    padding-top: clamp(3.5rem, 2rem + 5vw, 6.5rem);
+  }
+
+  /* ---------- Haltung ---------- */
+  .haltung {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'kopf'
+      'blatt'
+      'bloecke';
+  }
+  .haltung :global(.haltung__kopf) {
+    grid-area: kopf;
+    margin-bottom: clamp(1.75rem, 3.4vw, 2.75rem);
+  }
+  .haltung__bloecke {
+    grid-area: bloecke;
+  }
+  .haltung__block {
+    display: grid;
+    justify-items: start;
+    gap: 0.9rem;
+    padding-block: clamp(1.6rem, 2.8vw, 2.25rem);
+    border-top: 1px solid var(--linie);
+  }
+  .haltung__block:last-child {
+    padding-bottom: 0;
+  }
+  .haltung__absaetze {
+    display: grid;
+    gap: 0.9rem;
+    max-width: 36em;
+    color: var(--text-weich);
+    text-wrap: pretty;
+  }
+  /* Schmal: Das Blatt steht gleich unter der Überschrift und wächst, während es durchs Bild läuft */
+  .haltung__blatt {
+    grid-area: blatt;
+    justify-self: center;
+    width: min(100%, 17rem);
+    margin-bottom: clamp(1.5rem, 5vw, 2.5rem);
+  }
+  /* Ab 720 px: Text links, Blatt rechts. Die Spalte reicht über Kopf und Textblöcke – darin klebt das Blatt. */
+  @media (min-width: 720px) {
+    .haltung {
+      grid-template-columns: minmax(0, 1fr) clamp(13rem, 43.3vw - 6.5rem, 26rem);
+      grid-template-areas:
+        'kopf blatt'
+        'bloecke blatt';
+      grid-template-rows: auto 1fr;
+      column-gap: clamp(2.5rem, 6vw, 5rem);
+    }
+    .haltung__blatt {
+      align-self: stretch;
+      width: 100%;
+      margin-bottom: 0;
+    }
+  }
+
+  /* Sehr schmale Bildschirme: lange Wörter dürfen getrennt werden, der Verweis bleibt einzeilig */
+  @media (max-width: 359px) {
+    .haltung__absaetze,
+    .wert p {
+      hyphens: auto;
+      hyphenate-limit-chars: 10 4 4;
+    }
+    .haltung__zusatz {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  /* ---------- Zwei Hälften (GinkgoSplit) ---------- */
+  /* Schmal liegt die Blattscheibe halb über der Oberkante der rechten Hälfte – die Sprungmarke
+     hält sie ganz im Bild */
+  @media (max-width: 759.98px) {
+    :global(#naturheilverfahren) {
+      scroll-margin-top: calc(var(--platte, 7.75rem) / 2 + 0.75rem);
+    }
+  }
+  /* Verweis unter der Fläche */
+  .medizin-fuss {
+    display: flex;
+    justify-content: center;
+    padding-top: clamp(1.75rem, 3vw, 2.5rem);
+  }
+
+  /* ---------- Werte ---------- */
+  .werte-raum {
+    padding-top: var(--abschnitt-klein);
+  }
+  .werte {
+    display: grid;
+    gap: clamp(1.75rem, 3.2vw, 2.75rem) clamp(2rem, 5vw, 4.5rem);
+  }
+  .wert {
+    display: grid;
+    align-content: start;
+    gap: 0.65rem;
+    padding-top: clamp(1.1rem, 2vw, 1.5rem);
+    border-top: 1px solid var(--linie);
+  }
+  .wert p {
+    max-width: 32em;
+    color: var(--text-weich);
+    text-wrap: pretty;
+  }
+  @media (min-width: 720px) {
+    .werte {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  /* ---------- Team ---------- */
+  /* Sprungmarke: Der Abschnitt beginnt bündig unter der Kopfzeile – die Werte-Tafel davor blitzt nicht hervor */
+  :global(#team) {
+    scroll-margin-top: -1.25rem;
+  }
+
+  /* ---------- Team: Ärztinnen als senkrechte Karten ---------- */
+  .aerztinnen {
+    display: grid;
+    gap: var(--spalt);
+  }
+  .arzt {
+    --innen: clamp(0.5rem, 1vw, 0.75rem);
+    --rand-karte: clamp(1.25rem, 2.6vw, 2rem);
+    display: grid;
+    grid-template-rows: auto auto 1fr;
+    align-content: start;
+    border-radius: var(--r-l);
+    background: var(--flaeche);
+    box-shadow: inset 0 0 0 1px var(--linie-zart);
+    scroll-margin-top: 1rem;
+  }
+  /* Zwei Karten nebeneinander: Foto, Name und Angaben stehen in beiden Karten auf einer Höhe */
+  @media (min-width: 720px) {
+    .aerztinnen {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    @supports (grid-template-rows: subgrid) {
+      .arzt {
+        grid-row: span 3;
+        grid-template-rows: subgrid;
+        row-gap: 0;
+      }
+    }
+  }
+
+  /* Foto: über die ganze Kartenbreite (mit schmalem Passepartout), feste Höhe, Ausschnitt aus fokus */
+  .arzt__bild {
+    position: relative;
+    height: 17.5rem;
+    margin: var(--innen) var(--innen) 0;
+    overflow: hidden;
+    isolation: isolate;
+    border-radius: calc(var(--r-l) - var(--innen) / 2);
+    background:
+      radial-gradient(95% 60% at 24% 10%, rgb(251 248 242 / 0.6), transparent 66%),
+      linear-gradient(168deg, var(--sand-200) 8%, #e6e2d0 46%, var(--tuerkis-100) 96%);
+  }
+  .arzt__bild :global(.arzt__picture) {
+    position: absolute;
+    inset: 0;
+    display: block;
+  }
+  .arzt__bild :global(.arzt__img) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: var(--fokus, 50% 50%);
+  }
+  /* feine Innenkante: helle Fotos behalten auf der hellen Karte ihre Form */
+  .arzt__bild::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px rgb(20 38 63 / 0.08);
+    pointer-events: none;
+  }
+  .arzt__marke {
+    position: absolute;
+    z-index: 1;
+    left: 0.875rem;
+    bottom: 0.875rem;
+    padding: 0.2rem 0.6rem 0.22rem;
+    border-radius: var(--r-pille);
+    background: rgb(251 248 242 / 0.86);
+    color: var(--blau-900);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    line-height: 1.4;
+    text-transform: uppercase;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
+  /* Ohne Foto: ruhige Fläche mit feiner Blattzeichnung (wie der Platzhalter von Foto, ohne Beschriftung) */
+  .arzt__bild--leer {
+    color: var(--tuerkis-500);
+  }
+  .arzt__blatt {
+    position: absolute;
+    overflow: visible;
+    opacity: 0.9;
+  }
+  .arzt__bild--motiv-1 .arzt__blatt {
+    left: 50%;
+    top: 14%;
+    width: min(17rem, 70%);
+    translate: -50% 0;
+    rotate: -9deg;
+  }
+  .arzt__bild--motiv-2 .arzt__blatt {
+    right: -8%;
+    bottom: -30%;
+    width: min(24rem, 90%);
+    rotate: 14deg;
+  }
+
+  .arzt__wer {
+    display: grid;
+    align-content: start;
+    gap: 0.4rem;
+    padding: clamp(1.25rem, 2.4vw, 1.75rem) var(--rand-karte) 0;
+  }
+  .arzt__wer h3 {
+    font-size: clamp(1.375rem, 1.2rem + 0.9vw, 1.875rem);
+  }
+  .arzt__fach {
+    color: var(--text-weich);
+    line-height: 1.4;
+  }
+  .arzt__angaben {
+    padding: clamp(1.25rem, 2.4vw, 1.75rem) var(--rand-karte) var(--rand-karte);
+  }
+  /* Angaben: globale .faktenliste (Begriffsspalte so breit wie das längste Wort,
+     in schmalen Spalten untereinander) – die letzte Zeile schließt ohne Linie, die Karte rahmt */
+  .arzt__fakten > div:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+  .arzt__fakten dt {
+    line-height: 1.3;
+  }
+  .arzt__angaben :global(.pruefen) {
+    margin-top: 1.1rem;
+  }
+
+  /* ---------- Team: Praxisteam (Pinnwand) ---------- */
+  .aerztinnen + :global(.praxisteam) {
+    margin-top: var(--abschnitt-klein);
+  }
+</style>

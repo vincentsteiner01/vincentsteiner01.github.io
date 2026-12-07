@@ -1,0 +1,47 @@
+---
+/**
+ * Musterseite für die ServicePille (noindex, nur im Entwurf): Dock unten rechts ab 600 px,
+ * Dialoge für Termin und Anfrage. Der untere Bereich trägt data-leiste-weicht – solange er im Bild
+ * ist, gleitet die Pille (und unter 600 px die Aktionsleiste) weg.
+ */
+import Basis from '../../layouts/Basis.astro';
+import SeitenKopf from '../../components/SeitenKopf.astro';
+import Abschnitt from '../../components/Abschnitt.astro';
+import AbschnittsKopf from '../../components/AbschnittsKopf.astro';
+import Hinweis from '../../components/Hinweis.astro';
+---
+
+<Basis titel="Service-Pille (Muster)" beschreibung="Musterseite für das schwebende Service-Dock mit Dialogen für Termin und Anfrage." noindex>
+  <SeitenKopf
+    brotkrumen={[{ titel: 'Entwurf' }, { titel: 'Service-Pille' }]}
+    dachzeile="Baustein"
+    titel="Service-Pille"
+    text="Ab 600 px unten rechts: Termin, Rezept, Überweisung, Befund und Nachricht. Mit JavaScript öffnet jeder Knopf einen Dialog, ohne führt er zur Kontakt- bzw. Service-Seite."
+  />
+
+  <Abschnitt grund="hell" titelId="pille-verhalten">
+    <AbschnittsKopf dachzeile="Verhalten" titel="Was die Pille tut" id="pille-verhalten" />
+    <ul class="strich-liste pille-muster__liste">
+      <li>Überfahren oder Tastaturfokus zeigt die Beschriftung; Escape blendet sie aus. Auf Touch-Geräten steht ein kurzes Wort unter jedem Icon.</li>
+      <li>Termin: Anruf, heute und die Woche, Akutsprechstunde, „Online buchen“ nur mit eingerichteter Online-Buchung.</li>
+      <li>Rezept, Überweisung, Befund, Nachricht: das Anfrage-Formular mit vorgewähltem Anliegen; Erfolg und Fehler im Dialog.</li>
+      <li>Escape oder „Schließen“ schließt den Dialog; ein Klick daneben nur, solange nichts eingetragen ist. Eingaben bleiben erhalten.</li>
+      <li>Auf /service/ erscheint die Pille nicht (dort steht das Formular schon). Abschalten: &lt;Basis servicePille=&#123;false&#125;&gt;.</li>
+    </ul>
+  </Abschnitt>
+
+  <Abschnitt grund="tuerkis" gefasst breite="schmal" titelId="pille-weicht" data-leiste-weicht>
+    <AbschnittsKopf dachzeile="data-leiste-weicht" titel="Hier weicht die Pille" id="pille-weicht" />
+    <Hinweis titel="Bereich mit data-leiste-weicht">
+      <p>Solange dieser Bereich im Bild ist, gleitet die Pille nach unten weg – so verdeckt sie weder Felder noch Absenden-Knöpfe. Ohne JavaScript bleibt sie auf solchen Seiten ganz aus.</p>
+    </Hinweis>
+  </Abschnitt>
+</Basis>
+
+<style>
+  .pille-muster__liste {
+    display: grid;
+    gap: 0.75rem;
+    max-width: 44rem;
+  }
+</style>

@@ -1,0 +1,122 @@
+---
+/**
+ * Aktionsleiste – fixe Leiste am unteren Rand, nur unter 600 px:
+ * Anrufen · Termin · Rezept. Jede Fläche ist mindestens 52 px hoch.
+ * Steht im Layout Basis; mit <Basis aktionsleiste={false}> abschaltbar.
+ * Bereiche, die sie nie verdecken soll (z. B. das Anfrageformular), tragen das Attribut
+ * data-leiste-weicht: Solange so ein Bereich im Bild ist, gleitet die Leiste weg (seite.ts);
+ * ohne Skript bleibt sie auf solchen Seiten aus.
+ * „Rezept“ führt zum Formular mit vorgewähltem Anliegen (/service/?anliegen=rezept#anfrage).
+ */
+import { praxis, termin } from '../data/praxis';
+import Icon from './Icon.astro';
+---
+
+<nav class="aktionsleiste" aria-label="Schnellzugriff" data-aktionsleiste>
+  <a href={praxis.telefon.href}>
+    <Icon name="telefon" />
+    <span>Anrufen</span>
+  </a>
+  <a class="aktionsleiste__haupt" href={termin.href} target={termin.extern ? '_blank' : undefined} rel={termin.extern ? 'noopener' : undefined}>
+    <Icon name="kalender" />
+    <span>Termin</span>
+  </a>
+  <a href="/service/?anliegen=rezept#anfrage">
+    <Icon name="rezept" />
+    <span>Rezept</span>
+  </a>
+</nav>
+
+<style>
+  .aktionsleiste {
+    display: none;
+  }
+  @media (max-width: 599px) {
+    .aktionsleiste {
+      position: fixed;
+      left: 0.6rem;
+      right: 0.6rem;
+      bottom: calc(0.6rem + env(safe-area-inset-bottom, 0px));
+      z-index: 50;
+      container-type: inline-size;
+      display: grid;
+      grid-template-columns: 1fr 1.15fr 1fr;
+      gap: 0.3rem;
+      padding: 0.3rem;
+      border-radius: var(--r-pille);
+      background: color-mix(in srgb, var(--sand-50) 96%, transparent);
+      box-shadow:
+        inset 0 0 0 1px var(--linie-zart),
+        0 16px 34px -14px rgb(20 38 63 / 0.5);
+      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: blur(10px);
+    }
+    .aktionsleiste a {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      min-height: 3.25rem;
+      padding-inline: 0.5rem;
+      border-radius: var(--r-pille);
+      color: var(--blau-900);
+      font-size: 1rem;
+      font-weight: 650;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .aktionsleiste a :global(.icon) {
+      color: var(--petrol-700);
+    }
+    .aktionsleiste .aktionsleiste__haupt {
+      background: var(--petrol-700);
+      color: #fff;
+    }
+    .aktionsleiste .aktionsleiste__haupt :global(.icon) {
+      color: inherit;
+    }
+    :global(html.menue-offen) .aktionsleiste {
+      display: none;
+    }
+    /* Weicht, solange ein Bereich mit [data-leiste-weicht] im Bild ist (seite.ts setzt html.leiste-weg) */
+    .aktionsleiste {
+      transition:
+        transform var(--dauer) var(--kurve),
+        opacity var(--dauer) var(--kurve),
+        visibility 0s linear 0s;
+    }
+    :global(html.leiste-weg) .aktionsleiste {
+      transform: translateY(calc(100% + 1.25rem));
+      opacity: 0;
+      visibility: hidden;
+      transition:
+        transform var(--dauer) var(--kurve),
+        opacity var(--dauer) var(--kurve),
+        visibility 0s linear var(--dauer);
+    }
+    /* Ohne Skript kann sie nicht weichen – auf solchen Seiten bleibt sie dann ganz aus */
+    :global(html:not(.js) body:has([data-leiste-weicht])) .aktionsleiste {
+      display: none;
+    }
+    /* Platz am Seitenende, damit die Leiste nichts verdeckt */
+    :global(body:has([data-aktionsleiste]) .fusszeile) {
+      padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+    }
+  }
+  /* Wenig Platz (sehr schmal oder große Schrift): enger setzen, notfalls ohne Icons */
+  @container (max-width: 22em) {
+    .aktionsleiste a {
+      gap: 0.3rem;
+      padding-inline: 0.2rem;
+    }
+    .aktionsleiste a :global(.icon) {
+      width: 1.1rem;
+      height: 1.1rem;
+    }
+  }
+  @container (max-width: 18.5em) {
+    .aktionsleiste a :global(.icon) {
+      display: none;
+    }
+  }
+</style>

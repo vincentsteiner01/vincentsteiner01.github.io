@@ -1,0 +1,262 @@
+---
+/**
+ * Musterseite für den Baustein GinkgoWachstum (noindex, nur im Entwurf).
+ * Zeigt beide Varianten im Zusammenhang, für den sie gedacht sind:
+ *   blatt  klebend neben den drei Textblöcken „Wie wir arbeiten“ (Seite Praxis)
+ *   stiel  am linken Rand der Leistungsliste (Startseite)
+ * Ersatzweg ohne CSS-Scroll-Animationen erzwingen: /entwurf/wachstum/?wachstum=js
+ */
+import Basis from '../../layouts/Basis.astro';
+import SeitenKopf from '../../components/SeitenKopf.astro';
+import Abschnitt from '../../components/Abschnitt.astro';
+import AbschnittsKopf from '../../components/AbschnittsKopf.astro';
+import Chip from '../../components/Chip.astro';
+import Pruefen from '../../components/Pruefen.astro';
+import Icon from '../../components/Icon.astro';
+import Leistungsliste from '../../components/Leistungsliste.astro';
+import TerminBand from '../../components/TerminBand.astro';
+import GinkgoWachstum from '../../components/GinkgoWachstum.astro';
+
+import { fest, titelText } from '../../lib/text';
+import { praxisSeite } from '../../inhalte/praxis-seite';
+import { startseite } from '../../inhalte/startseite';
+import { vorsorge } from '../../inhalte/leistungen/vorsorge';
+import { diagnostik } from '../../inhalte/leistungen/diagnostik';
+import { behandlung } from '../../inhalte/leistungen/behandlung';
+import { impfungenReise } from '../../inhalte/leistungen/impfungen-reise';
+import { eignungAtteste } from '../../inhalte/leistungen/eignung-atteste';
+import { akut } from '../../inhalte/leistungen/akut';
+
+const bereiche = [vorsorge, diagnostik, behandlung, impfungenReise, eignungAtteste, akut].map((b) => ({
+  slug: b.slug,
+  nummer: b.nummer,
+  titel: b.titel,
+  claim: b.claim,
+  stichworte: b.stichworte,
+}));
+const t = startseite;
+---
+
+<Basis
+  titel="Ginkgo-Wachstum (Entwurf)"
+  beschreibung="Musterseite: Ginkgo-Zeichnungen, die beim Scrollen wachsen – als großes Blatt neben Text und als feiner Trieb am Rand."
+  noindex
+>
+  <SeitenKopf
+    brotkrumen={[{ titel: 'Entwurf', href: '/entwurf/bausteine/' }, { titel: 'Ginkgo-Wachstum' }]}
+    dachzeile="Baustein · Bewegung"
+    titel="Ein Blatt, das beim Lesen wächst"
+    betonung="wächst"
+    text="Zwei ruhige Begleiter für lange Textstrecken: Das große Blatt zeichnet sich neben den Textblöcken, der feine Trieb wächst am Rand der Leistungen mit. Beides ist reine Dekoration und folgt nur dem Scrollen."
+  >
+    <div class="weg">
+      <div class="chips">
+        <Chip href="/entwurf/wachstum/" ton="hell">CSS-Animation</Chip>
+        <Chip href="/entwurf/wachstum/?wachstum=js" ton="hell">Ersatz mit JavaScript</Chip>
+      </div>
+      <p class="mini weich" data-gw-stand>Ohne JavaScript: Die Zeichnungen stehen fertig da.</p>
+    </div>
+  </SeitenKopf>
+
+  <!-- ============ Variante blatt: „Wie wir arbeiten“ ============ -->
+  <Abschnitt id="haltung" grund="hell" titelId="haltung-titel">
+    <div class="haltung">
+      <AbschnittsKopf dachzeile="Arbeitsweise" titel="Wie wir arbeiten" id="haltung-titel" class="haltung__kopf" />
+      <div class="haltung__blatt">
+        <GinkgoWachstum sticky />
+      </div>
+      <div class="haltung__bloecke">
+        {
+          praxisSeite.haltung.map((block) => (
+            <div class="haltung__block">
+              <h3>{titelText(block.titel)}</h3>
+              <div class="haltung__absaetze">
+                {block.text.map((absatz) => (
+                  <p>{fest(absatz)}</p>
+                ))}
+              </div>
+              <Pruefen text={block.pruefen} offen />
+            </div>
+          ))
+        }
+      </div>
+    </div>
+  </Abschnitt>
+
+  <!-- ============ Variante stiel: Leistungen ============ -->
+  <Abschnitt id="leistungen" titelId="leistungen-titel">
+    <AbschnittsKopf
+      dachzeile={t.leistungen.dachzeile}
+      titel={t.leistungen.titel}
+      betonung="Ihre Begleitung"
+      text={t.leistungen.text}
+      id="leistungen-titel"
+      anordnung="geteilt"
+    />
+    <GinkgoWachstum variante="stiel" seite="links">
+      <Leistungsliste bereiche={bereiche} />
+    </GinkgoWachstum>
+    <p class="leistungen__fuss">
+      <a class="textlink" href="/leistungen/">
+        Alle Leistungen im Überblick
+        <Icon name="pfeil" />
+      </a>
+    </p>
+  </Abschnitt>
+
+  <!-- ============ Weitere Formen ============ -->
+  <Abschnitt grund="sandtief" titelId="formen-titel">
+    <GinkgoWachstum variante="stiel" seite="rechts" blaetter={4} />
+    <AbschnittsKopf
+      dachzeile="Weitere Formen"
+      titel="Ohne Kleben, rechts, auf Dunkel"
+      id="formen-titel"
+      text="Das Blatt wächst auch ohne hohe Spalte – dann, solange es selbst im Bild ist. Der Trieb dieses Abschnitts steht rechts und trägt vier Blätter; ohne Inhalt im Baustein legt er sich an den Rand des Abschnitts."
+    />
+    <div class="formen">
+      <figure class="form form--hell">
+        <div class="form__blatt"><GinkgoWachstum /></div>
+        <figcaption class="mini weich">Ohne <code>sticky</code>, 18rem breit</figcaption>
+      </figure>
+      <figure class="form form--dunkel auf-dunkel">
+        <div class="form__blatt"><GinkgoWachstum /></div>
+        <figcaption class="mini weich">Auf dunklem Grund (<code>.auf-dunkel</code>)</figcaption>
+      </figure>
+    </div>
+  </Abschnitt>
+
+  <TerminBand />
+</Basis>
+
+<script>
+  /* nur Musterseite: zeigen, welcher Weg gerade läuft */
+  const stand = document.querySelector<HTMLElement>('[data-gw-stand]');
+  if (stand) {
+    const css = CSS.supports('animation-timeline: view()');
+    const erzwungen = new URLSearchParams(location.search).get('wachstum') === 'js';
+    const reduziert = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    stand.textContent = reduziert
+      ? 'Bewegung reduzieren ist eingeschaltet: Die Zeichnungen stehen fertig da.'
+      : css && !erzwungen
+        ? 'Aktiv: CSS-Scroll-Animation (animation-timeline).'
+        : `Aktiv: Ersatz mit JavaScript${erzwungen ? ' (erzwungen)' : ''}.`;
+    /* Chip des aktiven Wegs hervorheben */
+    document.querySelectorAll<HTMLAnchorElement>('.weg a').forEach((a) => {
+      if (a.href === location.href) a.setAttribute('aria-current', 'page');
+    });
+  }
+</script>
+
+<style>
+  /* volle Zeile im Slot des SeitenKopfs: Die Statuszeile steht immer unter den Chips */
+  .weg {
+    display: grid;
+    gap: 0.75rem;
+    flex-basis: 100%;
+  }
+  /* zwei Zeilen Platz – die Seite verschiebt sich nicht, egal welcher Weg läuft */
+  .weg [data-gw-stand] {
+    min-height: 3.2em;
+  }
+  .weg :global(a[aria-current='page']:not(:hover)) {
+    background: var(--tuerkis-100);
+    box-shadow: inset 0 0 0 1px var(--petrol-700);
+    color: var(--petrol-800);
+  }
+
+  /* ---------- wie auf der Seite Praxis, das Blatt statt des Fotos ---------- */
+  .haltung {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'kopf'
+      'blatt'
+      'bloecke';
+  }
+  .haltung :global(.haltung__kopf) {
+    grid-area: kopf;
+    margin-bottom: clamp(1.75rem, 3.4vw, 2.75rem);
+  }
+  .haltung__blatt {
+    grid-area: blatt;
+    justify-self: center;
+    width: min(100%, 20rem);
+    margin-bottom: clamp(1.5rem, 5vw, 2.5rem);
+  }
+  .haltung__bloecke {
+    grid-area: bloecke;
+  }
+  .haltung__block {
+    display: grid;
+    justify-items: start;
+    gap: 0.9rem;
+    padding-block: clamp(1.6rem, 2.8vw, 2.25rem);
+    border-top: 1px solid var(--linie);
+  }
+  .haltung__block:last-child {
+    padding-bottom: 0;
+  }
+  .haltung__absaetze {
+    display: grid;
+    gap: 0.9rem;
+    max-width: 36em;
+    color: var(--text-weich);
+    text-wrap: pretty;
+  }
+  @media (min-width: 720px) {
+    .haltung {
+      grid-template-columns: minmax(0, 1fr) clamp(13rem, 43.3vw - 6.5rem, 26rem);
+      grid-template-areas:
+        'kopf blatt'
+        'bloecke blatt';
+      grid-template-rows: auto 1fr;
+      column-gap: clamp(2.5rem, 6vw, 5rem);
+    }
+    /* Die Spalte reicht über beide Zeilen – darin klebt das Blatt */
+    .haltung__blatt {
+      align-self: stretch;
+      width: 100%;
+      margin-bottom: 0;
+    }
+  }
+  @media (max-width: 359px) {
+    .haltung__absaetze {
+      hyphens: auto;
+    }
+  }
+
+  .leistungen__fuss {
+    margin-top: clamp(1.5rem, 3vw, 2.25rem);
+  }
+
+  /* ---------- weitere Formen ---------- */
+  .formen {
+    display: grid;
+    gap: var(--spalt);
+  }
+  @media (min-width: 720px) {
+    .formen {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .form {
+    display: grid;
+    justify-items: center;
+    gap: 1rem;
+    margin: 0;
+    padding: clamp(1.5rem, 4vw, 2.5rem);
+    border-radius: var(--r-l);
+  }
+  .form--hell {
+    background: var(--sand-50);
+  }
+  .form--dunkel {
+    background: var(--blau-900);
+  }
+  .form__blatt {
+    width: min(100%, 18rem);
+  }
+  .form code {
+    font-size: 0.9em;
+  }
+</style>

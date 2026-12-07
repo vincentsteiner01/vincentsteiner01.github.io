@@ -1,0 +1,279 @@
+---
+/**
+ * Rechtstext – Lesespalte für Impressum und Datenschutzerklärung, mit Inhaltsverzeichnis
+ * aus den h2 (ab 960 px links klebend und mit Markierung des aktuellen Abschnitts,
+ * darunter aufklappbar) und dem Entwurfs-Hinweis samt Zahl der offenen Stellen.
+ * Steht direkt unter dem SeitenKopf; bringt seinen Abschnitt (hell, Abstand klein) mit.
+ *
+ * ---
+ * import * as text from '../inhalte/recht/impressum.md';
+ * import { bereiteRechtstextAuf } from '../lib/recht';
+ * const html = bereiteRechtstextAuf(await text.compiledContent());
+ * ---
+ * <Rechtstext html={html} label="Impressum" />
+ * <Rechtstext html={html} label="Datenschutzerklärung">
+ *   <p slot="entwurf">Weiterer Satz für den Entwurfs-Hinweis.</p>
+ * </Rechtstext>
+ *
+ * html          fertig aufbereitetes HTML (bereiteRechtstextAuf aus src/lib/recht.ts)
+ * label         Name des Abschnitts für Screenreader
+ * verzeichnis   Inhaltsverzeichnis zeigen (Standard: ja, ab zwei Überschriften)
+ * Slot „entwurf“ weitere Absätze im Entwurfs-Hinweis (nur bei ENTWURF sichtbar)
+ *
+ * Offene Stellen (==OFFEN: …== → <mark>) werden auf dem fertigen HTML gezählt und im
+ * Entwurf oben genannt. Steht ENTWURF auf false und es gibt noch offene Stellen, bricht
+ * der Build ab – vor dem Livegang müssen sie aus den Markdown-Dateien verschwinden.
+ * Probe-Build des Live-Zustands trotzdem: OFFEN_ERLAUBT=1 (dann nur Warnung).
+ */
+import Abschnitt from './Abschnitt.astro';
+import Hinweis from './Hinweis.astro';
+import Icon from './Icon.astro';
+import { ENTWURF, PRUEFHINWEISE } from '../data/praxis';
+import { zaehleOffen, ueberschriften, ohneOffeneReste } from '../lib/recht';
+
+interface Props {
+  html: string;
+  label: string;
+  verzeichnis?: boolean;
+  class?: string;
+}
+const { html: roh, label, verzeichnis = true, class: klasse } = Astro.props;
+
+/* Gezählt wird immer auf dem vollständigen Text (Build-Sperre); angezeigt ohne Reste
+   versteckter OFFEN-Stellen, solange die Prüfhinweise ausgeblendet sind. */
+const offen = zaehleOffen(roh);
+const html = PRUEFHINWEISE ? roh : ohneOffeneReste(roh);
+const inhalt = ueberschriften(html);
+const mitVerzeichnis = verzeichnis && inhalt.length > 1;
+const offenSatz =
+  offen === 0
+    ? 'Im Text ist keine Stelle mehr als offen markiert.'
+    : offen === 1
+      ? 'Noch offen: 1 markierte Stelle.'
+      : `Noch offen: ${offen} markierte Stellen.`;
+/* Build-Sperre: Ohne Entwurfsmodus dürfen keine offenen Stellen mehr öffentlich erscheinen.
+   Nur für einen Probe-Build des Live-Zustands: OFFEN_ERLAUBT=1 macht daraus eine Warnung. */
+if (!ENTWURF && offen > 0) {
+  const meldung = `[Rechtstext] „${label}“ enthält noch ${offen} offene Stelle(n) (==OFFEN: …==). Vor dem Livegang in src/inhalte/recht/ klären und entfernen.`;
+  if (process.env.OFFEN_ERLAUBT === '1') console.warn(meldung);
+  else throw new Error(meldung);
+}
+---
+
+<Abschnitt grund="hell" abstand="klein" label={label} class={klasse}>
+  <div class:list={['recht', mitVerzeichnis && 'recht--mit-verzeichnis']}>
+    {
+      ENTWURF && PRUEFHINWEISE && (
+        <Hinweis art="warnung" class="recht__entwurf">
+          <p>
+            Entwurf – vor der Veröffentlichung rechtlich prüfen lassen. <strong>{offenSatz}</strong>
+          </p>
+          <slot name="entwurf" />
+        </Hinweis>
+      )
+    }
+
+    {
+      mitVerzeichnis && (
+        <nav class="recht__inhalt" aria-labelledby="recht-inhalt-titel" data-sprungmarken>
+          <h2 id="recht-inhalt-titel" class="etikett">
+            Auf dieser Seite
+          </h2>
+          <ol>
+            {inhalt.map((h) => (
+              <li>
+                <a href={`#${h.slug}`}>{h.text}</a>
+              </li>
+            ))}
+          </ol>
+        </nav>
+      )
+    }
+
+    {
+      mitVerzeichnis && (
+        <details class="recht__inhalt-mobil">
+          <summary>
+            <span>Auf dieser Seite</span>
+            <span class="recht__zeichen" aria-hidden="true">
+              <Icon name="plus" />
+            </span>
+          </summary>
+          <nav aria-label="Inhaltsverzeichnis">
+            <ol>
+              {inhalt.map((h) => (
+                <li>
+                  <a href={`#${h.slug}`}>{h.text}</a>
+                </li>
+              ))}
+            </ol>
+          </nav>
+        </details>
+      )
+    }
+
+    <div class="recht__text prosa" set:html={html} />
+  </div>
+</Abschnitt>
+
+<style>
+  .recht {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .recht :global(.recht__entwurf) {
+    max-width: 36rem;
+    margin-bottom: 1.5rem;
+  }
+  .recht :global(.recht__entwurf strong) {
+    font-weight: 650;
+  }
+
+  /* ---------- Lesespalte: im Mittel gut 60, höchstens rund 75 Zeichen je Zeile ---------- */
+  .recht__text {
+    max-width: 36rem;
+  }
+  /* Links: größere Tippfläche (Trennung und Umbruch regelt .prosa a) */
+  .recht__text :global(a) {
+    padding-block: 0.3em;
+  }
+  .recht__text :global(mark) {
+    hyphens: manual;
+  }
+  /* Zeilen eines Adressblocks (im Markdown mit Zeilenumbruch): jede Zeile ein Block mit hängendem
+     Einzug – bricht eine lange Zeile um („…, Körperschaft des öffentlichen Rechts“), rückt die
+     Fortsetzung ein und wirkt nicht wie eine neue Zeile (bereiteRechtstextAuf setzt p.zeilen) */
+  .recht__text :global(p.zeilen > .zeile) {
+    display: block;
+    padding-left: 1.1em;
+    text-indent: -1.1em;
+  }
+
+  /* ---------- Inhaltsverzeichnis ---------- */
+  .recht__inhalt {
+    display: none;
+  }
+  .recht__inhalt ol,
+  .recht__inhalt-mobil ol {
+    font-size: var(--fs-klein);
+    line-height: 1.35;
+  }
+  .recht__inhalt a,
+  .recht__inhalt-mobil a {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding-block: 0.4rem;
+    color: var(--text-weich);
+    text-decoration: none;
+    transition:
+      color var(--dauer) var(--kurve),
+      border-color var(--dauer) var(--kurve);
+  }
+  .recht__inhalt a:hover,
+  .recht__inhalt-mobil a:hover {
+    color: var(--akzent);
+  }
+  .recht__inhalt ol {
+    margin-top: 0.9rem;
+    border-left: 1px solid var(--linie);
+  }
+  .recht__inhalt a {
+    margin-left: -1px;
+    padding-left: 1.1rem;
+    border-left: 2px solid transparent;
+  }
+  .recht__inhalt a:hover {
+    border-left-color: var(--akzent);
+  }
+  /* aktueller Abschnitt (seite.ts setzt aria-current) */
+  .recht__inhalt a[aria-current] {
+    border-left-color: var(--akzent);
+    color: var(--text);
+    font-weight: 600;
+  }
+  /* Fokusring nach innen, damit ihn der scrollbare Rahmen nicht abschneidet */
+  .recht__inhalt a:focus-visible {
+    outline-offset: -3px;
+  }
+
+  /* Schmal: aufklappbar, damit der Text gleich beginnt */
+  .recht__inhalt-mobil {
+    max-width: 36rem;
+    margin-bottom: 2rem;
+    border-radius: var(--r-m);
+    background: var(--tuerkis-50);
+  }
+  .recht__inhalt-mobil summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 3.5rem;
+    padding: 0.4rem 0.6rem 0.4rem 1.15rem;
+    border-radius: var(--r-m);
+    font-weight: 650;
+    cursor: pointer;
+    list-style: none;
+  }
+  .recht__inhalt-mobil summary::-webkit-details-marker {
+    display: none;
+  }
+  .recht__zeichen {
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 50%;
+    background: var(--tuerkis-100);
+    color: var(--petrol-800);
+    transition:
+      transform var(--dauer) var(--kurve),
+      background-color var(--dauer) var(--kurve),
+      color var(--dauer) var(--kurve);
+  }
+  .recht__inhalt-mobil[open] .recht__zeichen {
+    transform: rotate(45deg);
+    background: var(--petrol-700);
+    color: #fff;
+  }
+  .recht__inhalt-mobil nav {
+    padding: 0 1.15rem 0.6rem;
+  }
+  .recht__inhalt-mobil li {
+    border-top: 1px solid var(--linie-zart);
+  }
+
+  @media (min-width: 960px) {
+    .recht--mit-verzeichnis {
+      grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+      column-gap: clamp(2rem, 5vw, 5rem);
+      align-items: start;
+    }
+    .recht--mit-verzeichnis :global(.recht__entwurf),
+    .recht--mit-verzeichnis .recht__text {
+      grid-column: 2;
+    }
+    .recht__inhalt {
+      display: block;
+      grid-column: 1;
+      grid-row: 1 / span 2;
+      position: sticky;
+      top: calc(var(--kopf-h) + 2rem);
+      max-width: 21rem;
+      max-height: calc(100vh - var(--kopf-h) - 4rem);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+    .recht__inhalt-mobil {
+      display: none;
+    }
+  }
+
+  @media print {
+    .recht__inhalt,
+    .recht__inhalt-mobil {
+      display: none;
+    }
+  }
+</style>

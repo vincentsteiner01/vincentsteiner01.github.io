@@ -1,0 +1,396 @@
+---
+/**
+ * Sprechzeiten – Wochenübersicht aus src/data/praxis.ts.
+ *
+ * Varianten:
+ *   tabelle  echte Tabelle (Tag / Vormittag / Nachmittag) mit Tabellenziffern.
+ *            Ist der Platz schmaler als die Tabelle (unter 26.5rem; die Zellabstände
+ *            werden vorher bis dahin enger), erscheint sie als Zeilen
+ *            „Montag  9:00–11:30 Uhr · 16:00–18:00 Uhr“ mit ausgeschriebenen
+ *            Wochentagen. Zeitspannen brechen nie um.
+ *   kompakt  zusammengefasst für die Fußzeile („Mo, Di, Do  9:00–11:30 Uhr · …“)
+ *
+ * `heute` hebt den heutigen Wochentag hervor (kleines Skript über den Haken
+ * [data-zeiten] – funktioniert auch ohne PraxisTafel auf der Seite; ohne JS bleibt
+ * die Tabelle einfach unmarkiert; an Schließtagen wird nichts markiert).
+ * `hinweise` zeigt die Zusatzzeilen (Termine nach Vereinbarung, Akutsprechstunde)
+ * samt Prüf-Markierung. `schliesszeiten` listet darunter die kommenden
+ * Schließzeiten („24.–26. Dezember 2026 · Weihnachten“); Vergangenes fällt beim
+ * Bauen weg und wird zusätzlich im Browser ausgeblendet.
+ * `pruefen` zeigt die Prüf-Markierung für die Zeiten – Standard: an bei „tabelle“,
+ * aus bei „kompakt“ (dort bei Bedarf ausdrücklich setzen).
+ *
+ * <Sprechzeiten heute hinweise schliesszeiten />
+ * <Sprechzeiten variante="kompakt" />
+ * <Sprechzeiten variante="kompakt" pruefen />
+ * Funktioniert auf hellem und (innerhalb von .auf-dunkel) auf dunklem Grund.
+ */
+import { sprechzeiten, sprechzeitenHinweise } from '../data/praxis';
+import { spanne, kompakteZeilen, zeitenDaten, kommendeSchliesszeiten } from '../lib/zeiten';
+import Pruefen from './Pruefen.astro';
+
+interface Props {
+  variante?: 'tabelle' | 'kompakt';
+  heute?: boolean;
+  hinweise?: boolean;
+  /** Prüf-Markierung für die Zeiten anzeigen (Standard: bei „tabelle“ ja, bei „kompakt“ nein) */
+  pruefen?: boolean;
+  /** kommende Schließzeiten unter den Zeiten auflisten */
+  schliesszeiten?: boolean;
+  class?: string;
+}
+const {
+  variante = 'tabelle',
+  heute = false,
+  hinweise = false,
+  pruefen: pruefenProp,
+  schliesszeiten: mitSchliesszeiten = false,
+  class: klasse,
+} = Astro.props;
+const pruefen = pruefenProp ?? variante === 'tabelle';
+const zu = mitSchliesszeiten ? kommendeSchliesszeiten() : [];
+
+const stunde = (zeit: string) => Number(zeit.split(':')[0]);
+const zeilen = sprechzeiten.map((tag) => ({
+  ...tag,
+  vormittag: tag.bloecke.filter((b) => stunde(b.von) < 13),
+  nachmittag: tag.bloecke.filter((b) => stunde(b.von) >= 13),
+}));
+const kompakt = kompakteZeilen();
+---
+
+{
+  variante === 'kompakt' ? (
+    <>
+      <dl class:list={['zeiten-kompakt', klasse]}>
+        {kompakt.map((zeile) => (
+          <div>
+            <dt>{zeile.tage}</dt>
+            <dd>
+              {zeile.zeiten.map((z) => (
+                <span class="zeit">{z}</span>
+              ))}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {pruefen && (
+        <p class="zeiten-kompakt__pruefen">
+          <Pruefen text={sprechzeitenHinweise.pruefen} kurz="Zeiten noch zu bestätigen" />
+        </p>
+      )}
+      {zu.length > 0 && (
+        <div class="zeiten__zu zeiten__zu--kompakt">
+          <p class="zeiten__zu-titel">Geschlossen</p>
+          <ul>
+            {zu.map((s) => (
+              <li data-zu-bis={s.bis}>
+                <span class="zeiten__zu-wann">{s.wann}</span>
+                <span class="zeiten__zu-grund">
+                  {s.grund}
+                  {s.vertretung && <>. {s.vertretung}</>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
+  ) : (
+    <div class:list={['zeiten', klasse]} data-zeiten={heute ? zeitenDaten() : undefined}>
+      <table class="zeiten__tabelle">
+        <caption class="nur-vorlesen">Sprechzeiten nach Wochentag</caption>
+        <thead>
+          <tr>
+            <th scope="col"><span class="nur-vorlesen">Wochentag</span></th>
+            <th scope="col">Vormittag</th>
+            <th scope="col">Nachmittag</th>
+          </tr>
+        </thead>
+        <tbody>
+          {zeilen.map((tag) => (
+            <tr data-wochentag={tag.wochentag}>
+              <th scope="row">{tag.tag}</th>
+              {[tag.vormittag, tag.nachmittag].map((bloecke) => (
+                <td>
+                  {bloecke.length ? (
+                    bloecke.map((b) => <span class="zeit">{spanne(b)}</span>)
+                  ) : (
+                    <span class="zeiten__leer">
+                      <span aria-hidden="true">–</span>
+                      <span class="nur-vorlesen">keine Sprechstunde</span>
+                    </span>
+                  )}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <ul class="zeiten__liste" aria-label="Sprechzeiten nach Wochentag">
+        {zeilen.map((tag) => (
+          <li data-wochentag={tag.wochentag}>
+            <span class="zeiten__tag">{tag.tag}</span>
+            <span class="zeiten__spannen">
+              <span class="zeiten__reihe">
+                {tag.bloecke.map((b) => (
+                  <span class="zeit">{spanne(b)}</span>
+                ))}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+
+      {(hinweise || pruefen) && (
+        <div class="zeiten__hinweise">
+          {hinweise && (
+            <>
+              <p>
+                <strong>{sprechzeitenHinweise.akut.titel}:</strong> {sprechzeitenHinweise.akut.text}
+                <Pruefen text={sprechzeitenHinweise.akut.pruefen} />
+              </p>
+              <p>{sprechzeitenHinweise.zusatz}</p>
+            </>
+          )}
+          {pruefen && <Pruefen text={sprechzeitenHinweise.pruefen} kurz="Zeiten noch zu bestätigen" offen={false} />}
+        </div>
+      )}
+
+      {zu.length > 0 && (
+        <div class="zeiten__zu">
+          <p class="zeiten__zu-titel">Geschlossen</p>
+          <ul>
+            {zu.map((s) => (
+              <li data-zu-bis={s.bis}>
+                <span class="zeiten__zu-wann">{s.wann}</span>
+                <span class="zeiten__zu-grund">
+                  {s.grund}
+                  {s.vertretung && <>. {s.vertretung}</>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  )
+}
+
+<style>
+  .zeiten {
+    container-type: inline-size;
+  }
+  .zeiten__tabelle {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  /* Zellabstände wachsen mit der Fläche (cqi = Breite des Bausteins): So passt die Tabelle
+     ab gut 26rem ganz hinein und ragt nie über den Rand. */
+  .zeiten__tabelle th,
+  .zeiten__tabelle td {
+    padding: 0.56rem min(1rem, 2cqi) 0.56rem min(0.75rem, 2cqi);
+    text-align: left;
+    white-space: nowrap;
+    border-top: 1px solid var(--linie-zart);
+  }
+  .zeiten__tabelle thead th {
+    padding-block: 0 0.55rem;
+    border-top: 0;
+    font-size: var(--fs-label);
+    font-weight: 650;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-weich);
+  }
+  .zeiten__tabelle tbody th {
+    font-weight: 600;
+  }
+  .zeiten__tabelle th:first-child {
+    border-radius: var(--r-s) 0 0 var(--r-s);
+  }
+  .zeiten__tabelle td:last-child {
+    border-radius: 0 var(--r-s) var(--r-s) 0;
+  }
+  .zeiten__leer {
+    color: var(--text-weich);
+  }
+
+  /* Heute: ruhige Hervorhebung der ganzen Zeile */
+  .zeiten :is(tr, li).ist-heute :is(th, td),
+  .zeiten li.ist-heute {
+    background: color-mix(in srgb, var(--akzent) 16%, transparent);
+  }
+  .zeiten :is(tr, li).ist-heute :is(th, .zeiten__tag) {
+    color: var(--akzent);
+  }
+  .zeiten tr.ist-heute :is(th, td),
+  .zeiten tr.ist-heute + tr :is(th, td) {
+    border-top-color: transparent;
+  }
+
+  /* Zeilenform für schmale Flächen */
+  .zeiten__liste {
+    display: none;
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  .zeiten__liste li {
+    display: grid;
+    grid-template-columns: 5.9rem minmax(0, 1fr);
+    column-gap: 0.6rem;
+    align-items: baseline;
+    padding: 0.6rem 0.75rem;
+    margin-inline: -0.75rem;
+    border-top: 1px solid var(--linie-zart);
+    border-radius: var(--r-s);
+    font-size: var(--fs-klein);
+  }
+  .zeiten__liste li:first-child,
+  .zeiten__liste li.ist-heute,
+  .zeiten__liste li.ist-heute + li {
+    border-top-color: transparent;
+  }
+  .zeiten__tag {
+    font-weight: 600;
+  }
+  /* Trennpunkt zwischen zwei Zeitspannen – am Zeilenanfang wird er abgeschnitten */
+  .zeiten__spannen {
+    /* schneidet nur links ab (den Trennpunkt am Zeilenanfang), nie rechts */
+    clip-path: inset(0 -100vw 0 0);
+  }
+  .zeiten__reihe {
+    display: flex;
+    flex-wrap: wrap;
+    margin-left: -1.2rem;
+  }
+  .zeiten__spannen .zeit {
+    position: relative;
+    padding-left: 1.2rem;
+  }
+  .zeiten__spannen .zeit::before {
+    content: '·';
+    position: absolute;
+    left: 0;
+    width: 1.2rem;
+    text-align: center;
+    color: var(--text-weich);
+  }
+  /* Die Tabelle braucht mit engen Zellabständen gut 26rem – ist weniger Platz, kommt die Zeilenform */
+  @container (max-width: 26.5rem) {
+    .zeiten__tabelle {
+      display: none;
+    }
+    .zeiten__liste {
+      display: block;
+    }
+  }
+  /* Spalte der Wochentage so breit wie der längste Name */
+  @supports (grid-template-columns: subgrid) {
+    @container (max-width: 26.5rem) {
+      .zeiten__liste {
+        display: grid;
+        grid-template-columns: max-content minmax(0, 1fr);
+        column-gap: 0.6rem;
+        margin-inline: -0.75rem;
+      }
+      .zeiten__liste li {
+        grid-column: 1 / -1;
+        grid-template-columns: subgrid;
+        margin-inline: 0;
+      }
+    }
+  }
+
+  /* Äußerst schmal (kleines Display und große Schrift): Tag über den Zeiten */
+  @container (max-width: 13.5em) {
+    .zeiten .zeiten__liste {
+      display: block;
+      margin-inline: 0;
+    }
+    .zeiten .zeiten__liste li {
+      grid-template-columns: minmax(0, 1fr);
+      margin-inline: -0.75rem;
+    }
+  }
+
+  .zeiten__hinweise {
+    display: grid;
+    gap: 0.4rem;
+    justify-items: start;
+    margin-top: 1rem;
+    font-size: var(--fs-mini);
+    line-height: 1.5;
+    color: var(--text-weich);
+  }
+  .zeiten__hinweise strong {
+    color: var(--text);
+    font-weight: 650;
+  }
+
+  /* Schließzeiten */
+  .zeiten__zu {
+    display: grid;
+    gap: 0.4rem;
+    margin-top: 1.1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--linie-zart);
+  }
+  .zeiten__zu-titel {
+    font-size: var(--fs-label);
+    font-weight: 650;
+    line-height: 1.3;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-weich);
+  }
+  .zeiten__zu ul {
+    display: grid;
+    gap: 0.35rem;
+    font-size: var(--fs-klein);
+    line-height: 1.45;
+  }
+  .zeiten__zu li {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 0.6rem;
+  }
+  .zeiten__zu-wann {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  .zeiten__zu-grund {
+    color: var(--text-weich);
+  }
+  .zeiten__zu--kompakt {
+    margin-top: 0.9rem;
+    padding-top: 0.8rem;
+  }
+  .zeiten-kompakt__pruefen {
+    margin-top: 0.6rem;
+  }
+  .zeiten-kompakt__pruefen :global(.pruefen) {
+    margin-inline: 0;
+  }
+
+  /* Kompakt (Fußzeile) */
+  .zeiten-kompakt {
+    display: grid;
+    gap: 0.5rem;
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  .zeiten-kompakt > div {
+    display: grid;
+    grid-template-columns: 5.6rem minmax(0, 1fr);
+    column-gap: 0.5rem;
+    align-items: baseline;
+  }
+  .zeiten-kompakt dt {
+    font-weight: 600;
+  }
+  .zeiten-kompakt dd {
+    display: grid;
+    color: var(--text-weich);
+  }
+</style>

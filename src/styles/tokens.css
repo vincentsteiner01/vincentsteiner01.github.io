@@ -1,0 +1,163 @@
+/* =====================================================================
+   Gestaltungs-Tokens – Internistische Hausarztpraxis Fuhlsbüttel
+   Farbwelt „Sand & Petrol“: Sand als Grund, Dunkelblau für Text und
+   ruhige Flächen, Petrol/Türkis für Aktionen und Akzente.
+   Kontraste (WCAG 2.2, selbst gerechnet) stehen in
+   src/components/LIESMICH.md.
+   ===================================================================== */
+
+/* Schriften: lokal, nur die benötigten Achsen und Zeichen.
+   Fraunces „Weich“ = Fraunces Variable mit fest eingestellten Achsen
+   SOFT 100 und WONK 0 (erzeugt mit design/schrift-reduzieren.py),
+   variabel bleiben Gewicht und optische Größe. */
+@font-face {
+  font-family: 'Fraunces Weich';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('../assets/schriften/fraunces-weich-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Fraunces Weich';
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('../assets/schriften/fraunces-weich-italic.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Figtree Variable';
+  font-style: normal;
+  font-weight: 300 900;
+  font-display: swap;
+  src: url('../../node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Figtree Variable';
+  font-style: italic;
+  font-weight: 300 900;
+  font-display: swap;
+  src: url('../../node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-italic.woff2') format('woff2');
+}
+
+:root {
+  /* ---------- Sand ---------- */
+  --sand-50: #fbf8f2; /* helle Flächen, Karten, Papier */
+  --sand-100: #f6f0e6; /* Seitengrund */
+  --sand-200: #ede3d2; /* tiefere Bänder, Notfallband */
+  --sand-300: #dccdb4; /* Platzhalter, Dekor */
+  --sand-400: #c4b08d; /* Dekor */
+  --sand-600: #857863; /* Ränder von Formularfeldern (mind. 3:1) */
+
+  /* ---------- Dunkelblau ---------- */
+  --blau-900: #14263f; /* Text, Tafel, Fußzeile */
+  --blau-800: #1d3350; /* Flächen auf Dunkelblau */
+  --blau-700: #2a4263; /* Hover auf Dunkelblau */
+  --blau-500: #45566f; /* Sekundärtext */
+
+  /* ---------- Petrol und Türkis ---------- */
+  --petrol-800: #124b54; /* Hover / gedrückt */
+  --petrol-700: #176b6d; /* Primär-Knopf, Links, Akzenttext */
+  --petrol-600: #1f7f80; /* Grafik: Blatthälfte, Signet */
+  --tuerkis-500: #2f8f92; /* Grafik, Linienzeichnung */
+  --tuerkis-400: #3fa7a3; /* Grafik auf Dunkelblau */
+  --tuerkis-300: #8ccfcb; /* Akzenttext auf Dunkelblau */
+  --tuerkis-200: #bfe1dc; /* Flächen, Auswahl */
+  --tuerkis-100: #d5ece8; /* zarte Türkis-Fläche */
+  --tuerkis-50: #e6f2ee; /* Hauch von Türkis */
+
+  /* ---------- Zustände (gedeckt, kein Alarmrot auf großen Flächen) ---------- */
+  --ok: #256b4c;
+  --ok-grund: #e3f2ea;
+  --warn: #7a5200;
+  --warn-grund: #fdf1d3;
+  --fehler: #a32a22;
+  --fehler-grund: #fbe6e3;
+  --ziegel: #a04a30; /* Notfall-Akzent */
+  --ocker: #7a5510; /* „noch zu bestätigen“ */
+  --ocker-grund: rgb(217 164 65 / 0.16);
+
+  /* ---------- Bedeutungen (wechseln je nach Grund, siehe .auf-dunkel) ---------- */
+  --grund: var(--sand-100);
+  --flaeche: var(--sand-50);
+  --text: var(--blau-900);
+  --text-weich: var(--blau-500);
+  --akzent: var(--petrol-700);
+  --akzent-stark: var(--petrol-800);
+  --linie: rgb(20 38 63 / 0.2);
+  --linie-zart: rgb(20 38 63 / 0.11);
+  --fokus: var(--petrol-700);
+
+  /* ---------- Schrift ---------- */
+  --schrift-serif: 'Fraunces Weich', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  --schrift-sans: 'Figtree Variable', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+
+  --fs-display: clamp(2.5rem, 1.32rem + 4.7vw, 5.125rem); /* Startseiten-H1 */
+  --fs-h1: clamp(2.25rem, 1.55rem + 2.9vw, 3.875rem); /* H1 der Unterseiten */
+  --fs-h2: clamp(1.875rem, 1.36rem + 2.2vw, 3.125rem);
+  --fs-h3: clamp(1.4375rem, 1.27rem + 0.72vw, 1.875rem);
+  --fs-h4: 1.3125rem;
+  --fs-vorspann: clamp(1.1875rem, 1.11rem + 0.34vw, 1.375rem);
+  --fs-text: 1.125rem; /* 18 px */
+  --fs-klein: 1.0625rem; /* 17 px – kleinste Größe für Lesetext */
+  --fs-mini: 1rem; /* 16 px – Hilfstexte, Tabellenköpfe */
+  --fs-label: 0.875rem; /* 14 px – Dachzeilen in Versalien, Marken */
+
+  --zh-text: 1.6;
+  --zh-eng: 1.12;
+
+  /* ---------- Raum ---------- */
+  --rand: clamp(1.25rem, 4.5vw, 4rem); /* Seitenrand */
+  --breite: 80rem; /* Inhaltsbreite */
+  --breite-schmal: 60rem;
+  --breite-text: 44rem; /* 60–70 Zeichen */
+  --spalt: clamp(1rem, 2.2vw, 2rem); /* Rasterabstand */
+  --abschnitt: clamp(4rem, 2.5rem + 6vw, 7.5rem); /* senkrechter Abstand der Abschnitte */
+  --abschnitt-klein: clamp(2.5rem, 1.8rem + 3vw, 4.5rem);
+  --kopf-h: 5.25rem;
+
+  --raum-1: 0.25rem;
+  --raum-2: 0.5rem;
+  --raum-3: 0.75rem;
+  --raum-4: 1rem;
+  --raum-5: 1.5rem;
+  --raum-6: 2rem;
+  --raum-7: 3rem;
+  --raum-8: 4rem;
+
+  /* ---------- Form ---------- */
+  --r-s: 0.625rem;
+  --r-m: 1.125rem;
+  --r-l: 1.75rem;
+  --r-xl: 2.5rem;
+  --r-pille: 999px;
+
+  --schatten-weich: 0 1px 0 rgb(20 38 63 / 0.04), 0 22px 44px -26px rgb(20 38 63 / 0.28);
+  --schatten-karte: 0 1px 0 rgb(20 38 63 / 0.03), 0 14px 30px -22px rgb(20 38 63 / 0.22);
+  --schatten-knopf: 0 12px 22px -16px rgb(18 75 84 / 0.75);
+
+  /* ---------- Bewegung: eine Dauer, eine Kurve ---------- */
+  --dauer: 240ms;
+  --kurve: cubic-bezier(0.215, 0.61, 0.355, 1);
+}
+
+@media (max-width: 999px) {
+  :root {
+    --kopf-h: 4.5rem;
+  }
+}
+
+/* Auf dunkelblauem Grund wechseln die Bedeutungen – Bausteine passen sich an. */
+.auf-dunkel {
+  --grund: var(--blau-900);
+  --flaeche: var(--blau-800);
+  --text: var(--sand-100);
+  --text-weich: #bcc7d5;
+  --akzent: var(--tuerkis-300);
+  --akzent-stark: var(--tuerkis-200);
+  --linie: rgb(246 240 230 / 0.24);
+  --linie-zart: rgb(246 240 230 / 0.13);
+  --fokus: var(--tuerkis-300);
+  --ocker: #ecc874;
+  --ocker-grund: rgb(236 200 116 / 0.12);
+  color: var(--text);
+}

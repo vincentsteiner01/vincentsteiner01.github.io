@@ -1,0 +1,574 @@
+---
+// Logo-Vorschau · Konzept „Fächer“
+// Die Signets werden direkt aus design/logo/faecher/*.svg eingelesen (eine Quelle, kein Kopieren).
+import '@fontsource-variable/fraunces/full.css';
+import '@fontsource-variable/figtree';
+import signet from '../../../design/logo/faecher/signet.svg?raw';
+import signetMono from '../../../design/logo/faecher/signet-mono.svg?raw';
+import signetInvers from '../../../design/logo/faecher/signet-invers.svg?raw';
+
+// Kleinform für 24 px und kleiner: ohne Adern und Einschnitte, Kerbe geweitet, Stiel kräftiger.
+// (Nur hier in der Vorschau – als Vorschlag für Favicon und App-Icon.)
+const kleinD =
+	'M65.3 6.3A54 54 0 0 1 113.6 53.4A10 10 0 0 1 106.3 64.3C86.9 69.5 63.1 69 63.1 86C63 95 62 105.3 58.4 111.7A2.7 2.7 0 0 1 53.6 109.1C57 102.7 57 95 56.9 86C56.9 69 33.3 71.2 13.9 66.7A10 10 0 0 1 6.1 56.2A54 54 0 0 1 49.1 7.1Q52.8 6.5 53.2 9.9L56.5 33.4A1.7 1.7 0 0 0 59.8 33.3L61.4 9.4Q61.6 6 65.3 6.3Z';
+const klein = (blatt: string, scheibe?: string) =>
+	`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">${
+		scheibe ? `<circle cx="60" cy="60" r="53.5" fill="${scheibe}"/>` : ''
+	}<path transform="rotate(12 60 60)" fill="${blatt}" d="${kleinD}"/></svg>`;
+
+// Variante für dunklen Grund mit türkisfarbenem Blatt (Alternative zur Sand-Fassung)
+const signetTuerkis = signetInvers.replaceAll('#F6F0E6', '#3FA7A3');
+
+const groessen = [128, 64, 32, 24, 16];
+const kleinGroessen = [32, 24, 16];
+const nav = ['Praxis', 'Leistungen', 'Team', 'Sprechzeiten', 'Kontakt'];
+---
+
+<html lang="de">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="robots" content="noindex" />
+		<title>Logo-Entwurf „Fächer“ – Internistische Hausarztpraxis Fuhlsbüttel</title>
+	</head>
+	<body>
+		<main>
+			<header class="kopf">
+				<p class="marke">Logo-Entwurf · Konzept „Fächer“</p>
+				<h1>Das Blatt ist der Kreis.</h1>
+				<p class="lead">
+					Ein Ginkgoblatt, mit dem Zirkel gezeichnet: Der Blattrand liegt exakt auf dem Kreis, Kerbe, Einschnitte
+					und Adern laufen auf einen Punkt im Stielansatz zu. Natur in der Form, Präzision in der Konstruktion –
+					Naturheilkunde und Innere Medizin in einem Zeichen.
+				</p>
+			</header>
+
+			<section aria-labelledby="h-signet">
+				<h2 id="h-signet">Signet</h2>
+				<div class="buehne">
+					<figure class="gross">
+						<span class="sig" style="--s:320px" role="img" aria-label="Signet: Ginkgoblatt in Petrol auf sandfarbener Kreisscheibe" set:html={signet} />
+						<figcaption>Hauptversion, 320&nbsp;px auf Sand</figcaption>
+					</figure>
+
+					<figure class="gross">
+						<svg class="konstruktion" viewBox="0 0 120 120" width="320" height="320" role="img" aria-label="Konstruktionszeichnung des Signets">
+							<g transform="rotate(12 60 60)">
+								<path fill="#1F7F80" fill-opacity=".16" d={kleinD}></path>
+								<g fill="none" stroke="#14263F" stroke-width=".35">
+									<circle cx="60" cy="60" r="54"></circle>
+									<circle cx="103.7" cy="54.6" r="10" stroke-dasharray="1 1.2"></circle>
+									<circle cx="16.1" cy="56.9" r="10" stroke-dasharray="1 1.2"></circle>
+									<path d="M60 87L57.2 6.1M60 87L36.6 10.3M60 87L76.9 7.7M60 87L17.5 26.8M60 87L97.5 21.2" stroke="#1F7F80" stroke-width=".45"></path>
+									<path d="M60 2V118" stroke-dasharray=".6 1.6" stroke-opacity=".6"></path>
+								</g>
+								<circle cx="60" cy="60" r="1.1" fill="#14263F"></circle>
+								<circle cx="60" cy="87" r="1.4" fill="#1F7F80"></circle>
+							</g>
+							<g font-size="4.6" fill="#14263F" font-weight="600">
+								<text x="63.5" y="58.5">M</text>
+								<text x="46.5" y="90.5" fill="#1F7F80">F</text>
+							</g>
+						</svg>
+						<figcaption>Konstruktion</figcaption>
+					</figure>
+
+					<ul class="punkte">
+						<li><strong>Ein Kreis.</strong> Der Blattrand ist ein exakter Kreisbogen um M – das Zeichen bleibt rund, auch ohne Scheibe.</li>
+						<li><strong>Ein Ursprung.</strong> Mittelkerbe, zwei feine Einschnitte und zwei Adern zielen auf den Stielansatz F: der Fächer.</li>
+						<li><strong>Leicht geneigt.</strong> 12° Neigung, ungleiche Lappen und der geschwungene Stiel nehmen dem Zeichen die Strenge.</li>
+					</ul>
+				</div>
+			</section>
+
+			<section aria-labelledby="h-groessen">
+				<h2 id="h-groessen">Größen</h2>
+				<div class="reihe">
+					{groessen.map((g) => (
+						<figure class="mass">
+							<span class="sig" style={`--s:${g}px`} aria-hidden="true" set:html={signet} />
+							<figcaption>{g}&nbsp;px</figcaption>
+						</figure>
+					))}
+					<span class="trenner" aria-hidden="true"></span>
+					{kleinGroessen.map((g) => (
+						<figure class="mass">
+							<span class="sig" style={`--s:${g}px`} aria-hidden="true" set:html={klein('#1F7F80', '#EDE3D2')} />
+							<figcaption>{g}&nbsp;px</figcaption>
+						</figure>
+					))}
+					<figure class="mass">
+						<span class="icon" aria-hidden="true"><span class="sig" style="--s:44px" set:html={klein('#F6F0E6')} /></span>
+						<figcaption>App-Icon</figcaption>
+					</figure>
+				</div>
+				<p class="notiz">
+					Links die Hauptversion. Rechts die Kleinform für 24&nbsp;px und kleiner: ohne Adern und Einschnitte, Kerbe
+					geweitet, Stiel kräftiger – als Vorschlag für Favicon und App-Icon.
+				</p>
+			</section>
+
+			<section aria-labelledby="h-grund">
+				<h2 id="h-grund">Untergründe</h2>
+				<div class="kacheln">
+					<figure class="kachel" style="--bg:#FFFFFF">
+						<span class="sig" style="--s:132px" aria-hidden="true" set:html={signet} />
+						<figcaption>Weiß</figcaption>
+					</figure>
+					<figure class="kachel" style="--bg:#F6F0E6">
+						<span class="sig" style="--s:132px" aria-hidden="true" set:html={signet} />
+						<figcaption>Sand</figcaption>
+					</figure>
+					<figure class="kachel dunkel" style="--bg:#14263F">
+						<span class="sig" style="--s:132px" aria-hidden="true" set:html={signetInvers} />
+						<figcaption>Dunkelblau, invers</figcaption>
+					</figure>
+					<figure class="kachel dunkel" style="--bg:#14263F">
+						<span class="sig" style="--s:132px" aria-hidden="true" set:html={signetTuerkis} />
+						<figcaption>Dunkelblau, Türkis</figcaption>
+					</figure>
+					<figure class="kachel" style="--bg:#FFFFFF">
+						<span class="sig" style="--s:132px" aria-hidden="true" set:html={signetMono} />
+						<figcaption>Einfarbig</figcaption>
+					</figure>
+				</div>
+			</section>
+
+			<section aria-labelledby="h-lockup">
+				<h2 id="h-lockup">Wort-Bild-Marke</h2>
+				<div class="lockups">
+					<figure class="feld">
+						<div class="lockup serif" style="--h:88px">
+							<span class="sig" style="--s:var(--h)" aria-hidden="true" set:html={signet} />
+							<p class="wort"><span class="z1">Internistische Hausarztpraxis</span><span class="z2">Fuhlsbüttel</span></p>
+						</div>
+						<figcaption>Variante A · Fraunces, weiche Serif</figcaption>
+					</figure>
+					<figure class="feld">
+						<div class="lockup sans" style="--h:88px">
+							<span class="sig" style="--s:var(--h)" aria-hidden="true" set:html={signet} />
+							<p class="wort"><span class="z1">Internistische Hausarztpraxis</span><span class="z2">Fuhlsbüttel</span></p>
+						</div>
+						<figcaption>Variante B · Figtree, humanistische Sans</figcaption>
+					</figure>
+					<figure class="feld dunkel">
+						<div class="lockup serif" style="--h:88px">
+							<span class="sig" style="--s:var(--h)" aria-hidden="true" set:html={signetInvers} />
+							<p class="wort"><span class="z1">Internistische Hausarztpraxis</span><span class="z2">Fuhlsbüttel</span></p>
+						</div>
+						<figcaption>Variante A, invers</figcaption>
+					</figure>
+					<figure class="feld dunkel">
+						<div class="lockup sans" style="--h:88px">
+							<span class="sig" style="--s:var(--h)" aria-hidden="true" set:html={signetInvers} />
+							<p class="wort"><span class="z1">Internistische Hausarztpraxis</span><span class="z2">Fuhlsbüttel</span></p>
+						</div>
+						<figcaption>Variante B, invers</figcaption>
+					</figure>
+				</div>
+			</section>
+
+			<section aria-labelledby="h-kopf">
+				<h2 id="h-kopf">Kopfzeile, Signet 44&nbsp;px hoch</h2>
+				<div class="leisten">
+					<div class="leiste">
+						<a class="lockup serif" style="--h:44px" href="#h-kopf" aria-label="Internistische Hausarztpraxis Fuhlsbüttel – Startseite">
+							<span class="sig" style="--s:var(--h)" aria-hidden="true" set:html={signet} />
+							<span class="wort"><span class="z1">Internistische Hausarztpraxis</span><span class="z2">Fuhlsbüttel</span></span>
+						</a>
+						<nav aria-label="Beispielnavigation Variante A">
+							{nav.map((n) => <a href="#h-kopf">{n}</a>)}
+							<a class="knopf" href="#h-kopf">Termin anfragen</a>
+						</nav>
+					</div>
+					<div class="leiste">
+						<a class="lockup sans" style="--h:44px" href="#h-kopf" aria-label="Internistische Hausarztpraxis Fuhlsbüttel – Startseite">
+							<span class="sig" style="--s:var(--h)" aria-hidden="true" set:html={signet} />
+							<span class="wort"><span class="z1">Internistische Hausarztpraxis</span><span class="z2">Fuhlsbüttel</span></span>
+						</a>
+						<nav aria-label="Beispielnavigation Variante B">
+							{nav.map((n) => <a href="#h-kopf">{n}</a>)}
+							<a class="knopf" href="#h-kopf">Termin anfragen</a>
+						</nav>
+					</div>
+					<div class="leiste dunkel">
+						<a class="lockup serif" style="--h:44px" href="#h-kopf" aria-label="Internistische Hausarztpraxis Fuhlsbüttel – Startseite">
+							<span class="sig" style="--s:var(--h)" aria-hidden="true" set:html={signetInvers} />
+							<span class="wort"><span class="z1">Internistische Hausarztpraxis</span><span class="z2">Fuhlsbüttel</span></span>
+						</a>
+						<nav aria-label="Beispielnavigation, dunkel">
+							{nav.map((n) => <a href="#h-kopf">{n}</a>)}
+							<a class="knopf" href="#h-kopf">Termin anfragen</a>
+						</nav>
+					</div>
+				</div>
+			</section>
+		</main>
+	</body>
+</html>
+
+<style>
+	:root {
+		--sand: #f6f0e6;
+		--sand-2: #ede3d2;
+		--sand-3: #dccdb4;
+		--blau: #14263f;
+		--blau-2: #1d3350;
+		--petrol: #1f7f80;
+		--tuerkis: #3fa7a3;
+		--sans: 'Figtree Variable', system-ui, sans-serif;
+		--serif: 'Fraunces Variable', Georgia, serif;
+	}
+	* {
+		box-sizing: border-box;
+	}
+	html {
+		background: var(--sand);
+		color: var(--blau);
+		font-family: var(--sans);
+		font-size: 18px;
+		line-height: 1.55;
+		-webkit-font-smoothing: antialiased;
+		text-rendering: optimizeLegibility;
+	}
+	body {
+		margin: 0;
+	}
+	main {
+		max-width: 1240px;
+		margin: 0 auto;
+		padding: 56px 40px 96px;
+	}
+	.kopf {
+		max-width: 46rem;
+		margin-bottom: 44px;
+	}
+	.marke {
+		margin: 0 0 14px;
+		font-size: 0.83rem;
+		font-weight: 600;
+		letter-spacing: 0.04em;
+		color: var(--petrol);
+	}
+	h1 {
+		margin: 0 0 18px;
+		font-family: var(--serif);
+		font-variation-settings: 'SOFT' 100, 'WONK' 0;
+		font-weight: 420;
+		font-size: 3rem;
+		line-height: 1.08;
+		letter-spacing: -0.015em;
+	}
+	.lead {
+		margin: 0;
+		font-size: 1.11rem;
+		line-height: 1.6;
+		max-width: 62ch;
+	}
+	section {
+		padding-top: 36px;
+		margin-top: 36px;
+		border-top: 1px solid var(--sand-3);
+	}
+	h2 {
+		margin: 0 0 28px;
+		font-size: 0.83rem;
+		font-weight: 600;
+		letter-spacing: 0.04em;
+		color: var(--petrol);
+	}
+	figure {
+		margin: 0;
+	}
+	figcaption,
+	.notiz {
+		font-size: 0.83rem;
+		line-height: 1.45;
+		color: #45546a;
+	}
+	.notiz {
+		margin: 22px 0 0;
+		max-width: 68ch;
+	}
+
+	/* Signet-Träger: Größe über --s */
+	.sig {
+		display: inline-block;
+		width: var(--s);
+		height: var(--s);
+		flex: none;
+		line-height: 0;
+	}
+	.sig :global(svg) {
+		display: block;
+		width: 100%;
+		height: 100%;
+	}
+
+	/* Bühne */
+	.buehne {
+		display: grid;
+		grid-template-columns: 320px 320px minmax(0, 1fr);
+		gap: 56px;
+		align-items: start;
+	}
+	.gross figcaption {
+		margin-top: 14px;
+	}
+	.konstruktion {
+		display: block;
+		font-family: var(--sans);
+	}
+	.punkte {
+		margin: 6px 0 0;
+		padding: 0;
+		list-style: none;
+		display: grid;
+		gap: 18px;
+		font-size: 1rem;
+		max-width: 34ch;
+	}
+	.punkte li {
+		padding-left: 18px;
+		border-left: 2px solid var(--tuerkis);
+	}
+	.punkte strong {
+		font-weight: 650;
+	}
+
+	/* Größen */
+	.reihe {
+		display: flex;
+		align-items: flex-end;
+		gap: 40px;
+		flex-wrap: wrap;
+	}
+	.mass {
+		display: grid;
+		justify-items: center;
+		gap: 12px;
+	}
+	.trenner {
+		align-self: stretch;
+		width: 1px;
+		background: var(--sand-3);
+		margin: 0 8px;
+	}
+	.icon {
+		display: grid;
+		place-items: center;
+		width: 64px;
+		height: 64px;
+		border-radius: 15px;
+		background: var(--blau);
+	}
+
+	/* Untergründe */
+	.kacheln {
+		display: grid;
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+		gap: 16px;
+	}
+	.kachel {
+		background: var(--bg);
+		border-radius: 18px;
+		padding: 36px 16px 18px;
+		display: grid;
+		justify-items: center;
+		gap: 26px;
+		border: 1px solid var(--sand-3);
+	}
+	.kachel.dunkel {
+		border-color: var(--blau);
+	}
+	.dunkel figcaption {
+		color: #c9d3df;
+	}
+
+	/* Wort-Bild-Marke */
+	.lockup {
+		display: inline-flex;
+		align-items: center;
+		gap: calc(var(--h) * 0.24);
+		color: var(--blau);
+		text-decoration: none;
+	}
+	.wort {
+		margin: 0;
+		display: grid;
+		white-space: nowrap;
+	}
+	.z1 {
+		font-size: calc(var(--h) * 0.33);
+		line-height: 1.2;
+	}
+	.z2 {
+		font-size: calc(var(--h) * 0.54);
+		line-height: 1.04;
+	}
+	.serif .wort {
+		font-family: var(--serif);
+		font-variation-settings: 'SOFT' 100, 'WONK' 0;
+	}
+	.serif .z1 {
+		font-weight: 440;
+		letter-spacing: 0.005em;
+	}
+	.serif .z2 {
+		font-weight: 430;
+		letter-spacing: -0.012em;
+	}
+	.sans .wort {
+		font-family: var(--sans);
+	}
+	.sans .z1 {
+		font-weight: 500;
+		letter-spacing: 0.004em;
+	}
+	.sans .z2 {
+		font-weight: 600;
+		letter-spacing: -0.018em;
+	}
+	.dunkel .lockup {
+		color: var(--sand);
+	}
+	.lockups {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 16px;
+	}
+	.feld {
+		border-radius: 18px;
+		border: 1px solid var(--sand-3);
+		background: #fbf8f2;
+		padding: 38px 40px 18px;
+		display: grid;
+		gap: 26px;
+	}
+	.feld.dunkel {
+		background: var(--blau);
+		border-color: var(--blau);
+	}
+
+	/* Kopfzeilen */
+	.leisten {
+		display: grid;
+		gap: 16px;
+	}
+	.leiste {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 32px;
+		min-height: 80px;
+		padding: 0 28px;
+		border-radius: 18px;
+		background: var(--sand);
+		border: 1px solid var(--sand-3);
+	}
+	.leiste.dunkel {
+		background: var(--blau);
+		border-color: var(--blau);
+	}
+	.leiste nav {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		font-size: 0.94rem;
+		font-weight: 500;
+	}
+	.leiste nav a {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		padding: 0 14px;
+		border-radius: 999px;
+		color: inherit;
+		text-decoration: none;
+		transition: background-color 0.2s ease;
+	}
+	.leiste nav a:hover {
+		background: var(--sand-2);
+	}
+	.leiste.dunkel nav {
+		color: var(--sand);
+	}
+	.leiste.dunkel nav a:hover {
+		background: var(--blau-2);
+	}
+	.leiste nav a.knopf {
+		margin-left: 10px;
+		padding: 0 22px;
+		background: var(--petrol);
+		color: #fff;
+		font-weight: 600;
+	}
+	.leiste nav a.knopf:hover {
+		background: #196b6c;
+	}
+	.leiste.dunkel nav a.knopf {
+		background: var(--sand);
+		color: var(--blau);
+	}
+	:global(astro-dev-toolbar) {
+		display: none !important;
+	}
+	a:focus-visible {
+		outline: 3px solid var(--tuerkis);
+		outline-offset: 3px;
+	}
+
+	@media (max-width: 1100px) {
+		.buehne {
+			grid-template-columns: repeat(2, 320px);
+		}
+		.punkte {
+			grid-column: 1 / -1;
+			max-width: 60ch;
+		}
+		.kacheln {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+		.leiste nav a:not(.knopf) {
+			display: none;
+		}
+	}
+	@media (max-width: 760px) {
+		main {
+			padding: 32px 20px 64px;
+		}
+		h1 {
+			font-size: 2.2rem;
+		}
+		.buehne,
+		.lockups {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.kacheln {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+		.feld {
+			padding: 26px 20px 14px;
+		}
+		.feld .lockup {
+			--h: 50px !important;
+		}
+		.leiste {
+			padding: 0 16px;
+		}
+		.leiste nav {
+			display: none;
+		}
+		.reihe {
+			gap: 24px;
+		}
+		.trenner {
+			display: none;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		* {
+			transition: none !important;
+		}
+	}
+</style>

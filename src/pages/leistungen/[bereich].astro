@@ -1,0 +1,764 @@
+---
+/**
+ * Leistungsbereich – eine Seite je Bereich (01–06), erzeugt aus
+ * src/inhalte/leistungen/index.ts. Adresse: /leistungen/<slug>/
+ *
+ * Aufbau (Rezept 2 aus src/components/LIESMICH.md):
+ *   SeitenKopf (Nummer, Titel, Claim als Untertitel; das Foto des Bereichs aus fotos.leistungen
+ *   liegt sehr zart als Hintergrund hinter dem ganzen Kopf, statt der Ginkgo-Zeichnung) ·
+ *   Inhalt mit klebender Sprungleiste
+ *   (Einleitung, je Leistung ein Abschnitt mit Faktenliste und Kostenhinweis) ·
+ *   „So bereiten Sie sich vor“ · „Häufige Fragen“ · Wechsel zum vorherigen und
+ *   nächsten Bereich · TerminBand. Die häufigen Fragen stehen anfangs alle geschlossen.
+ * Unter 960 px steht statt der Seitenleiste eine aufklappbare Sprungliste
+ * (details/summary, ohne JavaScript bedienbar) über dem Inhalt – sie zeigt alle
+ * Ziele untereinander, auch die langen Leistungsnamen.
+ * Die Markierung des gelesenen Abschnitts in der Seitenleiste übernimmt seite.ts
+ * (data-sprungmarken).
+ */
+import Basis from '../../layouts/Basis.astro';
+import SeitenKopf from '../../components/SeitenKopf.astro';
+import Abschnitt from '../../components/Abschnitt.astro';
+import AbschnittsKopf from '../../components/AbschnittsKopf.astro';
+import Akkordeon from '../../components/Akkordeon.astro';
+import Chip from '../../components/Chip.astro';
+import Notfallband from '../../components/Notfallband.astro';
+import TerminBand from '../../components/TerminBand.astro';
+import Pruefen from '../../components/Pruefen.astro';
+import Icon from '../../components/Icon.astro';
+
+import type { Kosten } from '../../inhalte/typen';
+import { betone, fest, trennstellen } from '../../lib/text';
+import { seitenSchema, brotkrumenSchema } from '../../lib/schema';
+import { leistungsbereiche } from '../../inhalte/leistungen';
+import { faqGruppen } from '../../inhalte/faq';
+import { fotos } from '../../data/fotos';
+
+export function getStaticPaths() {
+  return leistungsbereiche.map((bereich, index) => ({ params: { bereich: bereich.slug }, props: { index } }));
+}
+
+interface Props {
+  index: number;
+}
+const { index } = Astro.props;
+const b = leistungsbereiche[index];
+const vorher = leistungsbereiche[index - 1];
+const nachher = leistungsbereiche[index + 1];
+const pfad = `/leistungen/${b.slug}/`;
+
+/* ---------- Umbruch-Feinheiten (ändern nur, wo umbrochen werden darf, nie den Wortlaut) ----------
+ * satz():  fest() und kein Gedankenstrich am Zeilenanfang (geschütztes Leerzeichen davor).
+ * titel(): weiche Trennstellen nur in sehr langen Wörtern (ab 20 Buchstaben, z. B.
+ *          „Jugendgesundheitsuntersuchung“). Kürzere Komposita passen in jede Zeile – mit
+ *          text-wrap: balance würde ihre Trennstelle sonst ohne Not benutzt („Auffrisch-/impfungen“).
+ *          Ein kurzes Schlusswort („J1“) bleibt beim Wort davor. */
+const satz = (text: string) => fest(text); /* fest() setzt das geschützte Leerzeichen vor „ – “ selbst */
+/* trennstellen() kennt „-programm(e)“ und setzt bei unbekannten langen Wörtern die Fuge nach „-ungs“, „-heits“ … */
+const langesWort = (wort: string) => trennstellen(wort);
+/* ab: Wortlänge, ab der getrennt werden darf – Überschriften 20, Linklisten in Grundschrift 25 Buchstaben */
+const titel = (text: string, ab = 20) =>
+  satz(text.replace(new RegExp(`\\p{L}{${ab},}`, 'gu'), langesWort).replace(/ (\S{1,2})$/u, '\u00a0$1'));
+
+/* ---------- Hintergrundfoto im SeitenKopf ----------
+ * Dasselbe Foto wie auf der Kachel des Bereichs (fotos.leistungen, 4:3). Der Kopf ist ein breites,
+ * flaches Band (ab 1200 px rund 6 : 1) – der Ausschnitt rückt deshalb je Motiv das Thema ins Band:
+ * Manschette, Ultraschallkopf, Tabletten in der Hand, Pflaster, Stift auf dem Formular, Teeglas. */
+const hintergrundFokus: Record<string, string> = {
+  vorsorge: '50% 74%',
+  diagnostik: '50% 48%',
+  behandlung: '50% 72%',
+  'impfungen-reise': '50% 46%',
+  'eignung-atteste': '50% 64%',
+  akut: '50% 58%',
+};
+
+/* ---------- Kosten-Kennzeichnung ---------- */
+const kostenArten: Record<Kosten, string> = {
+  kasse: 'Kassenleistung',
+  selbstzahler: 'Selbstzahlerleistung',
+  beides: 'Kasse oder Selbstzahler – je nach Anlass',
+};
+/** Der Hinweis entfällt, wenn er nur das Wort auf dem Chip wiederholt („Kassenleistung“). */
+const eigenerHinweis = (hinweis: string | undefined, marke: string) =>
+  hinweis && hinweis.replace(/[.\s]+$/, '').toLowerCase() !== marke.toLowerCase() ? hinweis : undefined;
+
+/* ---------- Verweise ----------
+ * Unter einer Leistung steht ihr Feld `link` (src/inhalte/typen.ts), z. B. „Zu Telefon und
+ * Sprechzeiten“ oder bei den Hausbesuchen der Verweis auf den Haupteintrag unter Behandlung.
+ * In der Einleitung wird die „Kostenübersicht für Selbstzahler“ direkt im Satz verlinkt
+ * (bei den Kostenhinweisen nicht: dort führt schon der Selbstzahler-Chip dorthin). */
+const KOSTENUEBERSICHT = 'Kostenübersicht für Selbstzahler';
+const kostenZiel = '/selbstzahler/#kosten';
+
+/* ---------- Sprungmarken ---------- */
+const hatVorbereitung = Boolean(b.vorbereitung?.length);
+const hatFragen = Boolean(b.fragen?.length);
+const sprungLeistungen = b.leistungen.map((l) => ({ id: l.slug, titel: l.titel }));
+const sprungWeitere = [
+  hatVorbereitung && { id: 'vorbereitung', titel: 'So bereiten Sie sich vor' },
+  hatFragen && { id: 'fragen', titel: 'Häufige Fragen' },
+].filter((eintrag): eintrag is { id: string; titel: string } => Boolean(eintrag));
+
+/* ---------- Wechsel zwischen den Bereichen ---------- */
+const uebersicht = { href: '/leistungen/', etikett: 'Zurück zur Übersicht', nummer: '', titel: 'Alle Leistungen', claim: '' };
+const wechsel = [
+  vorher
+    ? { href: `/leistungen/${vorher.slug}/`, etikett: 'Vorheriger Bereich', nummer: vorher.nummer, titel: vorher.titel, claim: vorher.claim }
+    : uebersicht,
+  nachher
+    ? { href: `/leistungen/${nachher.slug}/`, etikett: 'Nächster Bereich', nummer: nachher.nummer, titel: nachher.titel, claim: nachher.claim }
+    : uebersicht,
+];
+
+/* ---------- Strukturierte Daten ----------
+   SEO/GEO 25.11.2026: MedicalWebPage (mit FAQPage), verknüpft mit Praxis und Website. Fragen, die wortgleich
+   auch auf /faq/ stehen, bleiben hier sichtbar, werden aber nur dort ausgezeichnet (keine doppelten FAQ-Einträge). */
+const aufFaqSeite = new Set(faqGruppen.flatMap((g) => g.fragen.map((f) => f.frage)));
+const eigeneFragen = (b.fragen ?? []).filter((f) => !aufFaqSeite.has(f.frage));
+const schema = [
+  seitenSchema({ pfad, name: b.seo.title, beschreibung: b.seo.description, art: 'MedicalWebPage', fragen: eigeneFragen }),
+  ...brotkrumenSchema([
+    { titel: 'Startseite', href: '/' },
+    { titel: 'Leistungen', href: '/leistungen/' },
+    { titel: b.titel, href: pfad },
+  ]),
+];
+---
+
+<Basis titel={b.seo.title} beschreibung={b.seo.description} schema={schema}>
+  <SeitenKopf
+    brotkrumen={[{ titel: 'Leistungen', href: '/leistungen/' }, { titel: b.titel }]}
+    dachzeile={`Leistungen · ${b.nummer}`}
+    titel={b.titel}
+    untertitel={satz(b.claim)}
+    hintergrund={fotos.leistungen[b.slug]}
+    hintergrundFokus={hintergrundFokus[b.slug]}
+  />
+
+  <Abschnitt grund="hell" abstand="klein" label={`${b.titel}: Leistungen im Einzelnen`}>
+    {
+      b.slug === 'akut' && (
+        <div class="notfall">
+          <Notfallband />
+        </div>
+      )
+    }
+
+    <div class="inhalt">
+      <!-- Sprungleiste (ab 960 px, klebt unter der Kopfzeile) -->
+      <div class="leiste">
+        <nav class="leiste__karte" aria-labelledby="leiste-titel" data-sprungmarken>
+          <p class="etikett" id="leiste-titel">Auf dieser Seite</p>
+          <ul class="leiste__liste">
+            {
+              sprungLeistungen.map((s) => (
+                <li>
+                  <a href={`#${s.id}`}>{titel(s.titel, 25)}</a>
+                </li>
+              ))
+            }
+          </ul>
+          {
+            sprungWeitere.length > 0 && (
+              <ul class="leiste__liste leiste__liste--weitere">
+                {sprungWeitere.map((s) => (
+                  <li>
+                    <a href={`#${s.id}`}>{s.titel}</a>
+                  </li>
+                ))}
+              </ul>
+            )
+          }
+        </nav>
+      </div>
+
+      <div class="haupt">
+        <!-- Sprungliste für schmale Bildschirme -->
+        <details class="sprung">
+          <summary>
+            <span>Auf dieser Seite</span>
+            <span class="sprung__zeichen" aria-hidden="true">
+              <Icon name="pfeil-unten" />
+            </span>
+          </summary>
+          <nav aria-label="Auf dieser Seite">
+            <ul>
+              {
+                [...sprungLeistungen, ...sprungWeitere].map((s) => (
+                  <li>
+                    <a href={`#${s.id}`}>{titel(s.titel, 25)}</a>
+                  </li>
+                ))
+              }
+            </ul>
+          </nav>
+        </details>
+
+        <div class="einleitung">
+          {b.einleitung.map((absatz) => {
+            const [davor, verweis, danach] = betone(absatz, KOSTENUEBERSICHT);
+            return verweis ? (
+              <p>{satz(davor)}<a class="link" href={kostenZiel}>{verweis}</a>{satz(danach)}</p>
+            ) : (
+              <p>{satz(absatz)}</p>
+            );
+          })}
+        </div>
+
+        <div class="leistungen">
+          {
+            b.leistungen.map((l) => {
+              const marke = l.kosten ? kostenArten[l.kosten] : '';
+              const hinweis = l.kosten ? eigenerHinweis(l.kostenHinweis, marke) : undefined;
+              const link = l.link;
+              const hatFakten = Boolean(l.fakten?.length) || Boolean(l.kosten);
+              return (
+                <section class="leistung" id={l.slug} aria-labelledby={`${l.slug}-titel`}>
+                  <div class="leistung__kopf">
+                    <h2 class="leistung__titel" id={`${l.slug}-titel`}>
+                      {titel(l.titel)}
+                    </h2>
+                    <p class="vorspann">{satz(l.kurz)}</p>
+                  </div>
+
+                  <div class="prosa leistung__text">
+                    {l.text.map((absatz) => (
+                      <p>{satz(absatz)}</p>
+                    ))}
+                  </div>
+
+                  {hatFakten && (
+                    <div class="leistung__fakten">
+                      <dl class="faktenliste">
+                        {l.fakten?.map((f) => (
+                          <div>
+                            <dt>{f.label}</dt>
+                            <dd>{satz(f.wert)} <Pruefen text={f.pruefen} /></dd>
+                          </div>
+                        ))}
+                        {l.kosten && (
+                          <div class="kosten">
+                            <dt>Kosten</dt>
+                            <dd>
+                              {l.kosten === 'selbstzahler' ? (
+                                <Chip href="/selbstzahler/" icon="euro" pfeil zusatz=" – zur Kostenübersicht">
+                                  {marke}
+                                </Chip>
+                              ) : (
+                                <Chip ton={l.kosten === 'kasse' ? 'tuerkis' : 'hell'} icon={l.kosten === 'kasse' ? 'haken' : undefined}>
+                                  {satz(marke)}
+                                </Chip>
+                              )}
+                              {hinweis && <span class="kosten__hinweis">{satz(hinweis)}</span>}
+                            </dd>
+                          </div>
+                        )}
+                      </dl>
+                    </div>
+                  )}
+
+                  {link && (
+                    <p class="leistung__verweis">
+                      <a class="textlink" href={link.href}>
+                        {fest(link.label)}
+                        <Icon name="pfeil" />
+                      </a>
+                    </p>
+                  )}
+
+                  <Pruefen text={l.pruefen} offen />
+                </section>
+              );
+            })
+          }
+        </div>
+      </div>
+    </div>
+  </Abschnitt>
+
+  {
+    hatVorbereitung && (
+      <Abschnitt id="vorbereitung" grund="sandtief" titelId="vorbereitung-titel">
+        <div class="zweispalter">
+          <AbschnittsKopf dachzeile={b.titel} titel="So bereiten Sie sich vor" id="vorbereitung-titel" class="kopf-buendig" />
+          <ul class="vorbereitung">
+            {b.vorbereitung?.map((punkt) => (
+              <li>
+                <span class="vorbereitung__zeichen" aria-hidden="true">
+                  <Icon name="haken" />
+                </span>
+                <p>{satz(punkt)}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </Abschnitt>
+    )
+  }
+
+  {
+    hatFragen && (
+      <Abschnitt id="fragen" titelId="fragen-titel">
+        <div class="zweispalter">
+          <div class="zweispalter__klebt">
+            <AbschnittsKopf dachzeile={b.titel} titel="Häufige Fragen" id="fragen-titel" class="kopf-buendig">
+              <a class="textlink" href="/faq/">
+                Alle Fragen und Antworten
+                <Icon name="pfeil" />
+              </a>
+            </AbschnittsKopf>
+          </div>
+          <Akkordeon eintraege={b.fragen ?? []} gruppe={`faq-${b.slug}`} praefix={`frage-${b.slug}`} ebene="h3" />
+        </div>
+      </Abschnitt>
+    )
+  }
+
+  <Abschnitt grund="hell" abstand="klein" titelId="wechsel-titel">
+    <nav class="wechsel" aria-labelledby="wechsel-titel">
+      <div class="wechsel__kopf">
+        <h2 class="titel-3" id="wechsel-titel">Weitere Leistungsbereiche</h2>
+        {
+          vorher && nachher && (
+            <a class="textlink" href="/leistungen/">
+              Alle Leistungen im Überblick
+              <Icon name="pfeil" />
+            </a>
+          )
+        }
+      </div>
+      <ul class="wechsel__liste">
+        {
+          wechsel.map((w, i) => (
+            <li>
+              <a class:list={['wechsel__karte', i === 0 ? 'wechsel__karte--zurueck' : 'wechsel__karte--weiter']} href={w.href}>
+                <span class="wechsel__pfeil" aria-hidden="true">
+                  <Icon name={i === 0 ? 'pfeil-links' : 'pfeil'} />
+                </span>
+                <span class="wechsel__text">
+                  <span class="etikett">{w.etikett}</span>
+                  <span class="wechsel__titel">
+                    {w.nummer && <span class="wechsel__nr">{w.nummer}</span>}
+                    {titel(w.titel)}
+                  </span>
+                  {w.claim && <span class="wechsel__claim">{satz(w.claim)}</span>}
+                </span>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+  </Abschnitt>
+
+  <TerminBand />
+</Basis>
+
+<style>
+  /* ---------- Notfallband (nur Akutsprechstunde und Notfall) ---------- */
+  .notfall {
+    margin-bottom: clamp(2rem, 4.5vw, 3.5rem);
+  }
+
+  /* ---------- Raster: Inhalt und klebende Sprungleiste ---------- */
+  .inhalt {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .leiste {
+    display: none;
+  }
+  @media (min-width: 960px) {
+    .inhalt {
+      grid-template-columns: minmax(0, 46rem) minmax(17rem, 21.5rem);
+      justify-content: space-between;
+      column-gap: clamp(2.5rem, 5vw, 5rem);
+      align-items: start;
+    }
+    .haupt {
+      grid-column: 1;
+      grid-row: 1;
+    }
+    .leiste {
+      display: block;
+      grid-column: 2;
+      grid-row: 1;
+      position: sticky;
+      top: calc(var(--kopf-h) + 1.5rem);
+      max-height: calc(100vh - var(--kopf-h) - 3rem);
+      max-height: calc(100dvh - var(--kopf-h) - 3rem);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      border-radius: var(--r-l);
+    }
+    .sprung {
+      display: none;
+    }
+  }
+
+  /* ---------- Sprungleiste (breit) ---------- */
+  .leiste__karte {
+    padding: clamp(1.15rem, 1.8vw, 1.6rem);
+    border-radius: var(--r-l);
+    background: var(--tuerkis-50);
+  }
+  .leiste__liste {
+    margin-top: 0.9rem;
+  }
+  .leiste__liste--weitere {
+    margin-top: 0.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--linie-zart);
+  }
+  .leiste__liste a {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0.45rem 0.6rem 0.45rem 1rem;
+    border-left: 2px solid rgb(20 38 63 / 0.14);
+    font-size: var(--fs-klein);
+    line-height: 1.3;
+    text-decoration: none;
+    /* ausgewogene Zeilen; sehr lange Namen trennen an der Wortfuge (titel()), nicht nach Wörterbuch */
+    text-wrap: balance;
+    hyphens: manual;
+    overflow-wrap: break-word;
+    transition:
+      color var(--dauer) var(--kurve),
+      background-color var(--dauer) var(--kurve),
+      border-color var(--dauer) var(--kurve);
+  }
+  .leiste__liste a:hover {
+    color: var(--akzent-stark);
+    border-left-color: var(--petrol-700);
+  }
+  /* aktiver Abschnitt: Marke und helle Fläche – ohne Fettung, damit beim Scrollen nichts umbricht */
+  .leiste__liste a[aria-current] {
+    border-left-color: var(--petrol-700);
+    border-radius: 0 var(--r-s) var(--r-s) 0;
+    background: var(--sand-50);
+    color: var(--petrol-800);
+  }
+  .leiste__liste a:focus-visible {
+    outline-offset: -3px;
+  }
+
+  /* ---------- Sprungliste (schmal): aufklappbar ---------- */
+  .sprung {
+    margin-bottom: clamp(1.75rem, 5vw, 2.5rem);
+    border-radius: var(--r-m);
+    background: var(--tuerkis-50);
+  }
+  .sprung summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 3.5rem;
+    padding: 0.4rem 0.6rem 0.4rem 1.2rem;
+    border-radius: var(--r-m);
+    font-weight: 650;
+    cursor: pointer;
+    list-style: none;
+  }
+  .sprung summary::-webkit-details-marker {
+    display: none;
+  }
+  .sprung__zeichen {
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 50%;
+    background: var(--sand-50);
+    color: var(--petrol-800);
+    transition: transform var(--dauer) var(--kurve);
+  }
+  .sprung[open] .sprung__zeichen {
+    transform: rotate(180deg);
+  }
+  .sprung ul {
+    padding: 0 1.2rem 0.6rem;
+  }
+  .sprung li {
+    border-top: 1px solid var(--linie-zart);
+  }
+  .sprung a {
+    display: flex;
+    align-items: center;
+    min-height: 3rem;
+    padding-block: 0.6rem;
+    font-size: var(--fs-klein);
+    line-height: 1.3;
+    text-decoration: none;
+    hyphens: manual;
+    overflow-wrap: break-word;
+  }
+  .sprung a:hover {
+    color: var(--akzent-stark);
+  }
+
+  /* ---------- Einleitung ---------- */
+  .einleitung {
+    display: grid;
+    gap: 1rem;
+    max-width: 36em;
+    font-size: var(--fs-vorspann);
+    line-height: 1.55;
+    text-wrap: pretty;
+  }
+  /* wie .prosa: automatische Trennung nur unter 768 px, im größeren Vorspann-Grad nur lange Wörter */
+  .einleitung {
+    hyphens: auto;
+    hyphenate-limit-chars: 12 5 5;
+  }
+  @media (min-width: 48em) {
+    .einleitung {
+      hyphens: manual;
+    }
+  }
+
+  /* ---------- Leistungen ---------- */
+  .leistungen {
+    margin-top: clamp(2.25rem, 5vw, 3.5rem);
+    border-top: 1px solid var(--text);
+  }
+  .leistung {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(1.25rem, 2.4vw, 1.75rem);
+    padding-block: clamp(2.25rem, 5vw, 3.75rem);
+    border-bottom: 1px solid var(--linie);
+  }
+  .leistung:last-child {
+    padding-bottom: 0.5rem;
+    border-bottom: 0;
+  }
+  .leistung__kopf {
+    display: grid;
+    gap: 0.9rem;
+  }
+  .leistung__titel {
+    font-size: clamp(1.625rem, 1.32rem + 1.3vw, 2.375rem);
+    line-height: 1.12;
+    letter-spacing: -0.015em;
+  }
+  /* Ab 1200 px passt jedes Wort in die Spalte: weiche Trennstellen ruhen, damit text-wrap: balance
+     nicht ohne Not trennt („Strukturierte Behandlungs-/programme“) */
+  @media (min-width: 75em) {
+    .leistung__titel {
+      hyphens: none;
+    }
+  }
+  .leistung__text {
+    max-width: 38em;
+  }
+
+  /* Faktenliste als ruhige Tafel; die Zeile „Kosten“ schließt sie ab */
+  .leistung__fakten {
+    padding: 0.35rem clamp(1.1rem, 2.6vw, 1.75rem);
+    border-radius: var(--r-l);
+    background: var(--sand-100);
+  }
+  .leistung__fakten .faktenliste {
+    border-top: 0;
+  }
+  .leistung__fakten .faktenliste > div:last-child {
+    border-bottom: 0;
+  }
+  .leistung__fakten dd {
+    font-size: var(--fs-klein);
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+  .kosten dd {
+    display: grid;
+    justify-items: start;
+    gap: 0.45rem;
+  }
+  .kosten__hinweis {
+    color: var(--text-weich);
+  }
+  .leistung__verweis {
+    margin-top: -0.5rem;
+  }
+
+  /* ---------- Vorbereitung und Fragen: Überschrift links, Inhalt rechts ---------- */
+  .zweispalter {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(1.5rem, 5vw, 5rem);
+    align-items: start;
+  }
+  .zweispalter :global(.kopf-buendig) {
+    margin-bottom: 0;
+  }
+  @media (min-width: 960px) {
+    .zweispalter {
+      grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+    }
+    .zweispalter__klebt {
+      position: sticky;
+      top: calc(var(--kopf-h) + 2rem);
+    }
+  }
+  .vorbereitung {
+    border-top: 1px solid var(--text);
+  }
+  .vorbereitung li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 1.1rem;
+    align-items: start;
+    padding-block: 1.15rem;
+    border-bottom: 1px solid var(--linie);
+  }
+  .vorbereitung__zeichen {
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 50%;
+    background: var(--sand-50);
+    color: var(--petrol-700);
+  }
+  .vorbereitung p {
+    max-width: 36em;
+    padding-top: 0.2rem;
+    text-wrap: pretty;
+  }
+
+  /* ---------- Wechsel zum vorherigen und nächsten Bereich ---------- */
+  .wechsel__kopf {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 2rem;
+    margin-bottom: 1.25rem;
+  }
+  .wechsel__liste {
+    display: grid;
+    gap: var(--spalt);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  @media (min-width: 760px) {
+    .wechsel__liste {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .wechsel__karte {
+    display: flex;
+    align-items: center;
+    gap: clamp(1rem, 2.4vw, 1.75rem);
+    height: 100%;
+    padding: clamp(1.25rem, 2.6vw, 2rem);
+    border-radius: var(--r-l);
+    box-shadow: inset 0 0 0 1px var(--linie);
+    text-decoration: none;
+    transition:
+      background-color var(--dauer) var(--kurve),
+      box-shadow var(--dauer) var(--kurve);
+  }
+  .wechsel__karte--weiter {
+    flex-direction: row-reverse;
+    justify-content: space-between;
+  }
+  .wechsel__karte:hover {
+    background: var(--tuerkis-50);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--akzent) 55%, transparent);
+  }
+  .wechsel__pfeil {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px var(--linie);
+    transition:
+      background-color var(--dauer) var(--kurve),
+      color var(--dauer) var(--kurve),
+      box-shadow var(--dauer) var(--kurve),
+      transform var(--dauer) var(--kurve);
+  }
+  .wechsel__karte:hover .wechsel__pfeil {
+    background: var(--petrol-700);
+    box-shadow: none;
+    color: #fff;
+  }
+  .wechsel__karte--zurueck:hover .wechsel__pfeil {
+    transform: translateX(-3px);
+  }
+  .wechsel__karte--weiter:hover .wechsel__pfeil {
+    transform: translateX(3px);
+  }
+  .wechsel__text {
+    display: grid;
+    gap: 0.35rem;
+    min-width: 0;
+  }
+  .wechsel__titel {
+    font-family: var(--schrift-serif);
+    font-size: var(--fs-h3);
+    font-weight: 400;
+    line-height: 1.18;
+    letter-spacing: -0.012em;
+    text-wrap: balance;
+    overflow-wrap: break-word;
+  }
+  .wechsel__nr {
+    margin-right: 0.45em;
+    font-style: italic;
+    color: var(--akzent);
+    font-variant-numeric: lining-nums;
+  }
+  .wechsel__claim {
+    font-family: var(--schrift-serif);
+    font-style: italic;
+    font-size: 1.125rem;
+    line-height: 1.4;
+    color: var(--text-weich);
+    text-wrap: balance;
+  }
+  /* Schmal: Pfeil und Etikett in einer Zeile, der Titel bekommt die volle Breite */
+  @media (max-width: 559px) {
+    .wechsel__karte {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      column-gap: 0.9rem;
+      row-gap: 0.55rem;
+    }
+    .wechsel__karte--weiter {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .wechsel__text {
+      display: contents;
+    }
+    .wechsel__pfeil {
+      grid-row: 1;
+      width: 2.5rem;
+      height: 2.5rem;
+    }
+    .wechsel__karte--weiter .wechsel__pfeil {
+      grid-column: 2;
+    }
+    .wechsel__karte--weiter .etikett {
+      grid-column: 1;
+      grid-row: 1;
+    }
+    .wechsel__titel,
+    .wechsel__claim {
+      grid-column: 1 / -1;
+    }
+    .wechsel__titel {
+      font-size: 1.3125rem;
+    }
+    .wechsel__claim {
+      margin-top: -0.25rem;
+      font-size: 1.0625rem;
+    }
+  }
+</style>

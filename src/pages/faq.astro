@@ -1,0 +1,409 @@
+---
+/**
+ * Häufige Fragen – alle Fragen und Antworten aus src/inhalte/faq.ts,
+ * gegliedert nach Themen. Kopf-Texte: faqKopf (src/inhalte/faq.ts; seit 25.11.2026 getrennt von startseite.faq).
+ *
+ * Aufbau: SeitenKopf → Themen (ab 960 px klebende Leiste links; das sichtbare
+ * Thema markiert seite.ts über data-sprungmarken) → je Thema ein Akkordeon
+ * (jede Frage verlinkbar: #frage-<thema>-<frage>) → Notfallband →
+ * TerminBand „Ihre Frage war nicht dabei?“ mit Sprechzeiten (samt kommender Schließzeiten) und Formular.
+ * Die Suche ist eine Zugabe: Ohne JavaScript bleibt das Feld unsichtbar.
+ */
+import Basis from '../layouts/Basis.astro';
+import SeitenKopf from '../components/SeitenKopf.astro';
+import Abschnitt from '../components/Abschnitt.astro';
+import Akkordeon from '../components/Akkordeon.astro';
+import Sprechzeiten from '../components/Sprechzeiten.astro';
+import Notfallband from '../components/Notfallband.astro';
+import TerminBand from '../components/TerminBand.astro';
+import Icon from '../components/Icon.astro';
+
+import { praxis } from '../data/praxis';
+import { klinikSchema, seitenSchema, brotkrumenSchema } from '../lib/schema';
+import { fest, geschuetzt, titelText } from '../lib/text';
+
+import { faqGruppen, faqKopf, faqSeo } from '../inhalte/faq';
+import { kontakt } from '../inhalte/kontakt';
+import { notfall } from '../inhalte/notfall';
+
+const kopf = faqKopf;
+const telefon = geschuetzt(praxis.telefon.anzeige);
+
+/* Absätze zur Online-Terminbuchung (Feld `online` einer Antwort) erscheinen erst,
+   wenn sie eingerichtet ist (praxis.terminUrl gesetzt) – dann nach der Antwort. */
+const gruppen = faqGruppen.map((gruppe) => ({
+  ...gruppe,
+  fragen: gruppe.fragen.map((f) => ({
+    ...f,
+    antwort: praxis.terminUrl ? [...f.antwort, ...(f.online ?? [])] : f.antwort,
+  })),
+}));
+const alleFragen = gruppen.flatMap((g) => g.fragen);
+/* Umbruchschutz („E-Rezept“, „116 117“) und weiche Trennstellen setzt das Akkordeon selbst (fest/titelText). */
+const anzahl = (n: number) => `${n}\u00a0${n === 1 ? 'Frage' : 'Fragen'}`;
+
+/* SEO/GEO 25.11.2026: FAQPage als Seitenknoten (verknüpft mit Praxis und Website). alleFragen enthält die
+   Online-Absätze nur, wenn sie auch sichtbar sind – JSON-LD und Seitentext stimmen überein.
+   Dazu die Praxis selbst (dieselbe @id wie auf Startseite und /kontakt/): Adresse, Telefon und Sprechzeiten
+   stehen in den Antworten, die Schließzeiten im Abschluss unter den Sprechzeiten, Fax und E-Mail in der Fußzeile. */
+const schema = [
+  klinikSchema(),
+  seitenSchema({ pfad: '/faq/', name: faqSeo.title, beschreibung: faqSeo.description, fragen: alleFragen }),
+  ...brotkrumenSchema([
+    { titel: 'Startseite', href: '/' },
+    { titel: 'Häufige Fragen', href: '/faq/' },
+  ]),
+];
+---
+
+<Basis titel={faqSeo.title} beschreibung={faqSeo.description} schema={schema}>
+  <SeitenKopf
+    brotkrumen={[{ titel: 'Häufige Fragen' }]}
+    dachzeile={kopf.dachzeile}
+    titel={kopf.titel}
+    betonung="Fragen"
+    text={kopf.text}
+  />
+
+  <!-- ============ Themen und Fragen ============ -->
+  <Abschnitt grund="hell" abstand="klein" label="Fragen und Antworten">
+    <div class="faq">
+      <nav class="themen" aria-labelledby="themen-titel" data-sprungmarken>
+        <p class="etikett" id="themen-titel">Themen</p>
+        <ul>
+          {
+            gruppen.map((g) => (
+              <li>
+                <a href={`#${g.slug}`}>
+                  <span>{fest(g.titel)}</span>
+                  <span class="themen__zahl" aria-hidden="true">
+                    {g.fragen.length}
+                  </span>
+                  <span class="nur-vorlesen">, {anzahl(g.fragen.length)}</span>
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+        <a class="textlink themen__weiter" href="#weitere-fragen">
+          Ihre Frage war nicht dabei?
+          <Icon name="pfeil-unten" />
+        </a>
+      </nav>
+
+      <div class="faq__inhalt">
+        <div class="suche" role="search">
+          <div class="suche__kopf">
+            <label class="etikett" for="faq-suche">Fragen durchsuchen</label>
+            <p class="suche__treffer kursiv-serif" id="faq-treffer" role="status" aria-live="polite" aria-atomic="true"></p>
+          </div>
+          <div class="suche__feld">
+            <Icon name="lupe" />
+            <input
+              class="eingabe"
+              id="faq-suche"
+              type="search"
+              placeholder="z.&nbsp;B. Rezept, Impfung"
+              autocomplete="off"
+              spellcheck="false"
+              enterkeyhint="search"
+            />
+          </div>
+        </div>
+
+        <p class="suche__leer" id="faq-leer" hidden>
+          Dazu haben wir keine passende Frage gefunden. Versuchen Sie es mit einem anderen Stichwort – oder{' '}
+          <a class="link" href={praxis.telefon.href}>rufen Sie uns an: {telefon}</a>.
+        </p>
+
+        {
+          gruppen.map((g) => (
+            <section class="gruppe" id={g.slug} aria-labelledby={`${g.slug}-titel`}>
+              <div class="gruppe__kopf">
+                <h2 id={`${g.slug}-titel`}>{titelText(g.titel)}</h2>
+                <p class="gruppe__zahl kursiv-serif">{anzahl(g.fragen.length)}</p>
+              </div>
+              <Akkordeon eintraege={g.fragen} praefix={`frage-${g.slug}`} ebene="h3" />
+            </section>
+          ))
+        }
+      </div>
+    </div>
+
+    <div class="faq__notfall">
+      <Notfallband />
+    </div>
+  </Abschnitt>
+
+  <!-- ============ Abschluss: Kontakt ============ -->
+  <TerminBand
+    id="weitere-fragen"
+    dachzeile="Kontakt"
+    titel="Ihre Frage war nicht dabei?"
+    betonung="nicht dabei"
+    text={kontakt.erreichbarkeit.text[0]}
+    zweiteAktion={{ href: '/service/#anfrage', label: 'Zum Formular' }}
+  >
+    <div class="schluss__zeiten">
+      <p class="etikett">Sprechzeiten</p>
+      <Sprechzeiten variante="kompakt" pruefen schliesszeiten />
+    </div>
+    <p class="schluss__hinweis">{fest(notfall.hinweisOnline)}</p>
+  </TerminBand>
+
+  <!-- Zugabe: Suche. Ohne JavaScript bleibt die Seite vollständig nutzbar. -->
+  <script is:inline>
+    (() => {
+      const feld = document.getElementById('faq-suche');
+      const meldung = document.getElementById('faq-treffer');
+      const leer = document.getElementById('faq-leer');
+      const rahmen = document.querySelector('.faq');
+      if (!feld || !meldung || !leer || !rahmen) return;
+      /* Vergleichstext: klein, ohne Akzente und ohne unsichtbare Umbruchhilfen (weiche Trennstelle, WORD JOINER) */
+      const schlicht = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f\u00ad\u2060]/g, '').replace(/ß/g, 'ss').replace(/\s+/g, ' ');
+      /* „ue“ statt „ü“ (auch ae, oe): zusätzlich ohne das e vergleichen */
+      const ohneE = (t) => t.replace(/([aou])e/g, '$1');
+      const gruppen = [...document.querySelectorAll('.gruppe')];
+      const fragen = [...document.querySelectorAll('.gruppe details')].map((el) => {
+        const text = schlicht([...el.querySelectorAll('.akkordeon__frage, .akkordeon__antwort > p')].map((p) => p.textContent).join(' '));
+        return { el, text, kurz: ohneE(text) };
+      });
+      const filtern = () => {
+        const woerter = schlicht(feld.value).split(' ').filter((w) => w.length > 1);
+        const aktiv = woerter.length > 0;
+        let treffer = 0;
+        for (const { el, text, kurz } of fragen) {
+          const passt = !aktiv || woerter.every((w) => text.includes(w) || kurz.includes(ohneE(w)));
+          el.hidden = !passt;
+          if (aktiv && passt && !el.open) {
+            el.open = true;
+            el.dataset.gesucht = '1';
+          } else if (!(aktiv && passt) && el.dataset.gesucht) {
+            el.open = false;
+            delete el.dataset.gesucht;
+          }
+          if (passt) treffer += 1;
+        }
+        for (const g of gruppen) g.hidden = !g.querySelector('details:not([hidden])');
+        rahmen.classList.toggle('sucht', aktiv);
+        leer.hidden = !aktiv || treffer > 0;
+        meldung.textContent = !aktiv ? '' : treffer ? `${treffer} Treffer` : 'Keine Treffer';
+      };
+      feld.addEventListener('input', filtern);
+      feld.addEventListener('keydown', (e) => e.key === 'Enter' && feld.blur());
+      window.addEventListener('pageshow', filtern);
+      /* Ein Thema anwählen beendet die Suche – so führt jede Sprungmarke zu einem sichtbaren Ziel */
+      document.querySelector('.themen').addEventListener('click', (e) => {
+        if (!feld.value || !e.target.closest('li a')) return;
+        feld.value = '';
+        filtern();
+      });
+    })();
+  </script>
+</Basis>
+
+
+<style>
+  /* ---------- Themen links, Fragen rechts ---------- */
+  .faq {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(2.25rem, 6vw, 3rem);
+    align-items: start;
+  }
+  .themen {
+    display: grid;
+    gap: 0.9rem;
+  }
+  .themen ul {
+    display: grid;
+    column-gap: var(--spalt);
+    border-top: 1px solid var(--text);
+  }
+  .themen li {
+    border-bottom: 1px solid var(--linie);
+  }
+  .themen li a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 3.25rem;
+    padding-block: 0.5rem;
+    font-size: var(--fs-klein);
+    font-weight: 550;
+    line-height: 1.3;
+    text-decoration: none;
+  }
+  .themen li a:hover {
+    color: var(--akzent);
+  }
+  .themen__zahl {
+    flex: none;
+    display: grid;
+    place-items: center;
+    min-width: 1.875rem;
+    height: 1.875rem;
+    border-radius: var(--r-pille);
+    background: var(--sand-200);
+    color: var(--text-weich);
+    font-size: var(--fs-mini);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums lining-nums;
+    transition:
+      background-color var(--dauer) var(--kurve),
+      color var(--dauer) var(--kurve);
+  }
+  .themen li a:hover .themen__zahl {
+    background: var(--tuerkis-100);
+    color: var(--petrol-800);
+  }
+  .themen__weiter {
+    justify-self: start;
+    font-size: var(--fs-klein);
+  }
+  .themen__weiter:hover :global(.icon) {
+    transform: translateY(3px);
+  }
+  /* Mittlere Breiten: zwei Spalten – jede Spalte beginnt mit ihrer eigenen Kopflinie */
+  @media (min-width: 600px) and (max-width: 959px) {
+    .themen ul {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      border-top: 0;
+    }
+    .themen li:nth-child(-n + 2) {
+      border-top: 1px solid var(--text);
+    }
+  }
+  @media (min-width: 960px) {
+    .faq {
+      grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+      column-gap: clamp(2.5rem, 5vw, 5rem);
+    }
+    .themen {
+      max-width: 23rem;
+    }
+    .faq__inhalt {
+      grid-column: 2;
+    }
+    /* Die Leiste läuft mit, solange sie in die Fensterhöhe passt */
+    @media (min-height: 36rem) {
+      .themen {
+        position: sticky;
+        top: calc(var(--kopf-h) + 2rem);
+      }
+    }
+    /* Thema im Blick (seite.ts setzt aria-current="location") */
+    .themen li a[aria-current] {
+      color: var(--akzent);
+    }
+    .themen li a[aria-current] .themen__zahl {
+      background: var(--tuerkis-100);
+      color: var(--petrol-800);
+    }
+  }
+
+  /* ---------- Suche (nur mit JavaScript sichtbar) ---------- */
+  .suche {
+    display: none;
+  }
+  :global(.js) .suche {
+    display: grid;
+    gap: 0.9rem;
+    margin-bottom: clamp(2.5rem, 5vw, 3.5rem);
+  }
+  .suche__kopf {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  .suche__treffer {
+    font-size: 1.125rem;
+    line-height: 1;
+    color: var(--akzent);
+  }
+  .suche__feld {
+    position: relative;
+  }
+  .suche__feld :global(.icon) {
+    position: absolute;
+    left: 1.2rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--akzent);
+    pointer-events: none;
+  }
+  .suche__feld input {
+    padding-left: 3.2rem;
+    border-radius: var(--r-pille);
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .suche__leer {
+    max-width: 36em;
+    color: var(--text-weich);
+    text-wrap: pretty;
+  }
+  /* Während gefiltert wird, zeigt eine Gruppe nur ihre Treffer – die Gesamtzahl entfällt.
+     Die Themenliste bleibt unverändert stehen, damit sich über dem Suchfeld nichts verschiebt. */
+  :global(.sucht) .gruppe__zahl {
+    display: none;
+  }
+
+  /* ---------- Themengruppen ---------- */
+  .gruppe {
+    scroll-margin-top: 1rem;
+  }
+  .gruppe + .gruppe {
+    margin-top: clamp(3rem, 6vw, 4.75rem);
+  }
+  .gruppe__kopf {
+    display: flex;
+    align-items: baseline;
+    align-items: last baseline;
+    justify-content: space-between;
+    gap: 0.25rem 1.5rem;
+    margin-bottom: 1.1rem;
+  }
+  .gruppe__kopf h2 {
+    font-size: clamp(1.625rem, 1.36rem + 1.15vw, 2.25rem);
+    line-height: 1.15;
+  }
+  .gruppe__zahl {
+    flex: none;
+    font-size: 1.125rem;
+    line-height: 1.2;
+    color: var(--akzent);
+  }
+  /* Schmal: Anzahl als kursive Unterzeile, die Überschrift nutzt die volle Breite */
+  @media (max-width: 599px) {
+    .gruppe__kopf {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.3rem;
+    }
+  }
+
+  /* ---------- Notfall nach den Fragen ---------- */
+  .faq__notfall {
+    margin-top: clamp(3rem, 6vw, 4.75rem);
+  }
+
+  /* ---------- Abschluss (Slot im TerminBand) ---------- */
+  .schluss__zeiten {
+    display: grid;
+    gap: 0.6rem;
+    justify-items: start;
+    margin-top: 0.35rem;
+    font-size: var(--fs-klein);
+  }
+  .schluss__hinweis {
+    max-width: 34em;
+    margin-top: 0.4rem;
+    font-size: var(--fs-mini);
+    line-height: 1.5;
+    color: var(--text-weich);
+    text-wrap: pretty;
+  }
+</style>

@@ -1,0 +1,377 @@
+---
+/**
+ * Übersicht der vier Logo-Konzepte für die Kundenpräsentation (noindex).
+ * Die Signets werden unverändert aus design/logo/<konzept>/ eingelesen.
+ */
+import Basis from '../../layouts/Basis.astro';
+import Abschnitt from '../../components/Abschnitt.astro';
+import AbschnittsKopf from '../../components/AbschnittsKopf.astro';
+import SeitenKopf from '../../components/SeitenKopf.astro';
+import Chip from '../../components/Chip.astro';
+import Hinweis from '../../components/Hinweis.astro';
+import { praxis } from '../../data/praxis';
+
+const dateien = import.meta.glob<string>('../../../design/logo/*/*.svg', { query: '?raw', import: 'default', eager: true });
+
+/** SVG für die mehrfache Inline-Ausgabe vorbereiten: Kommentare, Titel und doppelte ids entfernen. */
+function svg(konzept: string, datei: string): string {
+  const roh = dateien[`../../../design/logo/${konzept}/${datei}.svg`] ?? '';
+  return roh
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<title[\s\S]*?<\/title>/g, '')
+    .replace(/<desc[\s\S]*?<\/desc>/g, '')
+    .replace(/\s(aria-labelledby|aria-label|role|width|height)="[^"]*"/g, '')
+    .replace('<svg ', '<svg aria-hidden="true" focusable="false" ');
+}
+const gibt = (konzept: string, datei: string) => `../../../design/logo/${konzept}/${datei}.svg` in dateien;
+
+const konzepte = [
+  {
+    id: 'linie',
+    name: 'Linie',
+    kurz: 'Feine Zeichnung im Kreisring',
+    text: 'Das Ginkgoblatt als Linienzeichnung in einem Ring; der Stiel tritt unten durch eine kleine Öffnung. Ring in Dunkelblau, Blatt in Petrol.',
+    plus: ['rund, klar, einfach – so wie gewünscht', 'beide Hausfarben im Zeichen', 'passt zur leichten Serif der Überschriften'],
+    minus: 'Unter etwa 32 px braucht es die Kleinform ohne Adern.',
+    empfehlung: 'Empfehlung für Website und Briefbogen',
+  },
+  {
+    id: 'flaeche',
+    name: 'Fläche',
+    kurz: 'Helles Blatt in dunkelblauer Scheibe',
+    text: 'Das Blatt steht als helle Fläche in einer gefüllten Scheibe. Die geschlossene Form bleibt auch sehr klein gut erkennbar.',
+    plus: ['sehr robust in kleinen Größen', 'gut für Stempel, Schild und App-Symbol'],
+    minus: 'Wirkt schwerer und weniger leicht als die Linie; nur eine Farbe.',
+    empfehlung: 'Kleinform als Favicon',
+  },
+  {
+    id: 'duo',
+    name: 'Duo',
+    kurz: 'Blatt aus zwei Farbflächen',
+    text: 'Zwei Blatthälften aus einem Stiel: Dunkelblau für die Innere Medizin, Petrol für die Naturheilkunde. Dieselbe Idee wie die Bildtafel „Zwei Hälften, ein Blatt“.',
+    plus: ['erzählt beide Schwerpunkte direkt im Zeichen', 'eigenständig und einprägsam'],
+    minus: 'Ohne Ring weniger „rund“; die Kerbe schließt sich in kleinen Größen.',
+  },
+  {
+    id: 'faecher',
+    name: 'Fächer',
+    kurz: 'Geometrisch gebautes Blatt in Sandscheibe',
+    text: 'Das Blatt ist streng aus Kreisbögen konstruiert und leicht geneigt. Kräftige, plakative Fläche in Petrol auf Sand.',
+    plus: ['starke Fernwirkung', 'einfarbig sehr gut zu drucken'],
+    minus: 'Wirkt technischer und weniger weich als die anderen Entwürfe.',
+  },
+];
+---
+
+<Basis titel="Logo-Konzepte (Entwurf)" beschreibung="Vier Entwürfe für das Signet der Internistischen Hausarztpraxis Fuhlsbüttel im Vergleich." noindex>
+  <SeitenKopf
+    brotkrumen={[{ titel: 'Entwurf', href: '/entwurf/bausteine/' }, { titel: 'Logo-Konzepte' }]}
+    dachzeile="Signet"
+    titel="Vier Wege zum Ginkgoblatt"
+    betonung="Ginkgoblatt"
+    text="Alle vier Entwürfe folgen dem Wunsch: rund, klar, einfach, mit dem Ginkgoblatt als Zeichen. Jeder Entwurf steht groß, klein, auf dunklem Grund, einfarbig und zusammen mit dem Praxisnamen."
+    deko={false}
+  />
+
+  <Abschnitt grund="hell" abstand="klein" titelId="logo-empfehlung">
+    <div class="empfehlung">
+      <div class="empfehlung__zeichen">
+        <span class="empfehlung__gross" set:html={svg('linie', 'signet')} />
+        <span class="empfehlung__plus" aria-hidden="true">+</span>
+        <span class="empfehlung__klein" set:html={svg('flaeche', 'signet-klein')} />
+      </div>
+      <div class="stapel">
+        <p class="dachzeile">Unsere Empfehlung</p>
+        <h2 id="logo-empfehlung">„Linie“ für die Website, „Fläche“ als Favicon</h2>
+        <ul class="haken-liste">
+          <li><strong>Linie</strong> trifft den Wunsch am genauesten: ein rundes, ruhiges Zeichen mit feiner Blattzeichnung. Es wirkt freundlich und leicht und trägt Dunkelblau und Petrol zugleich.</li>
+          <li>In der Kopfzeile, auf dem Briefbogen und auf dem Praxisschild bleibt die Zeichnung ab etwa 40 px klar lesbar. Für kleinere Größen gibt es eine Kleinform ohne Adern.</li>
+          <li><strong>Fläche</strong> in der Kleinform übernimmt die ganz kleinen Größen: Im Browser-Tab (16 px) verschwimmen feine Linien, die gefüllte Scheibe bleibt erkennbar.</li>
+          <li>Beide Zeichen zeigen dasselbe Blatt – sie gehören sichtbar zusammen.</li>
+        </ul>
+      </div>
+    </div>
+  </Abschnitt>
+
+  <Abschnitt abstand="klein" titelId="logo-vergleich">
+    <AbschnittsKopf dachzeile="Vergleich" titel="Die vier Konzepte" id="logo-vergleich" />
+    <div class="konzepte">
+      {
+        konzepte.map((k) => (
+          <article class="konzept" id={k.id}>
+            <header class="konzept__kopf">
+              <div>
+                <h3 class="titel-2">{k.name}</h3>
+                <p class="kursiv-serif konzept__kurz">{k.kurz}</p>
+              </div>
+              {k.empfehlung && <Chip ton="tuerkis" icon="haken">{k.empfehlung}</Chip>}
+            </header>
+
+            <div class="konzept__raster">
+              <figure class="probe probe--gross">
+                <span class="zeichen zeichen--gross" set:html={svg(k.id, 'signet')} />
+                <figcaption>groß</figcaption>
+              </figure>
+
+              <figure class="probe probe--klein">
+                <div class="groessen">
+                  {[64, 40, 24, 16].map((px) => (
+                    <span class="groessen__eintrag">
+                      <span
+                        class="zeichen"
+                        style={`width:${px}px;height:${px}px`}
+                        set:html={svg(k.id, px <= 32 && gibt(k.id, 'signet-klein') ? 'signet-klein' : 'signet')}
+                      />
+                      <span class="groessen__px">{px} px</span>
+                    </span>
+                  ))}
+                </div>
+                <figcaption>klein{gibt(k.id, 'signet-klein') ? ' (ab 32 px: Kleinform)' : ''}</figcaption>
+              </figure>
+
+              <figure class="probe probe--dunkel">
+                <span class="zeichen zeichen--mittel" set:html={svg(k.id, 'signet-invers')} />
+                <figcaption>auf Dunkelblau</figcaption>
+              </figure>
+
+              <figure class="probe probe--mono">
+                <span class="zeichen zeichen--mittel" set:html={svg(k.id, 'signet-mono')} />
+                <figcaption>einfarbig</figcaption>
+              </figure>
+
+              <figure class="probe probe--marke">
+                <span class="wortmarke">
+                  <span class="zeichen" set:html={svg(k.id, 'signet')} />
+                  <span class="wortmarke__text">
+                    <span class="wortmarke__zeile1">{praxis.nameZeile1}</span>
+                    <span class="wortmarke__zeile2">{praxis.nameZeile2}</span>
+                  </span>
+                </span>
+                <figcaption>mit Praxisname</figcaption>
+              </figure>
+
+              <figure class="probe probe--marke probe--dunkel">
+                <span class="wortmarke wortmarke--hell">
+                  <span class="zeichen" set:html={svg(k.id, 'signet-invers')} />
+                  <span class="wortmarke__text">
+                    <span class="wortmarke__zeile1">{praxis.nameZeile1}</span>
+                    <span class="wortmarke__zeile2">{praxis.nameZeile2}</span>
+                  </span>
+                </span>
+                <figcaption>mit Praxisname, dunkel</figcaption>
+              </figure>
+            </div>
+
+            <div class="konzept__text">
+              <p>{k.text}</p>
+              <ul class="haken-liste klein">
+                {k.plus.map((p) => <li>{p}</li>)}
+              </ul>
+              <p class="klein weich">{k.minus}</p>
+            </div>
+          </article>
+        ))
+      }
+    </div>
+  </Abschnitt>
+
+  <Abschnitt grund="sandtief" abstand="klein" breite="schmal" label="Hinweise zur Entscheidung">
+    <Hinweis titel="Gut zu wissen" ebene="h2">
+      <p>Die Wortmarke ist in allen Beispielen gleich gesetzt: „{praxis.nameZeile1}“ in Figtree, „{praxis.nameZeile2}“ in der weichen Serif Fraunces. Das Signet lässt sich später tauschen, ohne dass sich an der Website sonst etwas ändert.</p>
+      <p>Vor der endgültigen Entscheidung empfehlen wir eine kurze Markenrecherche: Ginkgoblätter sind im Gesundheitsbereich ein beliebtes Motiv.</p>
+    </Hinweis>
+  </Abschnitt>
+</Basis>
+
+<style>
+  .empfehlung {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(2rem, 5vw, 4.5rem);
+    align-items: center;
+  }
+  .empfehlung__zeichen {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1.25rem;
+    padding: clamp(1.75rem, 4vw, 3rem);
+    border-radius: var(--r-xl);
+    background: var(--sand-200);
+  }
+  .empfehlung__gross {
+    width: min(13rem, 40vw);
+  }
+  .empfehlung__klein {
+    width: min(4.5rem, 15vw);
+  }
+  .empfehlung__plus {
+    font-family: var(--schrift-serif);
+    font-size: 2rem;
+    color: var(--text-weich);
+  }
+  .empfehlung h2 {
+    max-width: 15em;
+  }
+  .empfehlung li {
+    max-width: 40em;
+  }
+  .empfehlung strong {
+    font-weight: 650;
+  }
+  @media (min-width: 900px) {
+    .empfehlung {
+      grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+    }
+  }
+
+  .konzepte {
+    display: grid;
+    gap: clamp(2.5rem, 6vw, 4.5rem);
+  }
+  .konzept {
+    display: grid;
+    gap: 1.5rem;
+    padding-top: clamp(1.5rem, 3vw, 2.25rem);
+    border-top: 1px solid var(--text);
+    scroll-margin-top: calc(var(--kopf-h) + 1rem);
+  }
+  .konzept__kopf {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 2rem;
+  }
+  .konzept__kurz {
+    margin-top: 0.25rem;
+    font-size: 1.1875rem;
+    color: var(--text-weich);
+  }
+  .konzept__raster {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+  .probe {
+    display: grid;
+    grid-template-rows: 1fr auto;
+    justify-items: center;
+    align-items: center;
+    gap: 1rem;
+    min-height: 11rem;
+    padding: 1.5rem 1rem 0.9rem;
+    border-radius: var(--r-m);
+    background: var(--sand-50);
+    box-shadow: inset 0 0 0 1px var(--linie-zart);
+  }
+  .probe figcaption {
+    font-size: 0.9375rem;
+    color: var(--text-weich);
+  }
+  .probe--gross {
+    background: var(--sand-200);
+    box-shadow: none;
+  }
+  .probe--dunkel {
+    background: var(--blau-900);
+    box-shadow: none;
+  }
+  .probe--dunkel figcaption {
+    color: #bcc7d5;
+  }
+  .probe--marke {
+    grid-column: 1 / -1;
+    min-height: 8.5rem;
+  }
+  .zeichen {
+    display: block;
+  }
+  .zeichen :global(svg) {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .zeichen--gross {
+    width: min(11rem, 60%);
+    aspect-ratio: 1;
+  }
+  .zeichen--mittel {
+    width: 6rem;
+    height: 6rem;
+  }
+  .groessen {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 1rem 1.4rem;
+  }
+  .groessen__eintrag {
+    display: grid;
+    justify-items: center;
+    gap: 0.5rem;
+  }
+  .groessen__px {
+    font-size: 0.875rem;
+    color: var(--text-weich);
+    font-variant-numeric: tabular-nums;
+  }
+  .wortmarke {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.85rem;
+    color: var(--blau-900);
+  }
+  .wortmarke .zeichen {
+    width: 3.5rem;
+    height: 3.5rem;
+    flex: none;
+  }
+  .wortmarke__text {
+    display: grid;
+    line-height: 1.1;
+    text-align: left;
+  }
+  .wortmarke__zeile1 {
+    font-size: 0.875rem;
+    font-weight: 650;
+    letter-spacing: 0.035em;
+  }
+  .wortmarke__zeile2 {
+    margin-top: 0.1rem;
+    font-family: var(--schrift-serif);
+    font-size: 1.625rem;
+    font-weight: 420;
+    letter-spacing: -0.012em;
+  }
+  .wortmarke--hell {
+    color: var(--sand-100);
+  }
+  .konzept__text {
+    display: grid;
+    gap: 0.9rem;
+    max-width: 44em;
+  }
+  @media (min-width: 760px) {
+    .konzept__raster {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .probe--marke {
+      grid-column: span 2;
+    }
+  }
+  @media (min-width: 1100px) {
+    .konzept {
+      grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
+      column-gap: clamp(2rem, 4vw, 4rem);
+    }
+    .konzept__kopf {
+      grid-column: 1 / -1;
+    }
+    .konzept__text {
+      align-content: start;
+      padding-top: 0.5rem;
+    }
+  }
+</style>

@@ -1,0 +1,78 @@
+---
+/**
+ * Vorlage für das Vorschaubild geteilter Links (og:image), 1200 × 630 px.
+ * Rein typografisch – Wortmarke, Signet, Adresse –, nie ein Symbolfoto.
+ * Neu erzeugen, wenn sich Name oder Adresse ändern (Entwicklungsserver läuft):
+ *   design/shot.sh http://localhost:4322/entwurf/vorschaubild/ public/og/praxis.png 1200 630
+ * Fällt beim Livegang mit /entwurf/ aus dist/ heraus; das fertige PNG liegt in public/og/.
+ */
+import '../../styles/tokens.css';
+import { praxis } from '../../data/praxis';
+import Signet from '../../components/Signet.astro';
+
+const { adresse } = praxis;
+---
+
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Vorschaubild</title>
+    <meta name="description" content="Vorlage für das Vorschaubild geteilter Links: Wortmarke, Signet und Adresse der Praxis im Format 1200 × 630 Pixel." />
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: var(--sand-100);
+      }
+      .karte {
+        box-sizing: border-box;
+        width: 1200px;
+        height: 630px;
+        padding: 88px 96px;
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: center;
+        gap: 64px;
+        color: var(--blau-900);
+        font-family: var(--schrift-sans);
+        font-kerning: normal;
+        border-bottom: 14px solid var(--petrol-700);
+      }
+      .zeile1 {
+        margin: 0;
+        font-size: 38px;
+        font-weight: 650;
+        letter-spacing: 0.035em;
+        line-height: 1.1;
+      }
+      h1 {
+        margin: 6px 0 0;
+        font-family: var(--schrift-serif);
+        font-size: 112px;
+        font-weight: 420;
+        letter-spacing: -0.015em;
+        line-height: 1;
+      }
+      .adresse {
+        margin: 44px 0 0;
+        padding-top: 30px;
+        border-top: 2px solid var(--sand-300);
+        font-size: 32px;
+        line-height: 1.3;
+        color: var(--blau-500);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="karte">
+      <div>
+        <p class="zeile1">{praxis.nameZeile1}</p>
+        <h1>{praxis.nameZeile2}</h1>
+        <p class="adresse">{adresse.strasse}<br />{adresse.plz}&nbsp;{adresse.ort}-{adresse.stadtteil}</p>
+      </div>
+      <Signet groesse="300px" />
+    </div>
+  </body>
+</html>

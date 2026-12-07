@@ -1,0 +1,609 @@
+---
+// Vorschau: Logo-Signet, Konzept „Linie“
+// Quelle der Pfade: design/logo/linie/signet.svg (Hauptform) und signet-klein.svg (Kleinform)
+import '@fontsource-variable/fraunces/full.css';
+import '@fontsource-variable/figtree';
+
+// ---- Hauptform (viewBox 0 0 120 120, Linie 3.2) ---------------------------
+const RING = 'M65.1,111.7 A52,52 0 1 0 54.1,111.7';
+const BLATT =
+	'M59.3,77 C51.5,68.9 36.5,62.6 22.6,59.1 C19.7,58.4 18,56.2 19.6,53.6 C22.3,48.9 23.2,43 28.4,41.4 ' +
+	'C30.6,36.6 35.3,33 40.6,33.1 C44.4,29 50,29.6 55.5,29.2 C59.4,28.9 61.6,39.4 62,49.6 ' +
+	'C64.5,39.7 69.1,30.3 72.8,31.4 C79.5,33.4 86.7,34.5 89.7,40.7 C97.7,43 98.6,52.7 101.6,60.3 ' +
+	'C102.7,63.2 100.4,64.9 97.3,65.4 C83.2,67.4 68.6,70.7 59.3,77Z';
+const ADERN =
+	'M48,62.5 Q40.9,53.5 33.5,47.4 M55.8,60.5 Q53.2,48.5 49.1,39.1 ' +
+	'M66,61.6 Q71.2,49.7 77.3,40.9 M73.1,64.8 Q81.2,57.6 89.2,53.2';
+const STIEL = 'M59.3,77 C58,89.2 58.2,104 60,115.5';
+
+// ---- Kleinform (bis 32 px, Linie 5, ohne Adern, Ring geschlossen) ---------
+const K_BLATT =
+	'M58.9,78.4 C51.6,72.7 35.4,66.8 23.8,63.5 C20.8,62.6 19,60.3 20.5,57.5 C24.1,50.9 27.8,45.8 34,41.5 ' +
+	'C41,36.8 47.8,34.7 56.2,34.2 C59,34 61.6,44.1 61.7,51.6 C63.4,44.3 68,35.2 70.7,35.9 ' +
+	'C78.7,38.2 84.9,41.6 90.7,47.6 C95.5,52.6 97.7,57.8 99.9,64.3 C100.9,67.3 98.7,69.2 95.5,69.6 ' +
+	'C83.5,71.1 67.3,74.3 58.9,78.4Z';
+const K_STIEL = 'M58.9,78.4 C57.7,89.5 58.6,104 60,114.4';
+
+const TOENE = {
+	farbe: { ring: '#14263F', blatt: '#1F7F80' },
+	mono: { ring: '#14263F', blatt: '#14263F' },
+	invers: { ring: '#F6F0E6', blatt: '#3FA7A3' },
+} as const;
+
+type Optionen = { form?: 'haupt' | 'klein'; ton?: keyof typeof TOENE; label?: string };
+
+function signet(groesse: number, { form = 'haupt', ton = 'farbe', label = '' }: Optionen = {}) {
+	const t = TOENE[ton];
+	const a11y = label ? `role="img" aria-label="${label}"` : 'aria-hidden="true" focusable="false"';
+	const kopf =
+		`<svg class="signet" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="${groesse}" height="${groesse}" ` +
+		`${a11y} fill="none" stroke-linecap="round" stroke-linejoin="round"`;
+	if (form === 'klein') {
+		return (
+			`${kopf} stroke-width="5"><circle cx="60" cy="60" r="51" stroke="${t.ring}"/>` +
+			`<g stroke="${t.blatt}"><path d="${K_BLATT}"/><path d="${K_STIEL}"/></g></svg>`
+		);
+	}
+	return (
+		`${kopf} stroke-width="3.2"><path d="${RING}" stroke="${t.ring}"/>` +
+		`<g stroke="${t.blatt}"><path d="${BLATT}"/><path d="${ADERN}"/><path d="${STIEL}"/></g></svg>`
+	);
+}
+
+const groessen: { px: number; form: 'haupt' | 'klein' }[] = [
+	{ px: 128, form: 'haupt' },
+	{ px: 64, form: 'haupt' },
+	{ px: 32, form: 'klein' },
+	{ px: 24, form: 'klein' },
+	{ px: 16, form: 'klein' },
+];
+const vergleich = [32, 24, 16];
+const navigation = ['Praxis', 'Leistungen', 'Team', 'Fragen', 'Kontakt'];
+---
+
+<html lang="de">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="robots" content="noindex" />
+		<title>Signet „Linie“ – Internistische Hausarztpraxis Fuhlsbüttel</title>
+	</head>
+	<body class="ll">
+		<a class="ll-skip" href="#inhalt">Zum Inhalt springen</a>
+
+		<main id="inhalt" class="ll-wrap">
+			<!-- (a) groß auf Sand + Konzept + (b) Größen -->
+			<section class="ll-buehne" aria-labelledby="ll-titel">
+				<figure class="ll-gross">
+					<Fragment set:html={signet(320, { label: 'Signet: Ginkgo-Blatt als Linienzeichnung in einem Kreisring' })} />
+					<figcaption>320&nbsp;px auf Sand</figcaption>
+				</figure>
+
+				<div class="ll-text">
+					<p class="ll-kicker">Logo-Entwurf · Konzept „Linie“</p>
+					<h1 id="ll-titel">Ein Ginkgo-Blatt, mit ruhiger Hand gezogen</h1>
+					<p class="ll-intro">
+						Eine gleichmäßige Linie zeichnet Ring und Blatt. Der Kreis steht für die Genauigkeit der Inneren
+						Medizin, das Ginkgo-Blatt für die Naturheilkunde – in dieser Praxis gehört beides zusammen. Der
+						Stiel tritt unten durch den Ring: Das Blatt ist nicht eingerahmt, es wächst hinein.
+					</p>
+
+					<h2 class="ll-label">Größen</h2>
+					<div class="ll-groessen">
+						<ul class="ll-reihe" aria-label="Empfohlene Darstellung je Größe">
+							{
+								groessen.map(({ px, form }) => (
+									<li>
+										<Fragment set:html={signet(px, { form })} />
+										<span>{px}&nbsp;px</span>
+									</li>
+								))
+							}
+						</ul>
+						<ul class="ll-reihe ll-reihe--vergleich" aria-label="Zum Vergleich: Hauptform unverändert verkleinert">
+							{
+								vergleich.map((px) => (
+									<li>
+										<Fragment set:html={signet(px)} />
+										<span>{px}&nbsp;px</span>
+									</li>
+								))
+							}
+						</ul>
+					</div>
+					<p class="ll-hinweis">
+						Bis 32&nbsp;px greift die Kleinform: kräftigere Linie, geschlossener Ring, keine Adern. Rechts zum
+						Vergleich die unveränderte Hauptform – sie wird in diesen Größen zu zart.
+					</p>
+				</div>
+			</section>
+
+			<!-- (c) Hintergründe -->
+			<section aria-labelledby="ll-gruende">
+				<h2 class="ll-label" id="ll-gruende">Hintergründe</h2>
+				<div class="ll-kacheln">
+					<figure class="ll-kachel ll-kachel--weiss">
+						<Fragment set:html={signet(132)} />
+						<figcaption><strong>Weiß</strong> #FFFFFF</figcaption>
+					</figure>
+					<figure class="ll-kachel ll-kachel--sand">
+						<Fragment set:html={signet(132)} />
+						<figcaption><strong>Sand</strong> #F6F0E6</figcaption>
+					</figure>
+					<figure class="ll-kachel ll-kachel--blau">
+						<Fragment set:html={signet(132, { ton: 'invers' })} />
+						<figcaption><strong>Invers</strong> auf Dunkelblau #14263F</figcaption>
+					</figure>
+					<figure class="ll-kachel ll-kachel--mono">
+						<Fragment set:html={signet(132, { ton: 'mono' })} />
+						<figcaption><strong>Einfarbig</strong> für Stempel, Fax, Gravur</figcaption>
+					</figure>
+				</div>
+			</section>
+
+			<!-- (d) Lockups mit Wortmarke -->
+			<section aria-labelledby="ll-wortmarke">
+				<h2 class="ll-label" id="ll-wortmarke">Mit Wortmarke</h2>
+				<div class="ll-lockups">
+					<figure class="ll-karte">
+						<div class="ll-lockup ll-lockup--gross">
+							<Fragment set:html={signet(88)} />
+							<p class="ll-wm ll-wm--serif">
+								<span>Internistische Hausarztpraxis</span>
+								<span>Fuhlsbüttel</span>
+							</p>
+						</div>
+						<figcaption><strong>Variante A</strong> · Fraunces, weiche Serife – warm, persönlich</figcaption>
+					</figure>
+					<figure class="ll-karte">
+						<div class="ll-lockup ll-lockup--gross">
+							<Fragment set:html={signet(88)} />
+							<p class="ll-wm ll-wm--sans">
+								<span>Internistische Hausarztpraxis</span>
+								<span>Fuhlsbüttel</span>
+							</p>
+						</div>
+						<figcaption><strong>Variante B</strong> · Figtree, humanistische Grotesk – klar, sachlich</figcaption>
+					</figure>
+				</div>
+			</section>
+
+			<!-- (e) Kopfzeilen-Simulation, Signet 44 px hoch -->
+			<section aria-labelledby="ll-kopfzeile">
+				<h2 class="ll-label" id="ll-kopfzeile">In der Kopfzeile, 44&nbsp;px</h2>
+				<div class="ll-leisten">
+					<div class="ll-leiste">
+						<div class="ll-lockup">
+							<Fragment set:html={signet(44)} />
+							<p class="ll-wm ll-wm--serif">
+								<span>Internistische Hausarztpraxis</span>
+								<span>Fuhlsbüttel</span>
+							</p>
+						</div>
+						<ul class="ll-nav" aria-hidden="true">
+							{navigation.map((punkt) => <li>{punkt}</li>)}
+							<li class="ll-knopf">Termin anfragen</li>
+						</ul>
+					</div>
+					<div class="ll-leiste">
+						<div class="ll-lockup">
+							<Fragment set:html={signet(44)} />
+							<p class="ll-wm ll-wm--sans">
+								<span>Internistische Hausarztpraxis</span>
+								<span>Fuhlsbüttel</span>
+							</p>
+						</div>
+						<ul class="ll-nav" aria-hidden="true">
+							{navigation.map((punkt) => <li>{punkt}</li>)}
+							<li class="ll-knopf">Termin anfragen</li>
+						</ul>
+					</div>
+					<div class="ll-leiste ll-leiste--blau">
+						<div class="ll-lockup">
+							<Fragment set:html={signet(44, { ton: 'invers' })} />
+							<p class="ll-wm ll-wm--serif">
+								<span>Internistische Hausarztpraxis</span>
+								<span>Fuhlsbüttel</span>
+							</p>
+						</div>
+						<ul class="ll-nav" aria-hidden="true">
+							{navigation.map((punkt) => <li>{punkt}</li>)}
+							<li class="ll-knopf">Termin anfragen</li>
+						</ul>
+					</div>
+				</div>
+			</section>
+		</main>
+	</body>
+</html>
+
+<style is:global>
+	astro-dev-toolbar {
+		display: none !important;
+	}
+
+	.ll {
+		--sand: #f6f0e6;
+		--sand-2: #ede3d2;
+		--sand-3: #dccdb4;
+		--blau: #14263f;
+		--blau-2: #1d3350;
+		--petrol: #1f7f80;
+		--petrol-text: #1a6e70; /* 5,3 : 1 auf Sand */
+		--tuerkis: #3fa7a3;
+		--tuerkis-zart: #d5ece8;
+		--text-leise: #46546a;
+		--serif: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
+		--sans: 'Figtree Variable', system-ui, sans-serif;
+
+		margin: 0;
+		background: var(--sand);
+		color: var(--blau);
+		font-family: var(--sans);
+		font-size: 18px;
+		line-height: 1.6;
+		-webkit-font-smoothing: antialiased;
+		text-rendering: optimizeLegibility;
+	}
+
+	.ll *,
+	.ll *::before,
+	.ll *::after {
+		box-sizing: border-box;
+	}
+
+	.ll-skip {
+		position: absolute;
+		left: 16px;
+		top: -80px;
+		z-index: 10;
+		padding: 12px 18px;
+		border-radius: 10px;
+		background: var(--blau);
+		color: var(--sand);
+		text-decoration: none;
+	}
+	.ll-skip:focus-visible {
+		top: 16px;
+		outline: 3px solid var(--tuerkis);
+		outline-offset: 3px;
+	}
+
+	.ll-wrap {
+		max-width: 1240px;
+		margin: 0 auto;
+		padding: 56px 40px 72px;
+		display: grid;
+		gap: 52px;
+	}
+
+	:where(.ll) :where(figure, ul, p, h1, h2) {
+		margin: 0;
+	}
+	:where(.ll) ul {
+		padding: 0;
+		list-style: none;
+	}
+	.ll .signet {
+		display: block;
+		flex: none;
+	}
+
+	/* ---------- (a) Bühne ---------- */
+	.ll-buehne {
+		display: grid;
+		grid-template-columns: minmax(0, 456px) minmax(0, 1fr);
+		gap: 64px;
+		align-items: center;
+	}
+	.ll-gross {
+		position: relative;
+		display: grid;
+		place-items: center;
+		aspect-ratio: 1;
+		border-radius: 36px;
+		background: var(--sand-2);
+	}
+	.ll-gross .signet {
+		width: min(320px, 72%);
+		height: auto;
+	}
+	.ll-gross figcaption {
+		position: absolute;
+		left: 28px;
+		bottom: 22px;
+		font-size: 15px;
+		color: var(--text-leise);
+	}
+
+	.ll-kicker {
+		font-size: 15px;
+		font-weight: 600;
+		letter-spacing: 0.02em;
+		color: var(--petrol-text);
+	}
+	.ll h1 {
+		margin-top: 12px;
+		max-width: 16em;
+		font-family: var(--serif);
+		font-variation-settings: 'SOFT' 100, 'WONK' 0;
+		font-weight: 420;
+		font-size: clamp(34px, 3.4vw, 46px);
+		line-height: 1.12;
+		letter-spacing: -0.015em;
+		text-wrap: balance;
+	}
+	.ll-intro {
+		margin-top: 20px;
+		max-width: 60ch;
+		color: var(--blau-2);
+	}
+
+	.ll-label {
+		font-family: var(--sans);
+		font-size: 15px;
+		font-weight: 600;
+		letter-spacing: 0.02em;
+		color: var(--petrol-text);
+	}
+	.ll-text .ll-label {
+		margin-top: 36px;
+	}
+	section > .ll-label {
+		margin-bottom: 16px;
+	}
+
+	.ll-groessen {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		gap: 20px 36px;
+		margin-top: 14px;
+	}
+	.ll-reihe {
+		display: flex;
+		align-items: flex-end;
+		gap: 26px;
+	}
+	.ll-reihe li {
+		display: grid;
+		justify-items: center;
+		gap: 10px;
+		font-size: 14px;
+		line-height: 1;
+		font-variant-numeric: tabular-nums;
+		color: var(--text-leise);
+	}
+	.ll-reihe--vergleich {
+		padding-left: 36px;
+		border-left: 1px solid var(--sand-3);
+		gap: 22px;
+	}
+	.ll-hinweis {
+		margin-top: 20px;
+		max-width: 62ch;
+		font-size: 16px;
+		line-height: 1.55;
+		color: var(--text-leise);
+	}
+
+	/* ---------- (c) Hintergründe ---------- */
+	.ll-kacheln {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 20px;
+	}
+	.ll-kachel {
+		display: grid;
+		justify-items: center;
+		gap: 22px;
+		padding: 36px 20px 22px;
+		border-radius: 24px;
+		border: 1px solid transparent;
+	}
+	.ll-kachel .signet {
+		width: min(132px, 100%);
+		height: auto;
+	}
+	.ll-kachel figcaption {
+		font-size: 15px;
+		line-height: 1.4;
+		text-align: center;
+		color: var(--text-leise);
+	}
+	.ll-kachel figcaption strong {
+		font-weight: 600;
+		color: var(--blau);
+	}
+	.ll-kachel--weiss {
+		background: #fff;
+	}
+	.ll-kachel--sand {
+		background: var(--sand);
+		border-color: var(--sand-3);
+	}
+	.ll-kachel--blau {
+		background: var(--blau);
+	}
+	.ll-kachel--blau figcaption {
+		color: #c9d3df;
+	}
+	.ll-kachel--blau figcaption strong {
+		color: var(--sand);
+	}
+	.ll-kachel--mono {
+		background: var(--sand-2);
+	}
+
+	/* ---------- (d) Lockups ---------- */
+	.ll-lockups {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 20px;
+	}
+	.ll-karte {
+		display: grid;
+		gap: 26px;
+		padding: 40px 36px 22px;
+		border-radius: 24px;
+		background: #fffdf9;
+		border: 1px solid #e9dfcd;
+	}
+	.ll-karte figcaption {
+		padding-top: 16px;
+		border-top: 1px solid #e9dfcd;
+		font-size: 15px;
+		color: var(--text-leise);
+	}
+	.ll-karte figcaption strong {
+		font-weight: 600;
+		color: var(--blau);
+	}
+
+	.ll-lockup {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+	}
+	.ll-lockup--gross {
+		gap: 22px;
+	}
+	.ll-wm {
+		display: grid;
+		font-size: 17px;
+		line-height: 1.16;
+		color: var(--blau);
+		white-space: nowrap;
+	}
+	.ll-lockup--gross .ll-wm {
+		font-size: 27px;
+		line-height: 1.16;
+	}
+	.ll-wm span:last-child {
+		color: var(--petrol-text);
+	}
+	.ll-wm--serif {
+		font-family: var(--serif);
+		font-variation-settings: 'SOFT' 100, 'WONK' 0;
+		font-weight: 470;
+		letter-spacing: -0.008em;
+	}
+	.ll-wm--sans {
+		font-family: var(--sans);
+		font-weight: 600;
+		letter-spacing: -0.012em;
+	}
+	.ll-wm--sans span:last-child {
+		font-weight: 500;
+	}
+
+	/* ---------- (e) Kopfzeilen ---------- */
+	.ll-leisten {
+		display: grid;
+		gap: 14px;
+	}
+	.ll-leiste {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 24px;
+		padding: 14px 20px 14px 24px;
+		border-radius: 18px;
+		background: #fffdf9;
+		border: 1px solid #e9dfcd;
+	}
+	.ll-nav {
+		display: flex;
+		align-items: center;
+		gap: 30px;
+		font-size: 17px;
+		font-weight: 500;
+		color: var(--blau);
+	}
+	.ll-knopf {
+		display: grid;
+		place-items: center;
+		min-height: 46px;
+		margin-left: 6px;
+		padding: 0 22px;
+		border-radius: 999px;
+		background: var(--blau);
+		color: var(--sand);
+		font-weight: 600;
+	}
+	.ll-leiste--blau {
+		background: var(--blau);
+		border-color: var(--blau);
+	}
+	.ll-leiste--blau .ll-wm,
+	.ll-leiste--blau .ll-nav {
+		color: var(--sand);
+	}
+	.ll-leiste--blau .ll-wm span:last-child {
+		color: #8fd0ca;
+	}
+	.ll-leiste--blau .ll-knopf {
+		background: var(--sand);
+		color: var(--blau);
+	}
+
+	@media (max-width: 1020px) {
+		.ll-buehne {
+			grid-template-columns: 1fr;
+			gap: 36px;
+		}
+		.ll-gross {
+			max-width: 456px;
+		}
+		.ll-kacheln {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+		.ll-lockups {
+			grid-template-columns: 1fr;
+		}
+		.ll-nav li:not(.ll-knopf) {
+			display: none;
+		}
+	}
+	@media (max-width: 640px) {
+		.ll-wrap {
+			padding: 32px 20px 48px;
+			gap: 40px;
+		}
+		.ll-gross {
+			border-radius: 28px;
+		}
+		.ll-reihe {
+			gap: 16px;
+		}
+		.ll-reihe--vergleich {
+			padding-left: 0;
+			border-left: 0;
+		}
+		.ll-kacheln {
+			gap: 12px;
+		}
+		.ll-kachel {
+			padding: 26px 14px 18px;
+		}
+		.ll-lockup--gross {
+			gap: 12px;
+		}
+		.ll-lockup--gross .signet {
+			width: 52px;
+			height: 52px;
+		}
+		.ll-lockup--gross .ll-wm {
+			font-size: 16.5px;
+		}
+		.ll-karte {
+			padding: 26px 20px 18px;
+		}
+		.ll-leiste {
+			padding: 12px 16px;
+		}
+		.ll-nav {
+			display: none;
+		}
+	}
+</style>

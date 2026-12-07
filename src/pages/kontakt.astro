@@ -1,0 +1,1048 @@
+---
+/**
+ * Kontakt und Anfahrt.
+ * Texte: src/inhalte/kontakt.ts · Praxisdaten: src/data/praxis.ts.
+ *
+ * Aufbau: Kopf mit Aktionsknöpfen (Anrufen · Termin · Erster Besuch · Anfahrt) und Foto →
+ * Kontaktdaten und kompakte Sprechzeiten-Karte → #termin → #neupatienten → #anfahrt.
+ * Notrufnummern stehen nicht mehr hier, sondern auf /leistungen/akut/#notfall, im Notfallband
+ * und in der Fußzeile (Kundenfeedback 25.11.2026: „sehr erschlagend“).
+ *
+ * Bento oben (ab 960 px): Kopf und Kontaktdaten teilen sich dasselbe Raster (5fr | 6fr, gleicher
+ * Spalt). Rechts steht das Foto (fotos.kontakt, Slot „motiv“ des SeitenKopfs) genau so breit wie
+ * die Sprechzeiten-Karte darunter; senkrechter und waagerechter Abstand sind gleich (--bento-spalt).
+ * Unter 960 px steht das Foto in voller Breite nach den Knöpfen (Tablet 2:1, Handy 3:2).
+ * Ohne TerminBand: Die Seite selbst ist das Ziel aller Termin-Knöpfe (#termin).
+ *
+ * Texte aus den Inhaltsmodulen laufen durch fest() (Fließtext: „E-Mail“, „U-Bahn“, Nummern
+ * brechen nicht um) bzw. titelText() (Überschriften: zusätzlich weiche Trennstellen).
+ */
+import Basis from '../layouts/Basis.astro';
+import SeitenKopf from '../components/SeitenKopf.astro';
+import KontaktBlock from '../components/KontaktBlock.astro';
+import Lageplan from '../components/Lageplan.astro';
+import Knopf from '../components/Knopf.astro';
+import Icon from '../components/Icon.astro';
+import Pruefen from '../components/Pruefen.astro';
+import Foto from '../components/Foto.astro';
+import Abschnitt from '../components/Abschnitt.astro';
+import type { IconName } from '../lib/icons';
+
+import { praxis, anfahrt, termin, sprechzeiten, sprechzeitenHinweise } from '../data/praxis';
+import { fotos, type Bild } from '../data/fotos';
+import { klinikSchema, brotkrumenSchema } from '../lib/schema';
+import { fest, geschuetzt, titelText } from '../lib/text';
+import { heuteDaten, zeitenDaten, kommendeSchliesszeiten } from '../lib/zeiten';
+import { kontakt } from '../inhalte/kontakt';
+
+const t = kontakt;
+const telefon = geschuetzt(praxis.telefon.anzeige);
+
+/* ---------- Aktionen im Kopf ----------
+   Anrufen ist die Hauptaktion (ein primärer Knopf). „Termin“ führt zur Online-Buchung, sobald
+   praxis.terminUrl eingetragen ist – sonst zum Abschnitt #termin auf dieser Seite. */
+const aktionen: { href: string; label: string; icon: IconName; extern?: boolean }[] = [
+  termin.extern
+    ? { href: termin.href, label: termin.label, icon: 'kalender', extern: true }
+    : { href: '#termin', label: 'Termin vereinbaren', icon: 'kalender' },
+  { href: '#neupatienten', label: 'Erster Besuch', icon: 'person' },
+  { href: '#anfahrt', label: 'Anfahrt', icon: 'ort' },
+];
+
+/* ---------- Sprechzeiten-Karte ----------
+   Kopf: „Heute …“ rechnet das Seiten-Skript (data-heute); ohne JavaScript bleibt er leer und
+   ausgeblendet – die Woche darunter sagt dann alles. Der Zusatz „Weitere Termine nach
+   Vereinbarung“ entfällt hier (steht sinngemäß im Abschnitt Termin). */
+const heuteJson = JSON.stringify({ ...JSON.parse(heuteDaten()), zusatz: '' });
+const stunde = (zeit: string) => Number(zeit.split(':')[0]);
+/** Woche als Tabelle: Vormittag | Nachmittag. „Uhr“ steht nur für Screenreader dabei (ruhigeres Bild). */
+const woche = sprechzeiten.map((tag) => ({
+  ...tag,
+  spalten: [tag.bloecke.filter((b) => stunde(b.von) < 13), tag.bloecke.filter((b) => stunde(b.von) >= 13)],
+}));
+const akut = sprechzeitenHinweise.akut;
+const zu = kommendeSchliesszeiten();
+
+/* ---------- Fotos (nur aus src/data/fotos.ts) ---------- */
+/* Bento-Kachel über den Sprechzeiten. Fehlt das Foto, zeigt Foto den ruhigen Platzhalter – die
+   Kachel bleibt also immer stehen. Breite: ab 960 px 6/11 der Inhaltsbreite abzüglich Spalt. */
+const kontaktBild: Bild | undefined = fotos.kontakt;
+const bentoGroessen = '(min-width: 960px) min(42.5rem, 48.5vw), calc(100vw - 2.5rem)';
+/* „Zum ersten Mal bei uns“: Menschen zeigen – fehlt das Foto, entfällt es ohne Lücke. */
+const besuchBild: Bild | undefined = fotos.teamPraxis;
+const besuchGroessen = '(min-width: 960px) min(39rem, 45vw), calc(100vw - 5.5rem)';
+
+/* ---------- Zum ersten Mal bei uns ---------- */
+/* Der letzte Absatz leitet die Mitbring-Liste ein („Bitte bringen Sie … mit“) und steht deshalb
+   direkt über ihr; die übrigen Absätze stehen neben dem Foto. Ohne Liste (oder mit nur einem
+   Absatz) bleiben alle oben. */
+const besuch = t.neupatienten;
+const mitbringen = besuch.hinweise ?? [];
+const teilen = mitbringen.length > 0 && besuch.text.length > 1;
+const besuchEinleitung = teilen ? besuch.text.slice(0, -1) : besuch.text;
+const mitbringenEinleitung = teilen ? besuch.text.at(-1) : undefined;
+
+/* ---------- Termin: Absätze zur Online-Buchung (kontakt.termin.online) nur, wenn sie eingerichtet ist ---------- */
+const terminText = t.termin.text;
+const terminOnline = praxis.terminUrl ? (t.termin.online?.text ?? []) : [];
+
+/* ---------- Anfahrt ---------- */
+/** Wegangaben: Zahl und Einheit sowie „zu Fuß“ bleiben zusammen („von dort etwa / 10 Minuten zu Fuß.“). */
+const wegFest = (text: string) => fest(text).replace(/(\d+) (Minuten)/g, '$1 $2').replace(/zu Fuß/g, 'zu Fuß');
+/* Erster Absatz leitet den Abschnitt ein, die weiteren (Unterstützung beim Besuch) stehen bei „Barrierefreiheit“. */
+const [anfahrtEinleitung, ...anfahrtUnterstuetzung] = t.anfahrt.text;
+const wege: { icon: IconName; titel: string; zeilen: { fett?: string; text: string }[]; pruefen?: string }[] = [
+  {
+    icon: 'bus',
+    titel: 'Bus und Bahn',
+    zeilen: anfahrt.oepnv.map((o) => ({ fett: o.titel, text: o.text })),
+    pruefen: anfahrt.pruefenOepnv,
+  },
+  { icon: 'parken', titel: 'Parken', zeilen: [{ text: anfahrt.parken }], pruefen: anfahrt.pruefenParken },
+  {
+    icon: 'rollstuhl',
+    titel: 'Barrierefreiheit',
+    zeilen: [...(anfahrt.zugang ? [{ text: anfahrt.zugang }] : []), ...anfahrtUnterstuetzung.map((text) => ({ text }))],
+    pruefen: anfahrt.pruefenZugang,
+  },
+];
+
+/* SEO/GEO 25.11.2026: Die Seite mit Name, Adresse, Telefon und Sprechzeiten trägt die Praxis (#praxis) –
+   ohne Person-Knoten, weil die Ärztinnen hier nicht vorgestellt werden. */
+const schema = [
+  klinikSchema(),
+  ...brotkrumenSchema([
+    { titel: 'Startseite', href: '/' },
+    { titel: 'Kontakt', href: '/kontakt/' },
+  ]),
+];
+---
+
+<Basis titel={t.seo.title} beschreibung={t.seo.description} schema={schema}>
+  <SeitenKopf
+    brotkrumen={[{ titel: 'Kontakt' }]}
+    dachzeile={t.kopf.dachzeile}
+    titel={t.kopf.titel}
+    betonung="erreichen"
+    text={t.kopf.text}
+    class="kontakt-kopf"
+  >
+    <div slot="motiv" class="bento-bild">
+      <Foto format="quer" bild={kontaktBild} groessen={bentoGroessen} motiv={3} vorrang />
+    </div>
+    <div class="kopf-aktionen">
+      <Knopf href={praxis.telefon.href} icon="telefon">Anrufen: {telefon}</Knopf>
+      {
+        aktionen.map((a) => (
+          <Knopf href={a.href} variante="sekundaer" icon={a.icon} extern={a.extern}>
+            {a.label}
+          </Knopf>
+        ))
+      }
+    </div>
+  </SeitenKopf>
+
+  <!-- ============ Kontaktdaten und Sprechzeiten ============ -->
+  <div class="oben">
+    <div class="huelle oben__raster">
+      <section class="oben__kontakt" aria-labelledby="kontaktdaten-titel">
+        <h2 id="kontaktdaten-titel" class="nur-vorlesen">Kontaktdaten</h2>
+        <KontaktBlock>
+          <div>
+            <dt>Formular</dt>
+            <dd>
+              <a class="oben__formular" href="/service/#anfrage">
+                Rezept oder Überweisung <span class="nicht-umbrechen">anfragen<Icon name="pfeil" /></span>
+              </a>
+            </dd>
+          </div>
+        </KontaktBlock>
+      </section>
+
+      <section id="sprechzeiten" class="zeitkarte auf-dunkel" aria-labelledby="sprechzeiten-titel">
+        <div class="zeitkarte__kopf" data-heute={heuteJson}>
+          <h2 id="sprechzeiten-titel" class="zeitkarte__titel">Sprechzeiten</h2>
+          <p class="zeitkarte__heute">
+            <span class="zeitkarte__tag" data-heute-tag></span>
+            <span class="zeitkarte__spannen" data-heute-zeiten></span>
+          </p>
+          <p class="zeitkarte__zusatz" data-heute-zusatz></p>
+        </div>
+
+        <table class="zeitkarte__woche" data-zeiten={zeitenDaten()}>
+          <caption class="nur-vorlesen">Sprechzeiten nach Wochentag, vormittags und nachmittags</caption>
+          <tbody>
+            {
+              woche.map((tag) => (
+                <tr data-wochentag={tag.wochentag}>
+                  <th scope="row">
+                    <span class="zeitkarte__lang">{tag.tag}</span>
+                    <span class="zeitkarte__kurz" aria-hidden="true">
+                      {tag.kurz}
+                    </span>
+                  </th>
+                  {tag.spalten.map((bloecke) => (
+                    <td>
+                      {bloecke.length ? (
+                        bloecke.map((b) => (
+                          <span class="zeit">
+                            {b.von}–{b.bis}
+                            <span class="nur-vorlesen"> Uhr</span>
+                          </span>
+                        ))
+                      ) : (
+                        <span class="nur-vorlesen">keine Sprechstunde</span>
+                      )}
+                    </td>
+                  ))}
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+
+        <dl class="zeitkarte__fuss">
+          <div>
+            <dt>{akut.titel}</dt>
+            <dd>
+              {fest(`${akut.zeiten}, bitte vorher anrufen`)}
+              <Pruefen text={akut.pruefen} />
+            </dd>
+          </div>
+          {
+            zu.length > 0 && (
+              <div class="zeiten__zu">
+                <dt>Geschlossen</dt>
+                <dd>
+                  <ul>
+                    {zu.map((s) => (
+                      <li data-zu-bis={s.bis}>
+                        {s.wann}
+                        <span class="zeitkarte__grund">
+                          {'\u00a0· '}
+                          {s.grund}
+                          {s.vertretung && <>. {s.vertretung}</>}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </dd>
+              </div>
+            )
+          }
+        </dl>
+        <Pruefen text={sprechzeitenHinweise.pruefen} kurz="Zeiten noch zu bestätigen" offen />
+      </section>
+    </div>
+  </div>
+
+  <!-- ============ Termin vereinbaren ============ -->
+  <Abschnitt id="termin" grund="hell" titelId="termin-titel">
+    <div class="termin">
+      <div class="termin__kopf">
+        <h2 id="termin-titel">{titelText(t.termin.titel)}</h2>
+        {terminText.map((absatz) => <p class="vorspann">{fest(absatz)}</p>)}
+        {terminOnline.map((absatz) => <p class="termin__online">{fest(absatz)}</p>)}
+
+        <div class="termin__aktion">
+          {
+            termin.extern ? (
+              <>
+                <Knopf href={termin.href} groesse="gross" icon="kalender" extern>
+                  {termin.label}
+                </Knopf>
+                <a class="anruf" href={praxis.telefon.href}>
+                  <span class="anruf__icon">
+                    <Icon name="telefon" />
+                  </span>
+                  <span class="anruf__text">
+                    <span class="anruf__wort">Anrufen</span>
+                    <span class="anruf__nummer">{telefon}</span>
+                  </span>
+                </a>
+              </>
+            ) : (
+              <Knopf href={praxis.telefon.href} groesse="gross" icon="telefon">
+                Anrufen: {telefon}
+              </Knopf>
+            )
+          }
+        </div>
+      </div>
+
+      <div class="termin__hinweise">
+        <ul class="regelliste" aria-label="Hinweise zur Terminvereinbarung">
+          {
+            t.termin.hinweise?.map((hinweis) => (
+              <li>
+                <Icon name="haken" />
+                <span>{fest(hinweis)}</span>
+              </li>
+            ))
+          }
+        </ul>
+        <Pruefen text={t.termin.pruefen} offen />
+      </div>
+    </div>
+  </Abschnitt>
+
+  <!-- ============ Zum ersten Mal bei uns ============ -->
+  <Abschnitt id="neupatienten" titelId="neupatienten-titel">
+    <div class:list={['besuch', besuchBild && 'besuch--mit-bild']} data-einblenden>
+      <div class="besuch__kopf">
+        <h2 id="neupatienten-titel">{titelText(besuch.titel)}</h2>
+        {besuchEinleitung.map((absatz) => <p class="vorspann">{fest(absatz)}</p>)}
+      </div>
+
+      {
+        besuchBild && (
+          <div class="besuch__bild">
+            <Foto format="quer" bild={besuchBild} groessen={besuchGroessen} />
+          </div>
+        )
+      }
+
+      {
+        mitbringen.length > 0 && (
+          <div class="mitbringen">
+            <div class="mitbringen__kopf">
+              {mitbringenEinleitung && (
+                <p id="mitbringen-titel" class="mitbringen__titel">
+                  {fest(mitbringenEinleitung)}
+                </p>
+              )}
+              <p class="mitbringen__hinweis">
+                <Icon name="haken" />
+                Zum Abhaken – wird nicht gespeichert
+              </p>
+            </div>
+            {/* Zum Abhaken: echte Kontrollkästchen ohne Formular – nichts wird gespeichert oder gesendet */}
+            <ul class="mitbringen__liste" aria-labelledby={mitbringenEinleitung ? 'mitbringen-titel' : undefined}>
+              {mitbringen.map((punkt) => (
+                <li>
+                  <label class="mitbringen__punkt">
+                    <input class="mitbringen__feld" type="checkbox" />
+                    <span class="mitbringen__kreis" aria-hidden="true">
+                      <Icon name="haken" />
+                    </span>
+                    <span class="mitbringen__text">{fest(punkt)}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )
+      }
+
+      {/* Pruefen direkt als Rasterkind: Ohne Entwurf rendert er nichts – dann bleibt auch kein leerer Spalt */}
+      <Pruefen text={besuch.pruefen} offen class="besuch__pruefen" />
+    </div>
+  </Abschnitt>
+
+  <!-- ============ Anfahrt ============ -->
+  <Abschnitt id="anfahrt" grund="hell" titelId="anfahrt-titel">
+    <div class="anfahrt">
+      <div class="anfahrt__kopf">
+        <h2 id="anfahrt-titel">{titelText(t.anfahrt.titel)}</h2>
+        {anfahrtEinleitung && <p class="vorspann">{fest(anfahrtEinleitung)}</p>}
+        <Pruefen text={t.anfahrt.pruefen} />
+      </div>
+
+      <div class="anfahrt__plan">
+        <Lageplan />
+      </div>
+
+      <ul class="wege">
+        {
+          wege.map((weg) => (
+            <li class="weg">
+              <span class="karte__icon">
+                <Icon name={weg.icon} />
+              </span>
+              <h3 class="titel-4">{titelText(weg.titel)}</h3>
+              <div class="weg__inhalt">
+                {weg.zeilen.some((z) => z.fett) ? (
+                  <dl class="weg__linien">
+                    {weg.zeilen.map((z) => (
+                      <div>
+                        <dt>{fest(z.fett)}</dt>
+                        <dd>{wegFest(z.text)}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                ) : (
+                  weg.zeilen.map((z) => <p class="weg__text">{wegFest(z.text)}</p>)
+                )}
+                <Pruefen text={weg.pruefen} offen />
+              </div>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </Abschnitt>
+</Basis>
+
+<style>
+  /* ---------- Aktionen im Seitenkopf ----------
+     Ein Block über die ganze Textspalte: Die Knöpfe teilen sich jede Zeile gleichmäßig
+     (flex: 1 1 11rem) – so entstehen ruhige, bündige Reihen statt einer ausgefransten Kante
+     (1440 px: zwei mal zwei, 1024 px: Anrufen und Termin je eine Zeile, darunter zwei).
+     Unter 600 px stehen alle Knöpfe untereinander in voller Breite. */
+  :global(.seitenkopf.kontakt-kopf .seitenkopf__zusatz) {
+    justify-self: stretch;
+    margin-top: clamp(0.25rem, 1vw, 0.75rem);
+  }
+  .kopf-aktionen {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    width: 100%;
+    max-width: 44rem;
+  }
+  .kopf-aktionen > :global(.knopf) {
+    flex: 1 1 11rem;
+  }
+  @media (max-width: 599px) {
+    .kopf-aktionen {
+      flex-direction: column;
+      gap: 0.625rem;
+    }
+    .kopf-aktionen > :global(.knopf) {
+      flex: none;
+      width: 100%;
+    }
+  }
+
+  /* ---------- Bento oben: Kopf mit Foto, Kontaktdaten und Sprechzeiten-Karte ----------
+     Kopf (SeitenKopf, Slot „motiv“) und .oben__raster nutzen dieselbe .huelle, dieselben Spalten
+     (5fr | 6fr) und denselben Spalt – so ist das Foto genau so breit wie die Karte, und der Abstand
+     Foto → Karte entspricht dem Abstand zwischen den Spalten. Die Regeln für den SeitenKopf stehen
+     unter .kontakt-kopf (global, weil der Baustein eigene Klassen hat). */
+  :global(.kontakt-kopf),
+  .oben {
+    --bento-spalt: clamp(1.25rem, 2.4vw, 2.25rem);
+  }
+  /* Der Text braucht keinen Freiraum für ein schwebendes Bild: Ab 960 px hat das Foto eine eigene
+     Spalte, darunter steht es unter dem Text (SeitenKopf rechnet sonst ab 900 px Platz dafür ab) */
+  :global(.seitenkopf.seitenkopf--mit-motiv.kontakt-kopf) {
+    --seitenkopf-bild: 0px;
+  }
+  /* Foto im Slot „motiv“: ersetzt die Ginkgo-Zeichnung. Schmal: nach den Knöpfen in voller Breite. */
+  :global(.seitenkopf.kontakt-kopf .seitenkopf__motiv) {
+    position: relative;
+    inset: auto;
+    order: 1;
+    justify-self: stretch;
+    width: auto;
+    margin: 0;
+    transform: none;
+  }
+  :global(.kontakt-kopf) .bento-bild {
+    /* Ausschnitt für Hochformate (Gesicht im oberen Drittel); ein fokus aus fotos.ts gilt vorrangig */
+    --fokus: 50% 20%;
+    width: 100%;
+  }
+  :global(.kontakt-kopf) .bento-bild :global(.foto) {
+    box-shadow: var(--schatten-weich);
+  }
+  @media (min-width: 600px) and (max-width: 959px) {
+    :global(.kontakt-kopf) .bento-bild :global(.foto) {
+      --form: 2;
+    }
+  }
+  @media (min-width: 960px) {
+    /* Abstand Foto → Karte = Spalt zwischen den Spalten */
+    :global(.seitenkopf.kontakt-kopf) {
+      padding-bottom: var(--bento-spalt);
+    }
+    :global(.seitenkopf.kontakt-kopf .seitenkopf__innen) {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+      column-gap: var(--bento-spalt);
+    }
+    :global(.seitenkopf.kontakt-kopf .seitenkopf__innen > *) {
+      grid-column: 1;
+    }
+    /* Foto rechts über die Höhe des Textes: oben bündig mit der Überschrift, unten mit den Knöpfen.
+       Nur mit Brotkrumen (BROTKRUMEN in praxis.ts) gibt es eine zweite Zeile – sonst entstünde
+       unter den Knöpfen eine leere Rasterzeile samt Spalt. */
+    :global(.seitenkopf.kontakt-kopf .seitenkopf__innen > .seitenkopf__motiv) {
+      grid-column: 2;
+      grid-row: 1;
+      align-self: stretch;
+      min-height: 20rem;
+    }
+    :global(.seitenkopf.kontakt-kopf .seitenkopf__innen:has(> .brotkrumen) > .seitenkopf__motiv) {
+      grid-row: 1 / span 2;
+    }
+    /* Das Foto füllt die Zelle, bestimmt aber nie ihre Höhe – die gibt der Text vor */
+    :global(.kontakt-kopf) .bento-bild {
+      position: absolute;
+      inset: 0;
+    }
+    :global(.kontakt-kopf) .bento-bild :global(.foto-rahmen),
+    :global(.kontakt-kopf) .bento-bild :global(.foto) {
+      height: 100%;
+      aspect-ratio: auto;
+    }
+  }
+
+  /* ---------- Kontaktdaten und Sprechzeiten ---------- */
+  .oben {
+    padding-bottom: var(--abschnitt);
+  }
+  .oben__raster {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(2.25rem, 5vw, 4.5rem);
+    align-items: start;
+  }
+  @media (min-width: 960px) {
+    .oben__raster {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+      gap: var(--bento-spalt);
+    }
+  }
+  .oben__kontakt .oben__formular {
+    color: var(--akzent);
+    font-weight: 600;
+  }
+  .oben__kontakt .oben__formular:hover {
+    color: var(--akzent-stark);
+  }
+  .oben__formular :global(.icon) {
+    display: inline-block;
+    margin-left: 0.55rem;
+    vertical-align: -0.2em;
+    transition: transform var(--dauer) var(--kurve);
+  }
+  .oben__formular:hover :global(.icon) {
+    transform: translateX(3px);
+  }
+
+  /* ---------- Sprechzeiten-Karte (Dunkelblau, kompakt) ----------
+     Kopf: Titel und „Heute …“ in einer Zeile (schmal: zwei). Woche als enge Tabelle mit
+     Haarlinien, darunter Akutsprechstunde und Schließtage als kurze Zeilen. */
+  .zeitkarte {
+    container-type: inline-size;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(1rem, 2vw, 1.35rem);
+    padding: clamp(1.35rem, 2.6vw, 2rem) clamp(1.125rem, 2.8vw, 2.25rem);
+    border-radius: var(--r-l);
+    background: var(--blau-900);
+    box-shadow: var(--schatten-weich);
+  }
+  .zeitkarte__kopf {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.35rem 1.5rem;
+  }
+  .zeitkarte__titel {
+    font-size: clamp(1.4375rem, 1.3rem + 0.5vw, 1.75rem);
+    font-weight: 400;
+    line-height: 1.15;
+  }
+  .zeitkarte__heute {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 0.5em;
+    font-size: var(--fs-klein);
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--tuerkis-300);
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  .zeitkarte__tag {
+    color: var(--text);
+  }
+  .zeitkarte__zusatz {
+    flex: 1 1 100%;
+    max-width: 34em;
+    font-size: var(--fs-mini);
+    line-height: 1.5;
+    color: var(--text-weich);
+    text-wrap: pretty;
+  }
+  .zeitkarte__heute:has(> :empty + :empty),
+  .zeitkarte__zusatz:empty {
+    display: none;
+  }
+  /* Ohne JavaScript gibt es kein „Heute“ – dann steht nur der Titel da */
+  :global(html:not(.js)) .zeitkarte__heute,
+  :global(html:not(.js)) .zeitkarte__zusatz {
+    display: none;
+  }
+  /* Zeitspannen (vom Skript eingesetzt): Trennpunkt nur zwischen zwei Spannen */
+  .zeitkarte__spannen :global(.spannen__reihe) {
+    display: inline-flex;
+    flex-wrap: wrap;
+    column-gap: 0.5em;
+  }
+  .zeitkarte__spannen :global(.zeit + .zeit)::before {
+    content: '·';
+    margin-right: 0.5em;
+    color: var(--text-weich);
+  }
+
+  /* Woche */
+  .zeitkarte__woche {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--fs-klein);
+    line-height: 1.35;
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  .zeitkarte__woche :is(th, td) {
+    padding: 0.5rem 0;
+    border-top: 1px solid var(--linie-zart);
+    text-align: left;
+    white-space: nowrap;
+  }
+  .zeitkarte__woche tr:last-child :is(th, td) {
+    border-bottom: 1px solid var(--linie-zart);
+  }
+  .zeitkarte__woche th {
+    width: 1%;
+    padding-left: 0.75rem;
+    padding-right: clamp(0.875rem, 6cqi, 3rem);
+    font-weight: 600;
+  }
+  .zeitkarte__woche td {
+    width: 1%;
+    padding-right: clamp(0.875rem, 6cqi, 3rem);
+    color: var(--text-weich);
+  }
+  .zeitkarte__woche td:last-child {
+    width: auto;
+    padding-right: 0;
+  }
+  .zeitkarte__woche td .zeit {
+    color: var(--text);
+  }
+  /* Kurze Tagesnamen erst, wenn die Karte sehr schmal ist (der lange Name bleibt für Screenreader) */
+  .zeitkarte__kurz {
+    display: none;
+  }
+  @container (max-width: 21rem) {
+    .zeitkarte__lang {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .zeitkarte__kurz {
+      display: inline;
+    }
+    .zeitkarte__woche th {
+      padding-left: 0.5rem;
+    }
+  }
+  /* Kleinste Telefone (320 px): Tabellenziffern in 16 px, damit beide Spannen nebeneinander passen */
+  @container (max-width: 17rem) {
+    .zeitkarte__woche {
+      font-size: var(--fs-mini);
+    }
+    .zeitkarte__woche :is(th, td) {
+      padding-right: 0.75rem;
+    }
+  }
+  /* Heute: ruhige Fläche über die ganze Zeile */
+  .zeitkarte__woche :global(tr.ist-heute) :is(th, td) {
+    background: color-mix(in srgb, var(--akzent) 16%, transparent);
+    border-color: transparent;
+  }
+  .zeitkarte__woche :global(tr.ist-heute + tr) :is(th, td) {
+    border-top-color: transparent;
+  }
+  .zeitkarte__woche :global(tr.ist-heute) th {
+    border-radius: var(--r-s) 0 0 var(--r-s);
+    color: var(--akzent);
+  }
+  .zeitkarte__woche :global(tr.ist-heute) td:last-child {
+    border-radius: 0 var(--r-s) var(--r-s) 0;
+  }
+
+  /* Akutsprechstunde und Schließtage */
+  .zeitkarte__fuss {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 0.45rem 1.25rem;
+    font-size: var(--fs-mini);
+    line-height: 1.5;
+  }
+  .zeitkarte__fuss > div {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+  .zeitkarte__fuss dt {
+    font-weight: 650;
+  }
+  .zeitkarte__fuss dd {
+    color: var(--text-weich);
+    text-wrap: pretty;
+  }
+  .zeitkarte__fuss li {
+    color: var(--text);
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  .zeitkarte__grund {
+    color: var(--text-weich);
+  }
+  @container (max-width: 30rem) {
+    .zeitkarte__fuss {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: 0.7rem;
+    }
+    .zeitkarte__fuss > div {
+      row-gap: 0.1rem;
+    }
+  }
+
+  /* ---------- Termin ---------- */
+  .termin {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(2.25rem, 5vw, 4.5rem);
+    align-items: start;
+  }
+  @media (min-width: 900px) {
+    .termin {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    }
+    .termin__hinweise {
+      /* Die Linie der Liste steht auf Höhe der Überschrift */
+      padding-top: 0.9rem;
+    }
+  }
+  .termin__kopf {
+    display: grid;
+    justify-items: start;
+    gap: clamp(1.1rem, 2vw, 1.5rem);
+  }
+  .termin__online {
+    max-width: 36em;
+    color: var(--text-weich);
+    text-wrap: pretty;
+  }
+  .termin__aktion {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1rem;
+    margin-top: 0.4rem;
+  }
+  @media (max-width: 599px) {
+    .termin__aktion {
+      justify-self: stretch;
+    }
+    .termin__aktion :global(.knopf) {
+      width: 100%;
+    }
+  }
+
+  /* Liste mit Haarlinien und Haken */
+  .regelliste {
+    border-top: 1px solid var(--text);
+  }
+  .regelliste li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 1rem;
+    padding-block: 1.1rem;
+    border-bottom: 1px solid var(--linie);
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+  .regelliste li > span {
+    max-width: 34em;
+  }
+  .regelliste :global(.icon) {
+    margin-top: 0.22rem;
+    color: var(--petrol-700);
+  }
+  .termin__hinweise :global(.pruefen--offen) {
+    margin-top: 1.1rem;
+  }
+
+  /* ---------- Zum ersten Mal bei uns: ruhige Karte über die volle Inhaltsbreite ---------- */
+  .besuch {
+    --besuch-innen: clamp(1.25rem, 3.2vw, 2.75rem);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(1.5rem, 3vw, 2.25rem);
+    padding: var(--besuch-innen);
+    border-radius: var(--r-l);
+    background: var(--sand-50);
+    box-shadow:
+      inset 0 0 0 1px var(--linie-zart),
+      var(--schatten-karte);
+  }
+  .besuch__kopf {
+    display: grid;
+    justify-items: start;
+    align-content: center;
+    gap: clamp(1rem, 2vw, 1.5rem);
+  }
+  .besuch__kopf .vorspann {
+    max-width: 30em;
+  }
+  /* Foto: weich gerundet, etwas kleinerer Radius als die Karte (liegt innen) */
+  .besuch__bild :global(.foto) {
+    border-radius: var(--r-m);
+  }
+  /* Schmal: Foto zuerst, randlos an der Oberkante der Karte */
+  @media (max-width: 959px) {
+    .besuch__bild {
+      order: -1;
+      margin: calc(var(--besuch-innen) * -1) calc(var(--besuch-innen) * -1) 0;
+    }
+    .besuch__bild :global(.foto) {
+      border-radius: var(--r-l) var(--r-l) 0 0;
+    }
+  }
+  @media (min-width: 600px) and (max-width: 959px) {
+    /* Tablet: flacher, damit die Karte nicht nur aus Bild besteht */
+    .besuch__bild :global(.foto) {
+      --form: 2;
+    }
+  }
+  /* Breit: Foto links, Überschrift und Einleitung rechts daneben; die Liste darunter über die ganze Breite */
+  @media (min-width: 960px) {
+    .besuch--mit-bild {
+      grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+      column-gap: clamp(2rem, 4vw, 3.5rem);
+    }
+    .besuch--mit-bild .besuch__bild {
+      grid-column: 1;
+      grid-row: 1;
+    }
+    .besuch--mit-bild .besuch__kopf {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    .besuch--mit-bild > .mitbringen,
+    .besuch--mit-bild > :global(.besuch__pruefen) {
+      grid-column: 1 / -1;
+    }
+  }
+
+  /* Mitbring-Liste zum Abhaken */
+  .mitbringen {
+    display: grid;
+    gap: 1rem;
+    padding-top: clamp(1.25rem, 2.4vw, 1.75rem);
+    border-top: 1px solid var(--linie);
+  }
+  .mitbringen__kopf {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.4rem 2rem;
+  }
+  .mitbringen__titel {
+    max-width: 40em;
+    font-weight: 600;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+  .mitbringen__hinweis {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: var(--fs-mini);
+    line-height: 1.5;
+    color: var(--text-weich);
+  }
+  .mitbringen__hinweis :global(.icon) {
+    width: 1rem;
+    height: 1rem;
+    color: var(--petrol-700);
+  }
+  /* Zwei Spalten, sobald beide Platz für eine Zeile haben – sonst eine */
+  .mitbringen__liste {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+    column-gap: clamp(1.5rem, 4vw, 3.5rem);
+  }
+  .mitbringen__liste li {
+    display: grid;
+    border-bottom: 1px solid var(--linie-zart);
+  }
+  .mitbringen__punkt {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 0.9rem;
+    align-items: start;
+    min-height: 2.75rem;
+    padding-block: 0.8rem;
+    line-height: 1.45;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* Das Kontrollkästchen liegt unsichtbar über der ganzen Zeile – Klickfläche = Zeile */
+  .mitbringen__feld {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .mitbringen__kreis {
+    display: grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    margin-top: -0.12rem;
+    border-radius: 50%;
+    background: var(--flaeche);
+    box-shadow: inset 0 0 0 1.5px var(--sand-600);
+    color: var(--sand-50);
+    transition:
+      background-color var(--dauer) var(--kurve),
+      box-shadow var(--dauer) var(--kurve),
+      color var(--dauer) var(--kurve);
+  }
+  .mitbringen__kreis :global(.icon) {
+    width: 1rem;
+    height: 1rem;
+    opacity: 0;
+    transition: opacity var(--dauer) var(--kurve);
+  }
+  .mitbringen__text {
+    text-wrap: pretty;
+    transition: color var(--dauer) var(--kurve);
+  }
+  /* Überfahren (nur mit Maus – auf Touch-Geräten bliebe der Zustand nach dem Antippen hängen)
+     und Tastatur: Kreis in Petrol, Haken angedeutet */
+  @media (hover: hover) {
+    .mitbringen__punkt:hover .mitbringen__feld:not(:checked) + .mitbringen__kreis {
+      box-shadow: inset 0 0 0 2px var(--petrol-700);
+      color: var(--petrol-700);
+    }
+    .mitbringen__punkt:hover .mitbringen__feld:not(:checked) + .mitbringen__kreis :global(.icon) {
+      opacity: 0.45;
+    }
+  }
+  .mitbringen__feld:focus-visible:not(:checked) + .mitbringen__kreis {
+    box-shadow: inset 0 0 0 2px var(--petrol-700);
+    color: var(--petrol-700);
+  }
+  .mitbringen__feld:focus-visible:not(:checked) + .mitbringen__kreis :global(.icon) {
+    opacity: 0.45;
+  }
+  .mitbringen__feld:focus-visible + .mitbringen__kreis {
+    outline: 3px solid var(--fokus);
+    outline-offset: 3px;
+  }
+  /* Abgehakt */
+  .mitbringen__feld:checked + .mitbringen__kreis {
+    background: var(--petrol-700);
+    box-shadow: inset 0 0 0 2px var(--petrol-700);
+    color: var(--sand-50);
+  }
+  .mitbringen__feld:checked + .mitbringen__kreis :global(.icon) {
+    opacity: 1;
+  }
+  .mitbringen__feld:checked ~ .mitbringen__text {
+    color: var(--text-weich);
+  }
+  @media print {
+    .mitbringen__hinweis {
+      display: none;
+    }
+  }
+
+  /* ---------- Anfahrt ---------- */
+  .anfahrt {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(2rem, 4vw, 2.75rem) clamp(2.25rem, 5vw, 4.5rem);
+    align-items: start;
+  }
+  .anfahrt__kopf {
+    display: grid;
+    justify-items: start;
+    gap: clamp(1.1rem, 2vw, 1.5rem);
+  }
+  @media (min-width: 900px) {
+    /* Links Überschrift, Einleitung und Wege – rechts die Lagekarte über die ganze Höhe */
+    .anfahrt {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+      grid-template-rows: auto 1fr;
+    }
+    .anfahrt__plan {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+    }
+    .wege {
+      grid-column: 1;
+      grid-row: 2;
+    }
+  }
+  /* Die Lagekarte begleitet die längere linke Spalte (nur wenn sie ganz ins Fenster passt) */
+  @media (min-width: 900px) and (min-height: 820px) {
+    .anfahrt__plan {
+      position: sticky;
+      top: calc(var(--kopf-h) + 1.5rem);
+    }
+  }
+  .wege {
+    border-top: 1px solid var(--text);
+  }
+  .weg {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: clamp(1rem, 2vw, 1.4rem);
+    row-gap: 0.35rem;
+    align-items: center;
+    padding-block: clamp(1.25rem, 2.4vw, 1.75rem);
+    border-bottom: 1px solid var(--linie);
+  }
+  .weg :global(.karte__icon) {
+    margin-bottom: 0;
+  }
+  .weg__inhalt {
+    grid-column: 2;
+    display: grid;
+    gap: 0.55rem;
+  }
+  @media (max-width: 560px) {
+    /* Schmal: der Text nutzt die volle Breite unter Zeichen und Titel */
+    .weg__inhalt {
+      grid-column: 1 / -1;
+      padding-top: 0.35rem;
+    }
+  }
+  .weg__text,
+  .weg__linien {
+    max-width: 32em;
+    font-size: var(--fs-klein);
+    line-height: 1.5;
+    color: var(--text-weich);
+    text-wrap: pretty;
+  }
+  .weg__linien {
+    display: grid;
+    gap: 0.45rem;
+  }
+  .weg__linien > div {
+    display: grid;
+    grid-template-columns: 4.6rem minmax(0, 1fr);
+    column-gap: 0.75rem;
+  }
+  .weg__linien dt {
+    color: var(--text);
+    font-weight: 650;
+  }
+</style>

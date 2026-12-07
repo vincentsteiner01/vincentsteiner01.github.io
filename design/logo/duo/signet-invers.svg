@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="Signet der Internistischen Hausarztpraxis Fuhlsbüttel: Ginkgoblatt, helle Fassung für dunklen Grund">
+  <!--
+    Signet „duo“ – Ginkgoblatt aus zwei Flächen.
+    Konstruktion: Außenrand der Spreite und Stielende liegen auf einem Kreis
+    (Mittelpunkt 60/60, Radius 55), der Fächer öffnet sich um 156° aus dem Punkt 60/69.
+    Ein senkrechter Schnitt (x = 60.4 bis 62.8) trennt die beiden Lappen und läuft
+    unten als Stielkante weiter.
+    Inverse Fassung für dunklen Grund (z. B. Dunkelblau #14263F):
+    Sand #F6F0E6 = Innere Medizin (trägt den Stiel), Türkis #3FA7A3 = Naturheilkunde.
+  -->
+
+  <!-- Linker Lappen mit Stiel -->
+  <path fill="#F6F0E6" fill-rule="evenodd" d="
+    M56 83.5
+    C56 67.8 32.1 63.5 15.7 61.2
+    C6.9 59.9 4.5 53.4 7 44.8
+    C7.9 41.6 8.3 39 9.7 36
+    C11.1 33 13.5 31.4 15.4 28.7
+    C17.4 25.8 18.2 23 20.7 20.6
+    C23.1 18.1 25.9 17.4 28.7 15.4
+    C31.6 13.4 33.5 11.3 36.7 9.9
+    C46.2 5.5 54 9 56.6 16.1
+    C58.6 21.6 59.8 27 60.4 32.9
+    V83.5
+    C60.4 96.7 59.1 105.5 57.8 114.9
+    C57.4 117.5 53.8 117 54.2 114.3
+    C55.5 105.2 56 96.5 56 83.5
+    Z
+    M54.3 57.3 Q46.1 41.9 38.9 26.1 Q39 25.1 39.8 25.7 Q46.9 41.6 54.8 57.1 Q54.8 57.7 54.3 57.3 Z
+    M47.8 61.2 Q35.9 53.3 24.7 44.7 Q24.2 43.8 25.3 43.9 Q36.4 52.7 48.1 60.7 Q48.4 61.2 47.8 61.2 Z"/>
+
+  <!-- Rechter Lappen -->
+  <path fill="#3FA7A3" fill-rule="evenodd" d="
+    M62.8 73.5
+    C71.6 67.8 89.7 62.2 104.3 59.6
+    C113.1 58 115 51.3 112.3 42.9
+    C111.3 40 111 37.5 109.6 34.8
+    C108.3 32 106 30.7 104.2 28.2
+    C102.3 25.6 101.6 23 99.4 20.7
+    C97.2 18.5 94.6 17.8 92 15.9
+    C89.4 14 87.6 12.2 84.7 10.7
+    C76.2 6.4 69 10.4 66.6 16.9
+    C64.6 22.4 63.4 27.9 62.8 33.7
+    Z
+    M66.5 57.3 Q74.9 42.1 82.5 26.5 Q83.4 26 83.4 27 Q75.6 42.5 67 57.5 Q66.5 57.9 66.5 57.3 Z
+    M72.7 60.7 Q84.4 52.7 95.5 43.9 Q96.6 43.8 96.1 44.7 Q84.9 53.3 73 61.2 Q72.4 61.2 72.7 60.7 Z"/>
+</svg>

@@ -1,0 +1,129 @@
+---
+/**
+ * KontaktBlock – Adresse, Telefon, Fax und E-Mail als Faktenliste,
+ * alles aus src/data/praxis.ts. Links sind mindestens 44 px hoch.
+ *
+ * <KontaktBlock />
+ * <KontaktBlock fax={false} sprechzeiten />   mit Zeile „Sprechzeiten“
+ * <KontaktBlock grosseNummer />                Telefonnummer groß in Fraunces (wie auf der Praxis-Tafel)
+ * Im Slot können weitere Zeilen stehen: <div><dt>…</dt><dd>…</dd></div>
+ *
+ * In schmalen Spalten (unter 33rem) stehen Bezeichnung und Wert von selbst untereinander,
+ * damit die E-Mail-Adressen in einer Zeile bleiben (Container-Abfrage, keine Seitenregel nötig).
+ */
+import { praxis } from '../data/praxis';
+import { geschuetzt, mailTeile } from '../lib/text';
+import Pruefen from './Pruefen.astro';
+import Sprechzeiten from './Sprechzeiten.astro';
+
+interface Props {
+  fax?: boolean;
+  /** Zeile für rezepte@… anzeigen */
+  rezepte?: boolean;
+  /** Zeile mit kompakten Sprechzeiten anzeigen */
+  sprechzeiten?: boolean;
+  /** Telefonnummer groß in der Serif setzen */
+  grosseNummer?: boolean;
+  class?: string;
+}
+const { fax = true, rezepte = true, sprechzeiten = false, grosseNummer = false, class: klasse } = Astro.props;
+const { adresse, email } = praxis;
+const info = mailTeile(email.allgemein);
+const rez = mailTeile(email.rezepte);
+---
+
+<dl class:list={['faktenliste', 'kontaktblock', grosseNummer && 'kontaktblock--gross-nummer', klasse]}>
+  <div>
+    <dt>Adresse</dt>
+    <dd>
+      <address>
+        {praxis.name}<br />
+        {geschuetzt(adresse.strasse)}<br />
+        {adresse.plz}&nbsp;{adresse.ort}
+      </address>
+    </dd>
+  </div>
+  <div>
+    <dt>Telefon</dt>
+    <dd><a class="kontaktblock__gross" href={praxis.telefon.href}>{geschuetzt(praxis.telefon.anzeige)}</a></dd>
+  </div>
+  {
+    fax && (
+      <div>
+        <dt>Fax</dt>
+        <dd>{geschuetzt(praxis.fax.anzeige)}</dd>
+      </div>
+    )
+  }
+  <div>
+    <dt>E-Mail</dt>
+    <dd>
+      <a href={`mailto:${email.allgemein}`}>{info[0]}<wbr />{info[1]}</a>
+    </dd>
+  </div>
+  {
+    rezepte && (
+      <div>
+        <dt>Rezepte und Überweisungen</dt>
+        <dd>
+          <a href={`mailto:${email.rezepte}`}>{rez[0]}<wbr />{rez[1]}</a>
+          <Pruefen text={email.pruefenRezepte} />
+        </dd>
+      </div>
+    )
+  }
+  {
+    sprechzeiten && (
+      <div>
+        <dt>Sprechzeiten</dt>
+        <dd>
+          <Sprechzeiten variante="kompakt" />
+        </dd>
+      </div>
+    )
+  }
+  <slot />
+</dl>
+
+<style>
+  .kontaktblock :global(dd) {
+    font-size: 1.1875rem;
+    line-height: 1.45;
+  }
+  .kontaktblock :global(a) {
+    display: inline-block;
+    padding-block: 0.5rem;
+    margin-block: -0.5rem;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  }
+  .kontaktblock :global(a:hover) {
+    color: var(--akzent);
+    text-decoration-color: currentColor;
+  }
+  .kontaktblock__gross {
+    font-weight: 650;
+    font-variant-numeric: tabular-nums lining-nums;
+    white-space: nowrap;
+  }
+  .kontaktblock--gross-nummer .kontaktblock__gross {
+    font-family: var(--schrift-serif);
+    font-size: clamp(1.875rem, 1.6rem + 1.1vw, 2.375rem);
+    font-weight: 400;
+    line-height: 1.15;
+    letter-spacing: -0.012em;
+    font-variant-numeric: lining-nums;
+    text-decoration: none;
+  }
+  .kontaktblock--gross-nummer .kontaktblock__gross:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+  }
+  /* Schmale Spalte: Bezeichnung über dem Wert (die dl ist selbst der Container, siehe .faktenliste) */
+  @container faktenliste (max-width: 33rem) {
+    .kontaktblock > :global(div) {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: 0.15rem;
+    }
+  }
+</style>

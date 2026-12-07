@@ -1,0 +1,230 @@
+---
+/**
+ * Sprungmarken – Leiste „Auf dieser Seite“ mit Pillen-Links (je mindestens 44 px hoch).
+ * Für lange Unterseiten, z. B. im Slot des SeitenKopfs oder rechts im AbschnittsKopf.
+ *
+ * <Sprungmarken eintraege={[{ titel: 'Arbeitsweise', href: '#haltung' }, { titel: 'Team', href: '#team' }]} />
+ * <Sprungmarken eintraege={…} mobil="scrollen" />   unter 760 px eine waagerecht wischbare Zeile
+ * <Sprungmarken eintraege={…} klebend />            bleibt beim Scrollen unter der Kopfzeile stehen
+ *                                                    (klebend wird unter 760 px immer zur wischbaren Zeile)
+ * <Sprungmarken eintraege={…} titel="Themen" ton="hell" />
+ * Eintrag: { titel, href, icon?, betont? } – z. B. { titel: 'Notfall', href: '#notfall', icon: 'warnung', betont: true }
+ *   (betont = warme Pille mit Ziegel-Rand wie das Notfallband; mit icon steht das Zeichen vor dem Titel)
+ * Klebend auf hellem Grund: style="--sprung-grund: var(--sand-50)" (Standard: Sand)
+ *
+ * Mit JavaScript (seite.ts) trägt der Link des Abschnitts, der gerade gelesen wird,
+ * aria-current="location" und ist hervorgehoben. Stehen zwei Ziele zugleich im Bild,
+ * gewinnt das aus der Adresse (#…) bzw. das zuletzt angeklickte. In der wischbaren
+ * Zeile zeigt ein Verlauf am Rand, dass es weitergeht.
+ */
+import { fest } from '../lib/text';
+import Icon from './Icon.astro';
+import type { IconName } from '../lib/icons';
+
+interface Eintrag {
+  titel: string;
+  href: string;
+  /** Zeichen vor dem Titel (z. B. „warnung“ beim Notfall) */
+  icon?: IconName;
+  /** warme Pille mit Ziegel-Rand wie das Notfallband, hebt das Ziel von den übrigen ab (z. B. Notfall) */
+  betont?: boolean;
+}
+interface Props {
+  eintraege: Eintrag[];
+  /** Beschriftung vor den Pillen; leer = nur für Screenreader „Auf dieser Seite“ */
+  titel?: string;
+  /** schmale Bildschirme: umbrechen (Standard) oder waagerecht scrollen */
+  mobil?: 'umbrechen' | 'scrollen';
+  /** klebt beim Scrollen unter der Kopfzeile */
+  klebend?: boolean;
+  /** Pillen-Grund: linie (Kontur, Standard) · hell (helle Fläche, z. B. auf Sandtief) */
+  ton?: 'linie' | 'hell';
+  id?: string;
+  class?: string;
+}
+const { eintraege, titel = 'Auf dieser Seite', mobil = 'umbrechen', klebend = false, ton = 'linie', id, class: klasse } = Astro.props;
+const titelId = `${id ?? 'sprungmarken'}-titel-${Math.abs([...eintraege.map((e) => e.href).join('')].reduce((h, z) => (h * 31 + z.charCodeAt(0)) | 0, 7)).toString(36)}`;
+const scrollen = mobil === 'scrollen' || klebend;
+---
+
+<nav
+  class:list={[
+    'sprungmarken',
+    scrollen && 'sprungmarken--scrollen',
+    klebend && 'sprungmarken--klebend',
+    ton === 'hell' && 'sprungmarken--hell',
+    klasse,
+  ]}
+  id={id}
+  aria-labelledby={titelId}
+  data-sprungmarken
+>
+  <p class:list={['etikett', 'sprungmarken__titel', !titel && 'nur-vorlesen']} id={titelId}>{titel || 'Auf dieser Seite'}</p>
+  <ul class="sprungmarken__liste">
+    {
+      eintraege.map((e) => (
+        <li>
+          <a href={e.href} class:list={[e.betont && 'sprungmarken__betont']}>
+            {e.icon && <Icon name={e.icon} groesse="1.1rem" />}
+            {fest(e.titel)}
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</nav>
+
+<style>
+  .sprungmarken {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem 1.1rem;
+    min-width: 0;
+  }
+  .sprungmarken__titel {
+    flex: none;
+  }
+  .sprungmarken__liste {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+  .sprungmarken a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0.3rem 1.05rem;
+    border-radius: var(--r-pille);
+    box-shadow: inset 0 0 0 1px var(--linie);
+    font-size: var(--fs-mini);
+    font-weight: 600;
+    line-height: 1.25;
+    text-decoration: none;
+    white-space: nowrap;
+    transition:
+      background-color var(--dauer) var(--kurve),
+      box-shadow var(--dauer) var(--kurve),
+      color var(--dauer) var(--kurve);
+  }
+  .sprungmarken--hell a {
+    background: var(--sand-50);
+    box-shadow: inset 0 0 0 1px var(--linie-zart);
+  }
+  .sprungmarken a:hover {
+    background: var(--sand-50);
+    box-shadow: inset 0 0 0 1px var(--akzent);
+    color: var(--akzent-stark);
+  }
+  .sprungmarken a[aria-current] {
+    background: var(--blau-900);
+    box-shadow: none;
+    color: var(--sand-50);
+  }
+  .sprungmarken a {
+    gap: 0.5rem;
+  }
+  /* Betont (z. B. Notfall): warme Fläche mit Ziegel-Rand wie das Notfallband – so bleibt sie
+     klar unterscheidbar von der aktiven Pille (dunkel). Ist sie selbst aktiv, wird sie dunkel wie alle. */
+  .sprungmarken a.sprungmarken__betont {
+    background: var(--sand-200);
+    box-shadow: inset 0 0 0 1.5px var(--ziegel);
+    color: var(--blau-900);
+  }
+  .sprungmarken a.sprungmarken__betont :global(.icon) {
+    color: var(--ziegel);
+  }
+  .sprungmarken a.sprungmarken__betont:hover {
+    background: var(--sand-50);
+    box-shadow: inset 0 0 0 1.5px var(--ziegel);
+    color: var(--blau-900);
+  }
+  .sprungmarken a.sprungmarken__betont[aria-current] {
+    background: var(--blau-900);
+    box-shadow: none;
+    color: var(--sand-50);
+  }
+  .sprungmarken a.sprungmarken__betont[aria-current] :global(.icon) {
+    color: currentColor;
+  }
+  .sprungmarken a:focus-visible {
+    outline-offset: 2px;
+    border-radius: var(--r-pille);
+  }
+  /* sehr schmal: Pillen dürfen zweizeilig werden statt aus dem Bild zu ragen */
+  @media (max-width: 22.5em) {
+    .sprungmarken:not(.sprungmarken--scrollen) a {
+      white-space: normal;
+    }
+  }
+
+  /* ---------- Waagerecht wischbar (schmale Bildschirme) ---------- */
+  @media (max-width: 759px) {
+    .sprungmarken--scrollen {
+      flex-wrap: nowrap;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.5rem;
+    }
+    .sprungmarken--scrollen {
+      /* volle Zeile, auch als Flex- oder Rasterkind (z. B. im Slot des SeitenKopfs) */
+      flex: 1 1 100%;
+      width: 100%;
+      max-width: 100%;
+    }
+    .sprungmarken--scrollen .sprungmarken__liste {
+      /* die lange Pillenreihe zählt nicht zur Mindestbreite der Eltern – nichts wird breiter als der Bildschirm */
+      contain: inline-size;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x proximity;
+      scrollbar-width: none;
+      /* Fokusring und Pillen am Rand nicht abschneiden */
+      padding: 4px;
+      margin: -4px;
+      scroll-padding-inline: 4px;
+    }
+    .sprungmarken--scrollen .sprungmarken__liste::-webkit-scrollbar {
+      display: none;
+    }
+    .sprungmarken--scrollen li {
+      flex: none;
+      scroll-snap-align: start;
+    }
+    /* Hinweis: Die Pillen blenden am Rand weich aus, solange es in diese Richtung weitergeht
+       (seite.ts setzt data-mehr-links / data-mehr-rechts) – unabhängig von der Grundfarbe. */
+    .sprungmarken--scrollen[data-mehr-rechts] .sprungmarken__liste {
+      -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 3.5rem), transparent);
+      mask-image: linear-gradient(to right, #000 calc(100% - 3.5rem), transparent);
+    }
+    .sprungmarken--scrollen[data-mehr-links] .sprungmarken__liste {
+      -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 3.5rem), transparent);
+      mask-image: linear-gradient(to left, #000 calc(100% - 3.5rem), transparent);
+    }
+    .sprungmarken--scrollen[data-mehr-links][data-mehr-rechts] .sprungmarken__liste {
+      -webkit-mask-image: linear-gradient(to right, transparent, #000 3.5rem, #000 calc(100% - 3.5rem), transparent);
+      mask-image: linear-gradient(to right, transparent, #000 3.5rem, #000 calc(100% - 3.5rem), transparent);
+    }
+  }
+
+  /* ---------- Klebend ---------- */
+  .sprungmarken--klebend {
+    position: sticky;
+    top: calc(var(--kopf-h) + 0.5rem);
+    z-index: 20;
+    padding: 0.5rem 0.75rem;
+    margin-inline: -0.75rem;
+    border-radius: var(--r-l);
+    /* Grund der klebenden Leiste: --sprung-grund (Standard Sand), z. B. style="--sprung-grund: var(--sand-50)" */
+    background: color-mix(in srgb, var(--sprung-grund, var(--sand-100)) 92%, transparent);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+  @media (max-width: 759px) {
+    .sprungmarken--klebend .sprungmarken__titel {
+      display: none;
+    }
+  }
+</style>

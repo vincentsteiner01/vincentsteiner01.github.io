@@ -1,0 +1,3122 @@
+---
+/* Entwurf „Ruhige Editorial-Eleganz“ – Startseite
+   Internistische Hausarztpraxis Fuhlsbüttel
+   In sich geschlossen: Schriften lokal, CSS global in einem Block, Illustrationen als Inline-SVG. */
+import '@fontsource-variable/fraunces/full.css';
+import '@fontsource-variable/fraunces/full-italic.css';
+import '@fontsource-variable/figtree';
+
+/* ---------- Ginkgo-Blatt (wird zur Build-Zeit berechnet) ---------- */
+const rad = (d: number) => (d * Math.PI) / 180;
+const n1 = (v: number) => String(Math.round(v * 10) / 10);
+const sstep = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+type Pt = [number, number];
+
+function spline(pts: Pt[]) {
+  let d = `M${n1(pts[0][0])} ${n1(pts[0][1])}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] ?? pts[i];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[i + 2] ?? p2;
+    d += `C${n1(p1[0] + (p2[0] - p0[0]) / 6)} ${n1(p1[1] + (p2[1] - p0[1]) / 6)} ${n1(p2[0] - (p3[0] - p1[0]) / 6)} ${n1(p2[1] - (p3[1] - p1[1]) / 6)} ${n1(p2[0])} ${n1(p2[1])}`;
+  }
+  return d;
+}
+
+function ginkgo({ R = 200, spread = 75, notch = 0.36, notchW = 2.6, wave = 1, veinCount = 48, stem = 0.6 } = {}) {
+  /* Blattgrund liegt bei 0/0, das Blatt waechst nach oben. */
+  const fan = (t: number) => 0.66 + 0.34 * sstep(0, 0.52, t);
+  const rim = (phi: number) => {
+    const a = Math.abs(phi);
+    let v = 1 + wave * (0.026 * Math.sin(rad(phi * 4.7 + 28)) + 0.013 * Math.sin(rad(phi * 10.9 + 100)));
+    v *= 0.965 + 0.035 * Math.cos(rad((a - spread * 0.45) * 2.2));
+    v *= 1 + 0.085 * Math.pow(a / spread, 1.6);
+    const edge = spread - a;
+    if (edge < 13) v *= 1 - 0.11 * Math.pow(1 - edge / 13, 2);
+    v -= notch * Math.exp(-Math.pow(phi / notchW, 2));
+    return R * v;
+  };
+  const P = (phi: number, r: number): Pt => [r * Math.sin(rad(phi)), -r * Math.cos(rad(phi))];
+  const side = (s: number) => {
+    const pts: Pt[] = [];
+    const rEnd = rim(s * spread);
+    for (let i = 0; i <= 9; i++) {
+      const t = i / 9;
+      pts.push(P(s * spread * fan(t), t * rEnd));
+    }
+    return pts;
+  };
+  const margin = (a: number, b: number) => {
+    const pts: Pt[] = [];
+    let phi = a;
+    while (phi < b - 0.4) {
+      pts.push(P(phi, rim(phi)));
+      phi += Math.abs(phi) < 9.5 ? 1 : 2.5;
+    }
+    pts.push(P(b, rim(b)));
+    return pts;
+  };
+  const left = side(-1);
+  const right = side(1).reverse();
+  const mL = margin(-spread, 0);
+  const mR = margin(0, spread);
+  const outline = spline([...left, ...mL.slice(1), ...mR.slice(1), ...right.slice(1)]) + 'Z';
+  const lobeA = spline([...left, ...mL.slice(1)]) + 'Z';
+  const lobeB = spline([...mR, ...right.slice(1)]) + 'Z';
+
+  let veinsA = '';
+  let veinsB = '';
+  const half = veinCount / 2;
+  for (let i = 0; i < veinCount; i++) {
+    const phi = -spread * 0.955 + (2 * spread * 0.955 * (i + 0.5)) / veinCount;
+    const j = i < half ? half - 1 - i : i - half;
+    const lvl = j % 4 === 1 ? 0 : j % 4 === 3 ? 1 : 2;
+    const t0 = [0.07, 0.38, 0.64][lvl];
+    const steps = [7, 4, 1][lvl];
+    const rEnd = rim(phi) * 0.982;
+    const pts: Pt[] = [];
+    for (let k = 0; k <= steps; k++) {
+      const t = t0 + ((1 - t0) * k) / steps;
+      pts.push(P(phi * fan(t), t * rEnd));
+    }
+    const d = steps === 1 ? `M${n1(pts[0][0])} ${n1(pts[0][1])}L${n1(pts[1][0])} ${n1(pts[1][1])}` : spline(pts);
+    if (i < half) veinsA += d;
+    else veinsB += d;
+  }
+  const s = R * stem;
+  const stemD = `M0 0C${n1(R * 0.005)} ${n1(s * 0.36)} ${n1(-R * 0.03)} ${n1(s * 0.7)} ${n1(-R * 0.09)} ${n1(s)}`;
+  return { outline, lobeA, lobeB, veinsA, veinsB, veins: veinsA + veinsB, stem: stemD };
+}
+
+const leaf = ginkgo();
+const leafMini = ginkgo({ notch: 0.42, notchW: 4.6, wave: 0.6, veinCount: 0, stem: 0.5 });
+const VB = { x: -210, y: -216, w: 420, h: 352 };
+const viewBox = `${VB.x} ${VB.y} ${VB.w} ${VB.h}`;
+/* Ankerpunkte der Beschriftungslinien (in Blatt-Koordinaten) */
+const noteA = { x: -92, y: -124 };
+const noteB = { x: 96, y: -78 };
+const noteC = { x: -18, y: 120 };
+const frac = (y: number) => ((y - VB.y) / VB.w).toFixed(4);
+
+/* ---------- Inhalte ---------- */
+const tel = { href: 'tel:+4940504750', label: '040 50 47 50' };
+const fax = '040 50 38 20';
+const mailRezepte = 'rezepte@hausarztpraxis-fuhlsbuettel.de';
+const mailInfo = 'info@hausarztpraxis-fuhlsbuettel.de';
+
+const nav = [
+  { href: '#praxis', label: 'Praxis' },
+  { href: '#leistungen', label: 'Leistungen' },
+  { href: '#selbstzahler', label: 'Selbstzahler' },
+  { href: '#service', label: 'Service' },
+  { href: '#faq', label: 'FAQ' },
+  { href: '#kontakt', label: 'Kontakt' },
+];
+
+/* Platzhalter – die bestaetigten Zeiten folgen */
+const AM = '8–12 Uhr';
+const PM = '15–18 Uhr';
+const hours = [
+  { day: 'Montag', short: 'Mo', am: true, pm: true },
+  { day: 'Dienstag', short: 'Di', am: true, pm: true },
+  { day: 'Mittwoch', short: 'Mi', am: true, pm: false },
+  { day: 'Donnerstag', short: 'Do', am: true, pm: true },
+  { day: 'Freitag', short: 'Fr', am: true, pm: false },
+];
+
+const leistungen = [
+  {
+    no: '01', id: 'vorsorge', title: 'Vorsorge', sub: 'Früh erkennen',
+    items: ['Check-up', 'Krebsvorsorge (Haut, Prostata, Darm)', 'Ultraschall der Bauchaorta', 'Jugendvorsorge'],
+  },
+  {
+    no: '02', id: 'diagnostik', title: 'Diagnostik', sub: 'Genau hinsehen',
+    items: ['Ultraschall: Hals und Schilddrüse, Brustkorb, Bauch, Prostata, Gefäße', 'EKG und Belastungs-EKG', 'Blut- und Urinuntersuchungen', 'Dermatoskopie'],
+  },
+  {
+    no: '03', id: 'behandlung', title: 'Behandlung', sub: 'Gut begleiten',
+    items: ['Chronische Erkrankungen (DMP)', 'Medikamentencheck', 'Akute Erkrankungen'],
+  },
+  {
+    no: '04', id: 'impfungen', title: 'Impfungen und Reiseberatung', sub: 'Geschützt bleiben',
+    items: ['Routine- und Auffrischimpfungen', 'Grippeschutzimpfung', 'Beratung vor Reisen'],
+  },
+  {
+    no: '05', id: 'eignung', title: 'Eignungs­untersuchungen', sub: 'Schwarz auf weiß',
+    items: ['Tauchtauglichkeit', 'LKW-Fahrtauglichkeit', 'Atteste für Schule, Studium und Beruf'],
+  },
+  {
+    no: '06', id: 'akut', title: 'Akutsprechstunde und Notfälle', sub: 'Wenn es schnell gehen muss',
+    items: ['Akutsprechstunde bei plötzlichen Beschwerden', 'Erstversorgung im Notfall', '[Zeiten der Akutsprechstunde folgen]'],
+  },
+];
+
+const preise = [
+  'Tauchtauglichkeits­untersuchung',
+  'LKW-Fahrtauglichkeits­untersuchung',
+  'Atteste für Schule, Studium und Beruf',
+  'Reisemedizinische Beratung',
+];
+---
+
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#F6F0E6" />
+    <title>Internistische Hausarztpraxis Fuhlsbüttel&nbsp;– Innere Medizin und Naturheilkunde in Hamburg</title>
+    <meta
+      name="description"
+      content="Ihre Hausarztpraxis in Hamburg-Fuhlsbüttel: Innere Medizin und Naturheilkunde, Vorsorge, Diagnostik und Akutsprechstunde. Heschredder 71, Telefon 040 50 47 50."
+    />
+    <script is:inline>
+      document.documentElement.classList.add('js');
+    </script>
+  </head>
+
+  <body id="top">
+    <a class="skip" href="#inhalt">Zum Inhalt springen</a>
+
+    <!-- Wiederverwendbare Zeichnungen -->
+    <svg class="defs" width="0" height="0" aria-hidden="true" focusable="false">
+      <defs>
+        <symbol id="gk-line" viewBox={viewBox}>
+          <path class="gk-veins" d={leaf.veins}></path>
+          <path class="gk-outline" d={leaf.outline}></path>
+          <path class="gk-stem" d={leaf.stem}></path>
+        </symbol>
+        <symbol id="gk-mark" viewBox="-205 -214 410 330">
+          <path d={leafMini.lobeA} fill="var(--mark-a, #14263F)"></path>
+          <path d={leafMini.lobeB} fill="var(--mark-b, #1F7F80)"></path>
+          <path d={leafMini.stem} fill="none" stroke="var(--mark-a, #14263F)" stroke-width="15" stroke-linecap="round"></path>
+        </symbol>
+        <clipPath id="clip-a"><path d={leaf.lobeA}></path></clipPath>
+        <clipPath id="clip-b"><path d={leaf.lobeB}></path></clipPath>
+        <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></symbol>
+        <symbol id="i-phone" viewBox="0 0 24 24"><path d="M6.6 3.5h2.6l1.4 4-1.9 1.4a11 11 0 0 0 6.4 6.4l1.4-1.9 4 1.4v2.6a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"></path></symbol>
+        <symbol id="i-mail" viewBox="0 0 24 24"><path d="M3.5 6.5h17v11h-17zM4 7l8 6.5L20 7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></symbol>
+        <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15.5V4.5M7.5 8.5 12 4l4.5 4.5M4.5 14.5v3.5a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></symbol>
+        <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></symbol>
+        <symbol id="i-cal" viewBox="0 0 24 24"><path d="M4.5 6.5h15v13h-15zM4.5 10.5h15M8.5 4v4M15.5 4v4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></symbol>
+      </defs>
+    </svg>
+
+    <!-- Kopfleiste -->
+    <div class="folio">
+      <div class="wrap folio__in">
+        <p>Heschredder&nbsp;71 · 22335&nbsp;Hamburg-Fuhlsbüttel</p>
+        <p class="folio__right">
+          <a href={tel.href}>Telefon {tel.label}</a>
+          <span aria-hidden="true">·</span>
+          <a href={`mailto:${mailRezepte}`}>{mailRezepte}</a>
+        </p>
+      </div>
+    </div>
+
+    <header class="masthead" data-masthead>
+      <div class="wrap masthead__in">
+        <a class="brand" href="#top" aria-label="Internistische Hausarztpraxis Fuhlsbüttel&nbsp;– zur Startseite">
+          <svg class="brand__mark" viewBox="0 0 48 48" aria-hidden="true">
+            <circle cx="24" cy="24" r="23" fill="var(--sand-50)" stroke="currentColor" stroke-width="1.25"></circle>
+            <use href="#gk-mark" x="7" y="9.6" width="34" height="27.4"></use>
+          </svg>
+          <span class="brand__text">
+            <span class="brand__kicker">Internistische Hausarztpraxis</span>
+            <span class="brand__name">Fuhlsbüttel</span>
+          </span>
+        </a>
+
+        <nav class="nav" id="hauptnav" aria-label="Hauptnavigation">
+          <ul class="nav__list">
+            {nav.map((n, i) => (
+              <li>
+                <a href={n.href}>
+                  <span class="nav__no" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+                  {n.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+          <div class="nav__extra">
+            <a class="btn btn--primary" href="#termin">Termin buchen</a>
+            <p>
+              <a href={tel.href}>{tel.label}</a><br />
+              <a href={`mailto:${mailRezepte}`}>{mailRezepte}</a>
+            </p>
+          </div>
+        </nav>
+
+        <a class="btn btn--primary btn--sm masthead__cta" href="#termin">Termin buchen</a>
+
+        <button class="burger" type="button" aria-expanded="false" aria-controls="hauptnav" data-burger>
+          <span class="burger__lines" aria-hidden="true"><i></i><i></i></span>
+          <span class="sr" data-burger-label>Menü öffnen</span>
+        </button>
+      </div>
+    </header>
+
+    <main id="inhalt">
+      <!-- ============ Hero ============ -->
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="wrap hero__grid">
+          <div class="hero__text">
+            <p class="kicker" data-reveal><span>Hausarztpraxis in <span class="hide-s">Hamburg-</span>Fuhlsbüttel</span></p>
+            <h1 class="hero__title" id="hero-title" data-reveal style="--d:.08s">
+              <span>Innere Medizin</span>
+              <span>mit Blick für den</span>
+              <span><em>ganzen</em> Menschen.</span>
+            </h1>
+            <p class="lede hero__lede" data-reveal style="--d:.16s">
+              Ihre Hausarztpraxis am Heschredder: zwei Fachärztinnen für Innere Medizin, die auch
+              Naturheilverfahren anbieten&nbsp;– und ein Team, das Ihnen zuhört. Für Vorsorge, akute
+              Beschwerden und alles, was Sie länger begleitet.
+            </p>
+            <div class="hero__actions" data-reveal style="--d:.24s">
+              <a class="btn btn--primary" href="#termin">
+                Termin online buchen
+                <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
+              </a>
+              <a class="btn btn--ghost" href="#service">Rezept anfragen</a>
+              <a class="call" href={tel.href}>
+                <span class="call__icon"><svg class="icon" aria-hidden="true"><use href="#i-phone"></use></svg></span>
+                <span class="call__text">
+                  <span class="call__label">Anrufen</span>
+                  <span class="call__num">{tel.label}</span>
+                </span>
+              </a>
+            </div>
+          </div>
+
+          <div class="hero__figure" data-reveal style="--d:.2s">
+            <div class="arch" role="img" aria-label="Platzhalter: Hier folgt ein Foto aus der Praxis.">
+              <svg class="arch__leaf" viewBox={viewBox} aria-hidden="true"><use href="#gk-line" x={VB.x} y={VB.y} width={VB.w} height={VB.h}></use></svg>
+              <span class="ph-tag">Foto folgt</span>
+            </div>
+
+            <div class="hours" id="sprechzeiten">
+              <div class="hours__head">
+                <h2 class="hours__title">Sprechzeiten</h2>
+                <span class="hours__flag">[Zeiten folgen]</span>
+              </div>
+              <table class="hours__table">
+                <caption class="sr">Sprechzeiten der Praxis&nbsp;– Platzhalter, die bestätigten Zeiten folgen</caption>
+                <thead>
+                  <tr>
+                    <th scope="col"><span class="sr">Tag</span></th>
+                    <th scope="col">Vormittag</th>
+                    <th scope="col">Nachmittag</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {hours.map((h) => (
+                    <tr>
+                      <th scope="row"><span class="d-l">{h.day}</span><abbr class="d-s" title={h.day}>{h.short}</abbr></th>
+                      <td><span class="ph">[{AM}]</span></td>
+                      <td>{h.pm ? <span class="ph">[{PM}]</span> : <span class="closed"><span aria-hidden="true">–</span><span class="sr">geschlossen</span></span>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ Notfallhinweis ============ -->
+      <aside class="notfall" aria-labelledby="notfall-title">
+        <div class="wrap">
+          <div class="notfall__box">
+            <h2 class="notfall__label" id="notfall-title">
+              <span class="notfall__dot" aria-hidden="true"></span>
+              Im Notfall
+            </h2>
+            <a class="notfall__item" href="tel:112">
+              <span class="notfall__num">112</span>
+              <span class="notfall__text">
+                <strong>Lebensbedrohlicher Notfall</strong>
+                <span class="notfall__desc">Bei starken Brustschmerzen, Atemnot, Bewusstlosigkeit oder Lähmungen rufen Sie sofort den Rettungsdienst.</span>
+              </span>
+            </a>
+            <a class="notfall__item" href="tel:116117">
+              <span class="notfall__num">116&nbsp;117</span>
+              <span class="notfall__text">
+                <strong>Ärztlicher Bereitschaftsdienst</strong>
+                <span class="notfall__desc">Wenn die Praxis geschlossen ist und Ihre Beschwerden nicht bis zur nächsten Sprechstunde warten können.</span>
+              </span>
+            </a>
+          </div>
+        </div>
+      </aside>
+
+      <!-- ============ 01 Leistungen ============ -->
+      <section class="section" id="leistungen" aria-labelledby="leistungen-title">
+        <div class="wrap">
+          <header class="sec-head" data-reveal>
+            <p class="sec-no"><span class="sec-no__n">01</span><span class="sec-no__l">Leistungen</span></p>
+            <h2 class="h2" id="leistungen-title">
+              Unsere Leistungen&nbsp;– <em>Ihre Begleitung</em> für Gesundheit und Wohlbefinden
+            </h2>
+            <p class="sec-intro">
+              Von der Vorsorge bis zur Akutsprechstunde: sechs Bereiche, in denen wir für Sie da sind.
+            </p>
+          </header>
+
+          <ol class="toc">
+            {leistungen.map((l) => (
+              <li class="toc__row" data-reveal>
+                <span class="toc__no" aria-hidden="true">{l.no}</span>
+                <div class="toc__head">
+                  <h3 class="toc__title"><a href={`/leistungen/#${l.id}`}>{l.title}</a></h3>
+                  <p class="toc__sub">{l.sub}</p>
+                </div>
+                <ul class="toc__items">
+                  {l.items.map((it) => <li class:list={{ 'is-ph': it.startsWith('[') }}>{it}</li>)}
+                </ul>
+                <span class="toc__arrow" aria-hidden="true"><svg class="icon"><use href="#i-arrow"></use></svg></span>
+              </li>
+            ))}
+          </ol>
+
+          <p class="sec-more" data-reveal>
+            <a class="arrow-link" href="/leistungen/">
+              Alle Leistungen im Überblick
+              <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
+            </a>
+          </p>
+        </div>
+      </section>
+
+      <!-- ============ 02 Haltung: Innere Medizin + Naturheilkunde ============ -->
+      <section class="section section--plate" id="praxis" aria-labelledby="praxis-title">
+        <div class="wrap">
+          <header class="sec-head" data-reveal>
+            <p class="sec-no"><span class="sec-no__n">02</span><span class="sec-no__l">Unsere Haltung</span></p>
+            <h2 class="h2" id="praxis-title">Zwei Hälften, <em>ein</em> Blatt.</h2>
+            <p class="sec-intro">
+              Das Ginkgoblatt ist unser Zeichen: zwei Hälften, die aus einem Stiel wachsen. So verstehen
+              wir auch unsere Arbeit&nbsp;– fundierte Innere Medizin und Naturheilkunde gehören für uns zusammen.
+            </p>
+          </header>
+
+          <div class="plate" style={`--ya:${frac(noteA.y)};--yb:${frac(noteB.y)};--yc:${frac(noteC.y)};--xc:${(noteC.x / VB.w).toFixed(4)}`} data-reveal>
+            <svg class="plate__leaf" viewBox={viewBox} role="img" aria-label="Zeichnung eines zweilappigen Ginkgoblatts: die linke Hälfte steht für Innere Medizin, die rechte für Naturheilkunde.">
+              <g class="lead">
+                <line x1="-900" y1={noteA.y} x2={noteA.x} y2={noteA.y}></line>
+                <line x1={noteB.x} y1={noteB.y} x2="900" y2={noteB.y}></line>
+                <line x1="-900" y1={noteC.y} x2={noteC.x} y2={noteC.y}></line>
+              </g>
+              <path class="plate__stem" d={leaf.stem}></path>
+              <g class="plate__half plate__half--a">
+                <path class="plate__a" d={leaf.lobeA}></path>
+                <path class="plate__veins" d={leaf.veinsA}></path>
+              </g>
+              <g class="plate__half plate__half--b">
+                <path class="plate__b" d={leaf.lobeB}></path>
+                <path class="plate__veins" d={leaf.veinsB}></path>
+              </g>
+              <g class="lead lead--in">
+                <line clip-path="url(#clip-a)" x1="-900" y1={noteA.y} x2={noteA.x} y2={noteA.y}></line>
+                <line clip-path="url(#clip-b)" x1={noteB.x} y1={noteB.y} x2="900" y2={noteB.y}></line>
+                <circle cx={noteA.x} cy={noteA.y} r="4.2"></circle>
+                <circle cx={noteB.x} cy={noteB.y} r="4.2"></circle>
+              </g>
+              <circle class="lead-end" cx={noteC.x} cy={noteC.y} r="4.2"></circle>
+            </svg>
+
+            <div class="note note--a">
+              <p class="note__tag"><i style="background:var(--navy-900)"></i>Die eine Hälfte</p>
+              <h3 class="note__title">Innere Medizin</h3>
+              <p>
+                Sorgfältige Diagnostik und leitliniengerechte Behandlung&nbsp;– vom Check-up über Ultraschall
+                und EKG bis zur Begleitung chronischer Erkrankungen.
+              </p>
+            </div>
+            <div class="note note--b">
+              <p class="note__tag"><i style="background:var(--petrol-600)"></i>Die andere Hälfte</p>
+              <h3 class="note__title">Naturheilkunde</h3>
+              <p>
+                Ergänzend, wo es sinnvoll ist: Naturheilverfahren, die wir gemeinsam mit Ihnen abwägen&nbsp;–
+                als Teil der Behandlung, nicht als Ersatz.
+              </p>
+            </div>
+            <div class="note note--c">
+              <p class="note__tag"><i style="border:1.5px solid var(--navy-900)"></i>Der Stiel</p>
+              <h3 class="note__title">Der ganze Mensch</h3>
+              <p>
+                Wir schauen auf Befunde&nbsp;– und auf das, was dahintersteht: Ihren Alltag, Ihre
+                Vorgeschichte, Ihre Fragen.
+              </p>
+            </div>
+            <p class="plate__caption"><span>Abb.</span> Ginkgo biloba&nbsp;– das zweilappige Blatt, unser Praxiszeichen.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 03 Team ============ -->
+      <section class="section" id="team" aria-labelledby="team-title">
+        <div class="wrap team">
+          <div class="team__text">
+            <header class="sec-head sec-head--stack" data-reveal>
+              <p class="sec-no"><span class="sec-no__n">03</span><span class="sec-no__l">Team</span></p>
+              <h2 class="h2" id="team-title">Die Menschen hinter der Praxis.</h2>
+            </header>
+            <p class="lede" data-reveal>
+              Zwei Ärztinnen und vier Mitarbeitende&nbsp;– ein kleines Team, bei dem Sie nicht jedes Mal von
+              vorn erzählen müssen.
+            </p>
+            <figure class="team__group" data-reveal>
+              <div class="ph-wide" role="img" aria-label="Platzhalter: Hier folgt ein Foto des Praxisteams.">
+                <svg class="ph-wide__leaf" viewBox={viewBox} aria-hidden="true"><use href="#gk-line" x={VB.x} y={VB.y} width={VB.w} height={VB.h}></use></svg>
+                <span class="ph-tag">Foto folgt</span>
+              </div>
+              <figcaption>
+                <strong>Unser Praxisteam</strong>
+                Vier Mitarbeitende <span class="ph">[Namen und Aufgaben folgen]</span>
+              </figcaption>
+            </figure>
+            <p data-reveal>
+              <a class="arrow-link" href="/praxis/#team">
+                Das Team kennenlernen
+                <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
+              </a>
+            </p>
+          </div>
+
+          <div class="team__docs">
+            <figure class="doc" data-reveal>
+              <div class="arch arch--portrait" role="img" aria-label="Platzhalter: Hier folgt ein Porträt der Ärztin.">
+                <svg class="arch__leaf arch__leaf--p1" viewBox={viewBox} aria-hidden="true"><use href="#gk-line" x={VB.x} y={VB.y} width={VB.w} height={VB.h}></use></svg>
+                <span class="ph-tag">Porträt folgt</span>
+              </div>
+              <figcaption>
+                <strong>Dr.&nbsp;med. <span class="ph">[Name]</span></strong>
+                Fachärztin für <br class="br-s" />Innere Medizin<br />Naturheilverfahren
+              </figcaption>
+            </figure>
+            <figure class="doc doc--offset" data-reveal style="--d:.12s">
+              <div class="arch arch--portrait" role="img" aria-label="Platzhalter: Hier folgt ein Porträt der Ärztin.">
+                <svg class="arch__leaf arch__leaf--p2" viewBox={viewBox} aria-hidden="true"><use href="#gk-line" x={VB.x} y={VB.y} width={VB.w} height={VB.h}></use></svg>
+                <span class="ph-tag">Porträt folgt</span>
+              </div>
+              <figcaption>
+                <strong>Dr.&nbsp;med. <span class="ph">[Name]</span></strong>
+                Fachärztin für <br class="br-s" />Innere Medizin<br />Naturheilverfahren
+              </figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 04 Service ============ -->
+      <section class="section section--flush" id="service" aria-labelledby="service-title">
+        <div class="wrap">
+          <div class="service" data-reveal>
+            <div class="service__head">
+              <div>
+                <p class="sec-no"><span class="sec-no__n">04</span><span class="sec-no__l">Service</span></p>
+                <h2 class="h2" id="service-title">Rezepte, Überweisungen, <em>Befunde.</em></h2>
+              </div>
+              <p class="lede">
+                Folgerezepte und Überweisungen fragen Sie bequem per E-Mail an. Arztberichte und Befunde
+                senden Sie uns auf demselben Weg&nbsp;– ohne Wartezeit am Telefon.
+              </p>
+            </div>
+
+            <div class="service__card">
+              <p class="label">E-Mail für Rezepte und Befunde</p>
+              <a class="service__mail" href={`mailto:${mailRezepte}`}>
+                rezepte@<wbr />hausarztpraxis-<wbr />fuhlsbuettel.de
+              </a>
+              <div class="service__actions">
+                <a class="btn btn--primary" href={`mailto:${mailRezepte}`}>
+                  <svg class="icon" aria-hidden="true"><use href="#i-mail"></use></svg>
+                  E-Mail schreiben
+                </a>
+                <a class="btn btn--ghost" href="#service">
+                  <svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg>
+                  Dokumente hochladen
+                </a>
+                <p class="service__hint"><span class="ph">[Geschützter Upload wird angebunden]</span></p>
+              </div>
+            </div>
+
+            <ol class="steps">
+              <li>
+                <span class="steps__n" aria-hidden="true">1</span>
+                <h3>Anfrage senden</h3>
+                <p>Nennen Sie uns Ihren Namen, Ihr Geburtsdatum und das gewünschte Medikament oder die Überweisung.</p>
+              </li>
+              <li>
+                <span class="steps__n" aria-hidden="true">2</span>
+                <h3>Unterlagen beifügen</h3>
+                <p>Arztberichte und Befunde können Sie als PDF oder Foto anhängen oder hochladen.</p>
+              </li>
+              <li>
+                <span class="steps__n" aria-hidden="true">3</span>
+                <h3>In der Praxis abholen</h3>
+                <p>Ihr Rezept oder Ihre Überweisung liegt anschließend für Sie bereit. <span class="ph">[Bearbeitungszeit folgt]</span></p>
+              </li>
+            </ol>
+            <p class="service__legal">
+              Bitte beachten Sie: Gewöhnliche E-Mails sind nicht verschlüsselt. Für vertrauliche Unterlagen
+              empfehlen wir den geschützten Upload.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 05 Selbstzahler ============ -->
+      <section class="section" id="selbstzahler" aria-labelledby="preise-title">
+        <div class="wrap preise">
+          <div class="preise__text">
+            <header class="sec-head sec-head--stack" data-reveal>
+              <p class="sec-no"><span class="sec-no__n">05</span><span class="sec-no__l">Selbstzahler</span></p>
+              <h2 class="h2" id="preise-title">Klare Preise für Selbstzahler&shy;leistungen.</h2>
+            </header>
+            <p class="lede" data-reveal>
+              Manche Leistungen gehören nicht zum Katalog der gesetzlichen Krankenkassen&nbsp;– etwa
+              Tauglichkeitsuntersuchungen oder bestimmte Atteste. Damit Sie vorher wissen, womit Sie
+              rechnen können, veröffentlichen wir unsere Preise.
+            </p>
+            <p data-reveal>
+              <a class="btn btn--primary" href="/selbstzahler/">
+                Zur Preisliste
+                <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
+              </a>
+            </p>
+          </div>
+
+          <div class="menu" data-reveal>
+            <div class="menu__head">
+              <h3 class="menu__title">Preisliste</h3>
+              <span class="menu__flag">Auszug</span>
+            </div>
+            <ul class="menu__list">
+              {preise.map((p) => (
+                <li>
+                  <span class="menu__name">{p}</span>
+                  <span class="menu__dots" aria-hidden="true"></span>
+                  <span class="menu__price ph">[Preis folgt]</span>
+                </li>
+              ))}
+            </ul>
+            <p class="menu__foot">Individuelle Gesundheitsleistungen (IGeL) rechnen wir nach der Gebührenordnung für Ärzte (GOÄ) ab.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 06 FAQ ============ -->
+      <section class="section" id="faq" aria-labelledby="faq-title">
+        <div class="wrap faq">
+          <div class="faq__text">
+            <header class="sec-head sec-head--stack" data-reveal>
+              <p class="sec-no"><span class="sec-no__n">06</span><span class="sec-no__l">Häufige Fragen</span></p>
+              <h2 class="h2" id="faq-title">Gut zu wissen.</h2>
+            </header>
+            <p class="lede" data-reveal>Antworten auf das, was uns am Empfang und am Telefon am häufigsten gefragt wird.</p>
+            <p data-reveal>
+              <a class="arrow-link" href="/faq/">
+                Alle Fragen und Antworten
+                <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
+              </a>
+            </p>
+          </div>
+
+          <div class="acc" data-reveal>
+            <details name="faq" open>
+              <summary><span>Machen Sie Hausbesuche?</span><i class="acc__icon" aria-hidden="true"><svg class="icon"><use href="#i-plus"></use></svg></i></summary>
+              <div class="acc__body">
+                <p>
+                  Wenn Sie aus gesundheitlichen Gründen nicht in die Praxis kommen können, besuchen wir Sie
+                  nach Absprache zu Hause. Bitte rufen Sie uns dafür möglichst früh am Tag an, damit wir den
+                  Besuch einplanen können. <span class="ph">[Genaue Regelung folgt]</span>
+                </p>
+              </div>
+            </details>
+            <details name="faq">
+              <summary><span>Ich habe einen Infekt&nbsp;– wie melde ich mich an?</span><i class="acc__icon" aria-hidden="true"><svg class="icon"><use href="#i-plus"></use></svg></i></summary>
+              <div class="acc__body">
+                <p>
+                  Bitte kommen Sie mit Fieber, Husten oder Magen-Darm-Beschwerden nicht unangemeldet in die
+                  Praxis. Rufen Sie uns vorher an: Wir nennen Ihnen einen Termin und sagen Ihnen, was Sie
+                  beachten sollten. <span class="ph">[Ablauf der Infekt-Anmeldung folgt]</span>
+                </p>
+              </div>
+            </details>
+            <details name="faq">
+              <summary><span>Wie verhalte ich mich im Notfall?</span><i class="acc__icon" aria-hidden="true"><svg class="icon"><use href="#i-plus"></use></svg></i></summary>
+              <div class="acc__body">
+                <p>
+                  Bei lebensbedrohlichen Beschwerden wählen Sie sofort die <a href="tel:112">112</a>.
+                  Außerhalb unserer Sprechzeiten erreichen Sie den ärztlichen Bereitschaftsdienst unter
+                  <a href="tel:116117">116&nbsp;117</a>. Während der Sprechzeiten rufen Sie uns bitte direkt
+                  an: <a href={tel.href}>{tel.label}</a>.
+                </p>
+              </div>
+            </details>
+            <details name="faq">
+              <summary><span>Wie bekomme ich ein Attest&nbsp;– und was muss ich einreichen?</span><i class="acc__icon" aria-hidden="true"><svg class="icon"><use href="#i-plus"></use></svg></i></summary>
+              <div class="acc__body">
+                <p>
+                  Sagen Sie uns am besten schon bei der Terminvereinbarung, wofür Sie das Attest benötigen,
+                  und bringen Sie vorhandene Formulare mit. Einige Atteste sind Selbstzahlerleistungen; die
+                  Preise finden Sie in unserer Preisliste. <span class="ph">[Details folgen]</span>
+                </p>
+              </div>
+            </details>
+            <details name="faq">
+              <summary><span>Was sollte ich zum Termin mitbringen?</span><i class="acc__icon" aria-hidden="true"><svg class="icon"><use href="#i-plus"></use></svg></i></summary>
+              <div class="acc__body">
+                <p>
+                  Ihre Versichertenkarte, eine aktuelle Liste Ihrer Medikamente und&nbsp;– falls vorhanden&nbsp;–
+                  Befunde, Arztbriefe, Impfpass und Überweisung. Unterlagen können Sie uns auch vorab an
+                  <a href={`mailto:${mailRezepte}`}>{mailRezepte}</a> senden.
+                </p>
+              </div>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 07 Kontakt ============ -->
+      <section class="section section--sand" id="kontakt" aria-labelledby="kontakt-title">
+        <div class="wrap kontakt">
+          <div class="kontakt__text">
+            <header class="sec-head sec-head--stack" data-reveal>
+              <p class="sec-no"><span class="sec-no__n">07</span><span class="sec-no__l">Kontakt und Anfahrt</span></p>
+              <h2 class="h2" id="kontakt-title">So erreichen Sie uns.</h2>
+            </header>
+
+            <dl class="facts" data-reveal>
+              <div>
+                <dt>Adresse</dt>
+                <dd>Heschredder&nbsp;71<br />22335&nbsp;Hamburg</dd>
+              </div>
+              <div>
+                <dt>Telefon</dt>
+                <dd><a href={tel.href}>{tel.label}</a></dd>
+              </div>
+              <div>
+                <dt>Fax</dt>
+                <dd>{fax}</dd>
+              </div>
+              <div>
+                <dt>E-Mail</dt>
+                <dd><a href={`mailto:${mailInfo}`}>info@<wbr />hausarztpraxis-<wbr />fuhlsbuettel.de</a></dd>
+              </div>
+              <div>
+                <dt>Rezepte und Befunde</dt>
+                <dd><a href={`mailto:${mailRezepte}`}>rezepte@<wbr />hausarztpraxis-<wbr />fuhlsbuettel.de</a></dd>
+              </div>
+              <div>
+                <dt>Anfahrt</dt>
+                <dd><span class="ph">[Hinweise zu Bus, Bahn und Parkplätzen folgen]</span></dd>
+              </div>
+            </dl>
+
+            <div class="termin" id="termin" data-reveal>
+              <h3 class="termin__title">Termin vereinbaren</h3>
+              <div class="termin__actions">
+                <a class="btn btn--primary" href="#termin">
+                  <svg class="icon" aria-hidden="true"><use href="#i-cal"></use></svg>
+                  Termin online buchen
+                </a>
+                <a class="btn btn--ghost" href={tel.href}>
+                  <svg class="icon" aria-hidden="true"><use href="#i-phone"></use></svg>
+                  {tel.label}
+                </a>
+              </div>
+              <p class="termin__hint"><span class="ph">[Online-Terminbuchung wird angebunden]</span></p>
+            </div>
+          </div>
+
+          <figure class="map" data-reveal>
+            <div class="map__canvas" role="img" aria-label="Schematische Karte: Die Praxis liegt am Heschredder 71 in Hamburg-Fuhlsbüttel. Eine interaktive Karte folgt.">
+              <svg viewBox="0 0 640 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                <rect width="640" height="600" fill="#FBF8F2"></rect>
+                <path d="M-20 430C70 396 150 462 262 440S430 506 404 620H-20Z" fill="#D5ECE8"></path>
+                <path d="M470 -20C520 60 610 70 660 40V-20Z" fill="#E6F2EE"></path>
+                <g fill="none" stroke="#E7DCC8" stroke-linecap="round">
+                  <path d="M-20 168C120 190 236 138 352 206S560 322 680 300" stroke-width="20"></path>
+                  <path d="M214 -20C232 120 300 236 330 352S362 520 332 640" stroke-width="15"></path>
+                  <path d="M478 -20C452 104 486 208 444 312S470 498 524 640" stroke-width="11"></path>
+                  <path d="M-20 318C100 306 222 348 330 352" stroke-width="11"></path>
+                  <path d="M330 352C424 352 502 404 680 424" stroke-width="11"></path>
+                  <path d="M86 -20C104 82 62 208 112 314" stroke-width="7"></path>
+                  <path d="M112 314C150 404 132 500 170 640" stroke-width="7"></path>
+                  <path d="M352 206C420 150 520 150 680 110" stroke-width="7"></path>
+                  <path d="M-20 548C120 520 220 560 332 540" stroke-width="7"></path>
+                  <path d="M444 312C520 300 600 330 680 322" stroke-width="6"></path>
+                </g>
+                <g fill="none" stroke="#14263F" stroke-opacity=".16" stroke-width="1">
+                  <circle cx="330" cy="352" r="62"></circle>
+                  <circle cx="330" cy="352" r="118"></circle>
+                  <circle cx="330" cy="352" r="182"></circle>
+                </g>
+              </svg>
+              <div class="map__pin">
+                <svg viewBox="0 0 48 48" aria-hidden="true">
+                  <circle cx="24" cy="24" r="24" fill="#14263F"></circle>
+                  <use href="#gk-mark" x="7" y="9.6" width="34" height="27.4" style="--mark-a:#F6F0E6;--mark-b:#3FA7A3"></use>
+                </svg>
+                <span class="map__chip"><strong>Heschredder&nbsp;71</strong>22335 Hamburg</span>
+              </div>
+              <span class="ph-tag">Karte folgt</span>
+            </div>
+            <figcaption>Schematische Darstellung. Die Karte wird datenschutzfreundlich eingebunden&nbsp;– ohne Verbindung zu Drittanbietern beim Laden der Seite.</figcaption>
+          </figure>
+        </div>
+      </section>
+    </main>
+
+    <!-- ============ Fusszeile ============ -->
+    <footer class="foot">
+      <div class="wrap">
+        <div class="foot__top">
+          <a class="brand brand--inv" href="#top" aria-label="Internistische Hausarztpraxis Fuhlsbüttel&nbsp;– nach oben">
+            <svg class="brand__mark" viewBox="0 0 48 48" aria-hidden="true">
+              <circle cx="24" cy="24" r="23" fill="none" stroke="currentColor" stroke-width="1.25"></circle>
+              <use href="#gk-mark" x="7" y="9.6" width="34" height="27.4" style="--mark-a:#F6F0E6;--mark-b:#3FA7A3"></use>
+            </svg>
+            <span class="brand__text">
+              <span class="brand__kicker">Internistische Hausarztpraxis</span>
+              <span class="brand__name">Fuhlsbüttel</span>
+            </span>
+          </a>
+          <p class="foot__claim">Innere Medizin und Naturheilkunde&nbsp;– <em>für den ganzen Menschen.</em></p>
+        </div>
+
+        <div class="foot__grid">
+          <div>
+            <h2 class="foot__h">Kontakt</h2>
+            <address>
+              Heschredder&nbsp;71<br />22335&nbsp;Hamburg<br />
+              <span class="foot__k">Tel.</span> <a href={tel.href}>{tel.label}</a><br />
+              <span class="foot__k">Fax</span> {fax}<br />
+              <a href={`mailto:${mailInfo}`}>{mailInfo}</a>
+            </address>
+          </div>
+          <div>
+            <h2 class="foot__h">Rezepte und Befunde</h2>
+            <p>
+              <a href={`mailto:${mailRezepte}`}>{mailRezepte}</a>
+            </p>
+            <p class="foot__soft">Folgerezepte, Überweisungen und Arztberichte&nbsp;– bequem per E-Mail.</p>
+          </div>
+          <div>
+            <h2 class="foot__h">Sprechzeiten</h2>
+            <table class="foot__hours">
+              <caption class="sr">Sprechzeiten&nbsp;– Platzhalter</caption>
+              <tbody>
+                {hours.map((h) => (
+                  <tr>
+                    <th scope="row"><abbr title={h.day}>{h.short}</abbr></th>
+                    <td>[{AM}]</td>
+                    <td>{h.pm ? `[${PM}]` : '–'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p class="foot__soft">[Zeiten folgen]</p>
+          </div>
+          <nav aria-label="Weitere Seiten">
+            <h2 class="foot__h">Praxis</h2>
+            <ul class="foot__links">
+              <li><a href="#leistungen">Leistungen</a></li>
+              <li><a href="#selbstzahler">Selbstzahler</a></li>
+              <li><a href="#faq">Häufige Fragen</a></li>
+              <li><a href="/karriere/">Karriere</a></li>
+              <li><a href="/impressum/">Impressum</a></li>
+              <li><a href="/datenschutz/">Datenschutz</a></li>
+            </ul>
+          </nav>
+        </div>
+
+        <div class="foot__base">
+          <p>© 2026 Internistische Hausarztpraxis Fuhlsbüttel</p>
+          <p>Notfall <a href="tel:112">112</a> · Ärztlicher Bereitschaftsdienst <a href="tel:116117">116&nbsp;117</a></p>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Mobile Aktionsleiste -->
+    <div class="dock" role="group" aria-label="Schnellzugriff">
+      <a class="btn btn--ghost" href={tel.href}>
+        <svg class="icon" aria-hidden="true"><use href="#i-phone"></use></svg>
+        Anrufen
+      </a>
+      <a class="btn btn--primary" href="#termin">
+        <svg class="icon" aria-hidden="true"><use href="#i-cal"></use></svg>
+        Termin buchen
+      </a>
+    </div>
+
+    <script is:inline>
+      (function () {
+        var root = document.documentElement;
+
+        /* Kopfzeile: feine Linie, sobald gescrollt wird */
+        var mast = document.querySelector('[data-masthead]');
+        function onScroll() {
+          mast.classList.toggle('is-stuck', window.scrollY > 40);
+        }
+        onScroll();
+        window.addEventListener('scroll', onScroll, { passive: true });
+
+        /* Mobile Navigation */
+        var burger = document.querySelector('[data-burger]');
+        var label = document.querySelector('[data-burger-label]');
+        var nav = document.getElementById('hauptnav');
+        function setNav(open) {
+          burger.setAttribute('aria-expanded', String(open));
+          root.classList.toggle('nav-open', open);
+          document.querySelectorAll('main, footer, .dock').forEach(function (el) {
+            el.inert = open;
+          });
+          label.textContent = open ? 'Menü schließen' : 'Menü öffnen';
+        }
+        burger.addEventListener('click', function () {
+          setNav(burger.getAttribute('aria-expanded') !== 'true');
+        });
+        nav.addEventListener('click', function (e) {
+          if (e.target.closest('a')) setNav(false);
+        });
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape' && root.classList.contains('nav-open')) {
+            setNav(false);
+            burger.focus();
+          }
+        });
+        window.matchMedia('(min-width: 1241px)').addEventListener('change', function (e) {
+          if (e.matches) setNav(false);
+        });
+
+        /* Weiches Scrollen erst nach dem Laden (Sprungmarken oeffnen sofort) */
+        window.addEventListener('load', function () {
+          setTimeout(function () {
+            root.classList.add('is-ready');
+          }, 400);
+        });
+
+        /* Sanftes Einblenden beim Scrollen */
+        var items = document.querySelectorAll('[data-reveal]');
+        var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (!calm && 'IntersectionObserver' in window) {
+          var io = new IntersectionObserver(
+            function (entries) {
+              entries.forEach(function (en) {
+                if (en.isIntersecting) {
+                  en.target.classList.add('is-in');
+                  io.unobserve(en.target);
+                }
+              });
+            },
+            { rootMargin: '0px 0px -6% 0px', threshold: 0.06 }
+          );
+          items.forEach(function (el) {
+            io.observe(el);
+          });
+        } else {
+          items.forEach(function (el) {
+            el.classList.add('is-in');
+          });
+        }
+      })();
+    </script>
+  </body>
+</html>
+
+<style is:global>
+  /* =====================================================================
+     Gestaltungs-Tokens
+     ===================================================================== */
+  :root {
+    /* Sand */
+    --sand-50: #fbf8f2;
+    --sand-100: #f6f0e6;
+    --sand-200: #ede3d2;
+    --sand-300: #dccdb4;
+    --sand-400: #c4b08d;
+    /* Dunkelblau */
+    --navy-900: #14263f;
+    --navy-800: #1d3350;
+    --navy-700: #2a4263;
+    --ink: var(--navy-900);
+    --ink-soft: #45566f;
+    /* Petrol / Tuerkis */
+    --petrol-700: #176b6d;
+    --petrol-600: #1f7f80;
+    --petrol-400: #3fa7a3;
+    --petrol-200: #bfe1dc;
+    --petrol-100: #d5ece8;
+    --petrol-50: #e6f2ee;
+    /* Auf Dunkelblau */
+    --on-navy: #f6f0e6;
+    --on-navy-soft: #b9c4d2;
+    /* Linien */
+    --line: rgb(20 38 63 / 0.2);
+    --line-soft: rgb(20 38 63 / 0.11);
+    --line-on-navy: rgb(246 240 230 / 0.2);
+
+    /* Schrift */
+    --font-serif: 'Fraunces Variable', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+    --font-sans: 'Figtree Variable', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+    --fs-display: clamp(2.75rem, 1.42rem + 4.6vw, 5.25rem);
+    --fs-h2: clamp(2rem, 1.3rem + 2.9vw, 3.75rem);
+    --fs-h3: clamp(1.5rem, 1.28rem + 0.9vw, 2.125rem);
+    --fs-lede: clamp(1.1875rem, 1.1rem + 0.36vw, 1.375rem);
+    --fs-body: 1.125rem;
+    --fs-small: 1rem;
+    --fs-label: 0.8125rem;
+
+    /* Raum */
+    --gutter: clamp(1.25rem, 4.5vw, 4rem);
+    --maxw: 80rem;
+    --gap: clamp(1rem, 2.2vw, 2rem);
+    --space-section: clamp(4.5rem, 2.6rem + 6.4vw, 8rem);
+    --header-h: 5.5rem;
+
+    /* Form */
+    --r-sm: 0.625rem;
+    --r-md: 1.125rem;
+    --r-lg: 1.75rem;
+    --r-xl: 2.5rem;
+    --r-pill: 999px;
+    --shadow-soft: 0 1px 0 rgb(20 38 63 / 0.04), 0 22px 44px -26px rgb(20 38 63 / 0.28);
+    --ease: cubic-bezier(0.22, 0.7, 0.2, 1);
+  }
+
+  /* =====================================================================
+     Basis
+     ===================================================================== */
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    scroll-padding-top: var(--header-h);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html.is-ready {
+      scroll-behavior: smooth;
+    }
+  }
+  body {
+    margin: 0;
+    background-color: var(--sand-100);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: var(--fs-body);
+    line-height: 1.6;
+    font-kerning: normal;
+    font-variant-numeric: proportional-nums;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    overflow-x: clip;
+  }
+  h1,
+  h2,
+  h3,
+  p,
+  ul,
+  ol,
+  dl,
+  dd,
+  figure,
+  table {
+    margin: 0;
+    padding: 0;
+  }
+  ul,
+  ol {
+    list-style: none;
+  }
+  img,
+  svg {
+    display: block;
+  }
+  address {
+    font-style: normal;
+  }
+  a {
+    color: inherit;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.22em;
+  }
+  :focus-visible {
+    outline: 3px solid var(--petrol-700);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+  ::selection {
+    background: var(--petrol-200);
+    color: var(--navy-900);
+  }
+  .defs {
+    position: absolute;
+  }
+  .sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .skip {
+    position: fixed;
+    left: 1rem;
+    top: 1rem;
+    z-index: 100;
+    padding: 0.75rem 1.25rem;
+    border-radius: var(--r-pill);
+    background: var(--navy-900);
+    color: var(--sand-50);
+    font-weight: 600;
+    text-decoration: none;
+    transform: translateY(-200%);
+  }
+  .skip:focus {
+    transform: none;
+  }
+  .wrap {
+    width: min(100% - 2 * var(--gutter), var(--maxw));
+    margin-inline: auto;
+  }
+  .icon {
+    width: 1.25rem;
+    height: 1.25rem;
+    flex: none;
+  }
+
+  /* Ginkgo-Linienzeichnung */
+  .gk-outline,
+  .gk-veins,
+  .gk-stem {
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .gk-outline {
+    stroke-width: 1.2px;
+  }
+  .gk-veins {
+    stroke-width: 0.7px;
+    opacity: 0.75;
+  }
+  .gk-stem {
+    stroke-width: 2px;
+  }
+
+  /* =====================================================================
+     Typografie
+     ===================================================================== */
+  .hero__title,
+  .h2,
+  .toc__title,
+  .note__title,
+  .hours__title,
+  .menu__title,
+  .termin__title,
+  .brand__name,
+  .notfall__num,
+  .service__mail,
+  .foot__claim,
+  .acc summary,
+  .steps h3 {
+    font-family: var(--font-serif);
+    font-variation-settings: 'SOFT' 100, 'WONK' 0;
+    font-optical-sizing: auto;
+    font-weight: 380;
+    letter-spacing: -0.012em;
+    text-wrap: balance;
+  }
+  em {
+    font-style: italic;
+  }
+  .h2 em,
+  .hero__title em,
+  .foot__claim em {
+    font-weight: 340;
+  }
+  .h2 {
+    font-size: var(--fs-h2);
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+  }
+  .lede {
+    font-size: var(--fs-lede);
+    line-height: 1.55;
+    color: var(--ink-soft);
+    max-width: 34em;
+    text-wrap: pretty;
+  }
+  .label,
+  .kicker,
+  .sec-no__l,
+  .note__tag,
+  .foot__h,
+  .facts dt,
+  .call__label,
+  .hours__table thead th {
+    font-size: var(--fs-label);
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+  .ph {
+    color: var(--ink-soft);
+    font-style: normal;
+  }
+  .br-s,
+  .d-s {
+    display: none;
+  }
+  abbr {
+    text-decoration: none;
+  }
+
+  /* Abschnittskopf: Nummer + Titel */
+  .sec-head {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: var(--gap);
+    row-gap: 1.5rem;
+    align-items: start;
+    margin-bottom: clamp(2.5rem, 5vw, 4.5rem);
+  }
+  .sec-no {
+    grid-column: 1 / span 3;
+    display: flex;
+    align-items: baseline;
+    gap: 0.9rem;
+    padding-top: 0.9rem;
+  }
+  .sec-no__n {
+    font-family: var(--font-serif);
+    font-variation-settings: 'SOFT' 100, 'WONK' 0;
+    font-style: italic;
+    font-size: 1.375rem;
+    font-weight: 400;
+    color: var(--petrol-700);
+    line-height: 1;
+  }
+  .sec-no__n::after {
+    content: '';
+    display: inline-block;
+    width: 2rem;
+    height: 1px;
+    margin-left: 0.9rem;
+    vertical-align: 0.32em;
+    background: var(--line);
+  }
+  .sec-head .h2 {
+    grid-column: 4 / span 9;
+    max-width: 17em;
+  }
+  .sec-intro {
+    grid-column: 4 / span 6;
+    font-size: var(--fs-lede);
+    line-height: 1.55;
+    color: var(--ink-soft);
+    max-width: 32em;
+    text-wrap: pretty;
+  }
+  .sec-head--stack {
+    display: block;
+    margin-bottom: 1.75rem;
+  }
+  .sec-head--stack .sec-no {
+    padding-top: 0;
+    margin-bottom: 1.5rem;
+  }
+
+  .section {
+    padding-block: var(--space-section);
+  }
+  .section > .wrap {
+    position: relative;
+  }
+  .section--flush {
+    padding-block: 0;
+  }
+
+  /* =====================================================================
+     Schaltflaechen und Links
+     ===================================================================== */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.7rem;
+    min-height: 3.5rem;
+    padding: 0.5rem 1.75rem;
+    border: 1.5px solid transparent;
+    border-radius: var(--r-pill);
+    font: 600 1.0625rem/1.2 var(--font-sans);
+    letter-spacing: 0.005em;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color 0.3s var(--ease),
+      color 0.3s var(--ease),
+      border-color 0.3s var(--ease),
+      box-shadow 0.3s var(--ease);
+  }
+  .btn .icon {
+    transition: transform 0.35s var(--ease);
+  }
+  .btn--primary {
+    background: var(--navy-900);
+    color: var(--sand-50);
+    box-shadow: 0 14px 26px -18px rgb(20 38 63 / 0.7);
+  }
+  .btn--primary:hover {
+    background: var(--navy-700);
+  }
+  .btn--primary:hover .icon:last-child {
+    transform: translateX(4px);
+  }
+  .btn--ghost {
+    border-color: rgb(20 38 63 / 0.55);
+    color: var(--navy-900);
+  }
+  .btn--ghost:hover {
+    background: var(--navy-900);
+    border-color: var(--navy-900);
+    color: var(--sand-50);
+  }
+  .btn--sm {
+    min-height: 3rem;
+    padding-inline: 1.4rem;
+    font-size: 1rem;
+  }
+  .arrow-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-height: 2.75rem;
+    font-weight: 600;
+    text-decoration: none;
+    background: linear-gradient(currentColor, currentColor) 0 calc(100% - 0.35rem) / 100% 1px no-repeat;
+    transition: color 0.3s var(--ease);
+  }
+  .arrow-link .icon {
+    transition: transform 0.35s var(--ease);
+  }
+  .arrow-link:hover {
+    color: var(--petrol-700);
+  }
+  .arrow-link:hover .icon {
+    transform: translateX(4px);
+  }
+
+  /* =====================================================================
+     Kopfleiste und Kopfzeile
+     ===================================================================== */
+  .folio {
+    font-size: 0.875rem;
+    color: var(--ink-soft);
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .folio__in {
+    display: flex;
+    justify-content: space-between;
+    gap: 2rem;
+    padding-block: 0.55rem;
+  }
+  .folio__right {
+    display: flex;
+    gap: 0.75rem;
+  }
+  .folio a {
+    text-decoration: none;
+  }
+  .folio a:hover {
+    color: var(--navy-900);
+    text-decoration: underline;
+  }
+
+  .masthead {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: var(--sand-100);
+    border-bottom: 1px solid transparent;
+    transition:
+      border-color 0.3s var(--ease),
+      box-shadow 0.3s var(--ease);
+  }
+  .masthead.is-stuck {
+    border-bottom-color: var(--line-soft);
+    box-shadow: 0 12px 24px -22px rgb(20 38 63 / 0.35);
+  }
+  .masthead__in {
+    display: flex;
+    align-items: center;
+    gap: 2rem;
+    height: var(--header-h);
+  }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.85rem;
+    text-decoration: none;
+    color: var(--navy-900);
+    margin-right: auto;
+  }
+  .brand__mark {
+    width: 3rem;
+    height: 3rem;
+    flex: none;
+  }
+  .brand__text {
+    display: grid;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+  .brand__kicker {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+  .brand__name {
+    font-size: 1.625rem;
+    font-weight: 420;
+    letter-spacing: -0.01em;
+    margin-top: 0.12rem;
+  }
+  .brand--inv {
+    color: var(--on-navy);
+  }
+  .brand--inv .brand__kicker {
+    color: var(--on-navy-soft);
+  }
+
+  .nav__list {
+    display: flex;
+    gap: clamp(0.25rem, 1vw, 0.75rem);
+  }
+  .nav__list a {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0 0.7rem;
+    font-size: 1.0625rem;
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .nav__list a::after {
+    content: '';
+    position: absolute;
+    left: 0.7rem;
+    right: 0.7rem;
+    bottom: 0.45rem;
+    height: 1px;
+    background: var(--petrol-700);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.35s var(--ease);
+  }
+  .nav__list a:hover::after,
+  .nav__list a:focus-visible::after {
+    transform: scaleX(1);
+  }
+  .nav__no,
+  .nav__extra {
+    display: none;
+  }
+  .burger {
+    display: none;
+  }
+
+  /* =====================================================================
+     Hero
+     ===================================================================== */
+  .hero {
+    padding-top: clamp(2rem, 3.4vw, 3.25rem);
+    padding-bottom: clamp(4.5rem, 6.6vw, 6rem);
+  }
+  .hero__grid {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: var(--gap);
+    align-items: start;
+  }
+  .hero__text {
+    grid-column: 1 / span 7;
+    padding-top: clamp(0.5rem, 2vw, 2rem);
+  }
+  .kicker {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    margin-bottom: 1.75rem;
+  }
+  .kicker::before {
+    content: '';
+    width: 2.5rem;
+    height: 1px;
+    background: var(--petrol-700);
+  }
+  .hero__title {
+    font-size: var(--fs-display);
+    line-height: 1.02;
+    letter-spacing: -0.024em;
+    font-weight: 360;
+    text-wrap: initial;
+  }
+  .hero__title span {
+    display: block;
+  }
+  .hero__title em {
+    color: var(--petrol-700);
+  }
+  .hero__lede {
+    margin-top: 2rem;
+    max-width: 31em;
+  }
+  .hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.9rem 1rem;
+    margin-top: 2.5rem;
+  }
+  .call {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.8rem;
+    min-height: 3.5rem;
+    padding: 0.25rem 0.75rem 0.25rem 0.5rem;
+    border-radius: var(--r-pill);
+    text-decoration: none;
+  }
+  .call__icon {
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 50%;
+    background: var(--petrol-100);
+    color: var(--petrol-700);
+    transition:
+      background-color 0.3s var(--ease),
+      color 0.3s var(--ease);
+  }
+  .call:hover .call__icon {
+    background: var(--petrol-700);
+    color: var(--sand-50);
+  }
+  .call__text {
+    display: grid;
+    line-height: 1.2;
+  }
+  .call__label {
+    font-size: 0.75rem;
+  }
+  .call__num {
+    font-size: 1.1875rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hero__figure {
+    grid-column: 8 / span 5;
+    position: relative;
+    padding-left: clamp(2.5rem, 4.6vw, 4.25rem);
+  }
+  .hero__figure::before {
+    content: '';
+    position: absolute;
+    top: -1.1rem;
+    right: -1.1rem;
+    bottom: 1.1rem;
+    left: calc(clamp(2.5rem, 4.6vw, 4.25rem) + 1.1rem);
+    border: 1px solid var(--line);
+    border-radius: 50% 50% var(--r-lg) var(--r-lg) / calc(50% * 0.792) calc(50% * 0.792) var(--r-lg) var(--r-lg);
+  }
+
+  /* Foto-Platzhalter in Bogenform */
+  .arch {
+    --ar: 0.792;
+    position: relative;
+    aspect-ratio: var(--ar);
+    overflow: hidden;
+    border-radius: 50% 50% var(--r-lg) var(--r-lg) / calc(50% * var(--ar)) calc(50% * var(--ar)) var(--r-lg) var(--r-lg);
+    background:
+      radial-gradient(110% 70% at 28% 18%, rgb(251 248 242 / 0.85), transparent 62%),
+      linear-gradient(180deg, var(--sand-200), var(--sand-300));
+    isolation: isolate;
+  }
+  .arch__leaf {
+    position: absolute;
+    left: -18%;
+    bottom: -4%;
+    width: 150%;
+    color: var(--navy-900);
+    opacity: 0.36;
+    transform: rotate(-13deg);
+    transform-origin: 50% 80%;
+  }
+  .ph-tag {
+    position: absolute;
+    left: 50%;
+    top: 16%;
+    transform: translateX(-50%);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.4rem 0.9rem 0.4rem 0.75rem;
+    border-radius: var(--r-pill);
+    background: rgb(251 248 242 / 0.94);
+    border: 1px solid var(--line-soft);
+    font-size: var(--fs-label);
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    white-space: nowrap;
+  }
+  .ph-tag::before {
+    content: '';
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    border: 1.5px solid var(--petrol-700);
+  }
+
+  /* Sprechzeiten-Karte */
+  .hours {
+    position: absolute;
+    left: 0;
+    bottom: -2.5rem;
+    width: min(21.5rem, 88%);
+    padding: 1.3rem 1.5rem 0.9rem;
+    border-radius: var(--r-md);
+    background: var(--sand-50);
+    border: 1px solid var(--line-soft);
+    box-shadow: var(--shadow-soft);
+  }
+  .hours__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.6rem;
+  }
+  .hours__title {
+    font-size: 1.5rem;
+    line-height: 1.2;
+  }
+  .hours__flag {
+    font-size: 0.8125rem;
+    color: var(--ink-soft);
+  }
+  .hours__table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 1rem;
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  .hours__table th,
+  .hours__table td {
+    padding: 0.42rem 0;
+    text-align: left;
+    border-top: 1px solid var(--line-soft);
+    white-space: nowrap;
+  }
+  .hours__table thead th {
+    padding: 0.2rem 0 0.5rem;
+    border-top: 0;
+    font-size: 0.75rem;
+    letter-spacing: 0.1em;
+  }
+  .hours__table tbody th {
+    font-weight: 600;
+    width: 38%;
+  }
+  .hours__table td {
+    width: 31%;
+  }
+  .hours__table .closed {
+    color: var(--ink-soft);
+    padding-left: 0.3em;
+  }
+  /* =====================================================================
+     Notfallhinweis
+     ===================================================================== */
+  .notfall__box {
+    display: grid;
+    grid-template-columns: minmax(9rem, 0.9fr) minmax(0, 2fr) minmax(0, 2.2fr);
+    align-items: stretch;
+    border-radius: var(--r-lg);
+    background: var(--navy-900);
+    color: var(--on-navy);
+    overflow: hidden;
+  }
+  .notfall__label {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 1.75rem 2rem;
+    font: 600 var(--fs-label) / 1.3 var(--font-sans);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--on-navy);
+  }
+  .notfall__dot {
+    width: 0.625rem;
+    height: 0.625rem;
+    border-radius: 50%;
+    background: var(--petrol-400);
+    box-shadow: 0 0 0 5px rgb(63 167 163 / 0.22);
+  }
+  .notfall__item {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    padding: 1.5rem 2rem;
+    border-left: 1px solid var(--line-on-navy);
+    text-decoration: none;
+    transition: background-color 0.3s var(--ease);
+  }
+  .notfall__item:hover {
+    background: var(--navy-800);
+  }
+  .notfall__item:focus-visible {
+    outline-color: var(--petrol-400);
+    outline-offset: -4px;
+  }
+  .notfall__num {
+    flex: none;
+    font-size: clamp(2.25rem, 1.6rem + 1.6vw, 3rem);
+    line-height: 1;
+    font-weight: 400;
+    font-variant-numeric: lining-nums;
+    letter-spacing: -0.01em;
+  }
+  .notfall__text {
+    font-size: 1.0625rem;
+    line-height: 1.45;
+    color: var(--on-navy-soft);
+    max-width: 26em;
+  }
+  .notfall__desc {
+    display: block;
+  }
+  .notfall__text strong {
+    display: block;
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: var(--on-navy);
+    margin-bottom: 0.15rem;
+  }
+
+  /* =====================================================================
+     01 Leistungen – Inhaltsverzeichnis
+     ===================================================================== */
+  .toc {
+    border-top: 1px solid var(--navy-900);
+  }
+  .toc__row {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: var(--gap);
+    align-items: start;
+    padding-block: 2.1rem;
+    border-bottom: 1px solid var(--line);
+    transition: background-color 0.4s var(--ease);
+  }
+  .toc__row::before {
+    content: '';
+    position: absolute;
+    inset: 0 calc(var(--gutter) * -0.5);
+    border-radius: var(--r-md);
+    background: var(--sand-50);
+    opacity: 0;
+    transition: opacity 0.4s var(--ease);
+    z-index: -1;
+  }
+  .toc__row:hover::before,
+  .toc__row:focus-within::before {
+    opacity: 1;
+  }
+  .toc__no {
+    grid-column: 1 / span 1;
+    font-family: var(--font-serif);
+    font-variation-settings: 'SOFT' 100, 'WONK' 0;
+    font-style: italic;
+    font-size: 1.375rem;
+    line-height: 1.9;
+    color: var(--petrol-700);
+  }
+  .toc__head {
+    grid-column: 2 / span 5;
+    padding-right: 1rem;
+  }
+  .toc__title {
+    font-size: var(--fs-h3);
+    line-height: 1.14;
+    letter-spacing: -0.015em;
+    hyphens: manual;
+  }
+  .toc__title a {
+    text-decoration: none;
+  }
+  .toc__title a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .toc__sub {
+    margin-top: 0.45rem;
+    font-family: var(--font-serif);
+    font-variation-settings: 'SOFT' 100, 'WONK' 0;
+    font-style: italic;
+    font-size: 1.125rem;
+    color: var(--ink-soft);
+  }
+  .toc__items {
+    grid-column: 7 / span 5;
+    display: grid;
+    gap: 0.3rem;
+    padding-top: 0.3rem;
+  }
+  .toc__items li {
+    position: relative;
+    padding-left: 1.6rem;
+    line-height: 1.5;
+  }
+  .toc__items li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.78em;
+    width: 0.8rem;
+    height: 1px;
+    background: var(--navy-900);
+    opacity: 0.45;
+  }
+  .toc__items li.is-ph {
+    color: var(--ink-soft);
+  }
+  .toc__arrow {
+    grid-column: 12 / span 1;
+    justify-self: end;
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    transition:
+      background-color 0.35s var(--ease),
+      color 0.35s var(--ease),
+      border-color 0.35s var(--ease),
+      transform 0.35s var(--ease);
+  }
+  .toc__row:hover .toc__arrow,
+  .toc__row:focus-within .toc__arrow {
+    background: var(--navy-900);
+    border-color: var(--navy-900);
+    color: var(--sand-50);
+    transform: translateX(4px);
+  }
+  .sec-more {
+    margin-top: 2.25rem;
+    padding-left: calc((100% + var(--gap)) / 12);
+  }
+
+  /* =====================================================================
+     02 Haltung – Bildtafel
+     ===================================================================== */
+  .section--plate {
+    background: var(--sand-200);
+  }
+  .plate {
+    --leaf-w: clamp(20rem, 37vw, 33rem);
+    position: relative;
+    min-height: calc(var(--leaf-w) * var(--yc) + 13rem);
+    margin-top: clamp(1rem, 3vw, 2.5rem);
+    overflow-x: clip;
+  }
+  .plate__leaf {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    width: var(--leaf-w);
+    margin-left: calc(var(--leaf-w) / -2);
+    overflow: visible;
+  }
+  .plate__a {
+    fill: var(--navy-900);
+  }
+  .plate__b {
+    fill: var(--petrol-600);
+  }
+  .plate__a {
+    stroke: var(--navy-900);
+  }
+  .plate__b {
+    stroke: var(--petrol-600);
+  }
+  .plate__a,
+  .plate__b {
+    stroke-width: 0.6;
+    stroke-linejoin: round;
+  }
+  /* Das Blatt oeffnet sich beim Einblenden wie ein Faecher */
+  .plate__half {
+    transform-origin: 0 0;
+    transition: transform 1.7s var(--ease) 0.15s;
+  }
+  .js .plate:not(.is-in) .plate__half--a {
+    transform: rotate(10deg);
+  }
+  .js .plate:not(.is-in) .plate__half--b {
+    transform: rotate(-10deg);
+  }
+  .js .plate .lead,
+  .js .plate .lead-end,
+  .js .plate .note {
+    transition: opacity 0.9s var(--ease) 0.75s;
+  }
+  .js .plate:not(.is-in) .lead,
+  .js .plate:not(.is-in) .lead-end,
+  .js .plate:not(.is-in) .note {
+    opacity: 0;
+  }
+  .plate__veins {
+    fill: none;
+    stroke: var(--sand-100);
+    stroke-width: 0.75px;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+    opacity: 0.55;
+  }
+  .plate__stem {
+    fill: none;
+    stroke: var(--navy-900);
+    stroke-width: 5;
+    stroke-linecap: round;
+  }
+  .lead line {
+    stroke: var(--navy-900);
+    stroke-width: 1px;
+    vector-effect: non-scaling-stroke;
+    opacity: 0.5;
+  }
+  .lead--in line {
+    stroke: var(--sand-100);
+    opacity: 0.9;
+  }
+  .lead--in circle {
+    fill: var(--sand-100);
+  }
+  .lead-end {
+    fill: var(--sand-200);
+    stroke: var(--navy-900);
+    stroke-width: 1.5;
+  }
+  .note {
+    position: absolute;
+    width: min(19rem, calc(50% - var(--leaf-w) / 2 + 0.5rem));
+    padding-top: 1.1rem;
+  }
+  .note--a {
+    left: 0;
+    top: calc(var(--leaf-w) * var(--ya));
+  }
+  .note--b {
+    right: 0;
+    top: calc(var(--leaf-w) * var(--yb));
+  }
+  .note--c {
+    left: 0;
+    top: calc(var(--leaf-w) * var(--yc));
+  }
+  .note__tag {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-bottom: 0.5rem;
+  }
+  .note__tag i {
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 50%;
+  }
+  .note__title {
+    font-size: clamp(1.625rem, 1.3rem + 0.9vw, 2.125rem);
+    line-height: 1.12;
+    margin-bottom: 0.7rem;
+  }
+  .note p:last-child {
+    font-size: 1.0625rem;
+    line-height: 1.55;
+    color: var(--ink-soft);
+  }
+  .plate__caption {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: min(19rem, calc(50% - var(--leaf-w) / 2 + 0.5rem));
+    font-family: var(--font-serif);
+    font-variation-settings: 'SOFT' 100, 'WONK' 0;
+    font-style: italic;
+    font-size: 1.0625rem;
+    line-height: 1.45;
+    color: var(--ink-soft);
+  }
+  .plate__caption span {
+    font-style: normal;
+    font-family: var(--font-sans);
+    font-size: var(--fs-label);
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    margin-right: 0.4rem;
+  }
+
+  /* =====================================================================
+     03 Team
+     ===================================================================== */
+  .team {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: var(--gap);
+    align-items: start;
+  }
+  .team__text {
+    grid-column: 1 / span 5;
+    display: grid;
+    gap: 1.75rem;
+    justify-items: start;
+  }
+  .team__text .sec-head {
+    margin-bottom: 0;
+  }
+  .team__group {
+    width: 100%;
+    margin-top: 1rem;
+  }
+  .ph-wide {
+    position: relative;
+    aspect-ratio: 16 / 9.5;
+    overflow: hidden;
+    border-radius: var(--r-lg);
+    background:
+      radial-gradient(90% 90% at 80% 10%, rgb(251 248 242 / 0.8), transparent 60%),
+      linear-gradient(200deg, var(--sand-200), var(--sand-300));
+  }
+  .ph-wide__leaf {
+    position: absolute;
+    right: -12%;
+    top: 8%;
+    width: 78%;
+    color: var(--navy-900);
+    opacity: 0.32;
+    transform: rotate(24deg);
+  }
+  .ph-wide .ph-tag {
+    left: 1.25rem;
+    top: auto;
+    bottom: 1.25rem;
+    transform: none;
+  }
+  figcaption {
+    margin-top: 1rem;
+    font-size: 1rem;
+    line-height: 1.5;
+    color: var(--ink-soft);
+  }
+  figcaption strong {
+    display: block;
+    font-family: var(--font-serif);
+    font-variation-settings: 'SOFT' 100, 'WONK' 0;
+    font-size: 1.5rem;
+    font-weight: 400;
+    line-height: 1.25;
+    color: var(--navy-900);
+    margin-bottom: 0.2rem;
+  }
+  .team__docs {
+    grid-column: 7 / span 6;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: var(--gap);
+    align-items: start;
+  }
+  .doc--offset {
+    margin-top: clamp(3rem, 8vw, 7rem);
+  }
+  .arch--portrait {
+    --ar: 0.77;
+  }
+  .arch__leaf--p1 {
+    left: -34%;
+    bottom: -10%;
+    width: 150%;
+    transform: rotate(9deg);
+    opacity: 0.3;
+  }
+  .arch__leaf--p2 {
+    left: -8%;
+    bottom: -6%;
+    width: 142%;
+    transform: rotate(-22deg);
+    opacity: 0.3;
+  }
+  .arch--portrait .ph-tag {
+    top: 20%;
+  }
+
+  /* =====================================================================
+     04 Service
+     ===================================================================== */
+  .service {
+    display: grid;
+    row-gap: clamp(2.25rem, 4.4vw, 3.5rem);
+    padding: clamp(2rem, 5vw, 4.5rem);
+    border-radius: var(--r-xl);
+    background: var(--petrol-50);
+  }
+  .service__head {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: var(--gap);
+    row-gap: 1.5rem;
+    align-items: end;
+  }
+  .service__head > div {
+    grid-column: 1 / span 7;
+  }
+  .service__head .sec-no {
+    padding-top: 0;
+    margin-bottom: 1.5rem;
+  }
+  .service__head .lede {
+    grid-column: 8 / span 5;
+    padding-bottom: 0.4rem;
+  }
+  .service__card {
+    padding: clamp(1.5rem, 3.2vw, 2.75rem);
+    border-radius: var(--r-lg);
+    background: var(--sand-50);
+    box-shadow: var(--shadow-soft);
+  }
+  /* Die E-Mail-Adresse als Schlagzeile */
+  .service__mail {
+    display: block;
+    margin-top: 0.7rem;
+    padding-bottom: 0.9rem;
+    font-size: clamp(1.625rem, 0.42rem + 3.5vw, 3.375rem);
+    line-height: 1.12;
+    letter-spacing: -0.022em;
+    font-weight: 360;
+    color: var(--navy-900);
+    text-decoration: none;
+    text-wrap: initial;
+    background: linear-gradient(var(--petrol-700), var(--petrol-700)) 0 100% / 100% 1px no-repeat;
+    transition: color 0.3s var(--ease);
+  }
+  .service__mail:hover {
+    color: var(--petrol-700);
+  }
+  .service__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.8rem 1rem;
+    margin-top: 1.75rem;
+  }
+  .service__hint {
+    margin-left: 0.5rem;
+    font-size: 0.9375rem;
+  }
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: var(--gap);
+    border-top: 1px solid rgb(20 38 63 / 0.28);
+  }
+  .steps li {
+    padding-top: 1.5rem;
+    padding-right: 1.5rem;
+  }
+  .steps__n {
+    display: block;
+    font-family: var(--font-serif);
+    font-variation-settings: 'SOFT' 100, 'WONK' 0;
+    font-style: italic;
+    font-size: 1.375rem;
+    color: var(--petrol-700);
+    margin-bottom: 0.6rem;
+  }
+  .steps h3 {
+    font-size: 1.5rem;
+    line-height: 1.2;
+    margin-bottom: 0.5rem;
+  }
+  .steps p {
+    font-size: 1.0625rem;
+    color: var(--ink-soft);
+    max-width: 24em;
+  }
+  .service__legal {
+    margin-top: -0.75rem;
+    font-size: 0.9375rem;
+    color: var(--ink-soft);
+    max-width: 44em;
+  }
+
+  /* =====================================================================
+     05 Selbstzahler – Preisliste
+     ===================================================================== */
+  .preise {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: var(--gap);
+    align-items: center;
+  }
+  .preise__text {
+    grid-column: 1 / span 5;
+    display: grid;
+    gap: 1.75rem;
+    justify-items: start;
+  }
+  .preise__text .sec-head {
+    margin-bottom: 0;
+  }
+  .menu {
+    grid-column: 7 / span 6;
+    padding: clamp(1.5rem, 3.2vw, 2.75rem);
+    border-radius: var(--r-lg);
+    background: var(--sand-50);
+    border: 1px solid var(--line-soft);
+    box-shadow: var(--shadow-soft);
+  }
+  .menu__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--navy-900);
+  }
+  .menu__title {
+    font-size: 1.75rem;
+    line-height: 1.2;
+  }
+  .menu__flag {
+    font-family: var(--font-serif);
+    font-variation-settings: 'SOFT' 100, 'WONK' 0;
+    font-style: italic;
+    font-size: 1.125rem;
+    color: var(--petrol-700);
+  }
+  .menu__list li {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+    padding-block: 1rem;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .menu__name {
+    font-weight: 500;
+    hyphens: manual;
+  }
+  .menu__dots {
+    flex: 1;
+    min-width: 1.5rem;
+    height: 0;
+    border-bottom: 1.5px dotted rgb(20 38 63 / 0.4);
+    transform: translateY(-0.28em);
+  }
+  .menu__price {
+    font-size: 1rem;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .menu__foot {
+    margin-top: 1.25rem;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--ink-soft);
+  }
+
+  /* =====================================================================
+     06 FAQ – Akkordeon
+     ===================================================================== */
+  .faq {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: var(--gap);
+    align-items: start;
+  }
+  .faq__text {
+    grid-column: 1 / span 4;
+    display: grid;
+    gap: 1.5rem;
+    justify-items: start;
+    position: sticky;
+    top: calc(var(--header-h) + 2rem);
+  }
+  .faq__text .sec-head {
+    margin-bottom: 0;
+  }
+  .acc {
+    grid-column: 6 / span 7;
+    border-top: 1px solid var(--navy-900);
+    interpolate-size: allow-keywords;
+  }
+  .acc details {
+    border-bottom: 1px solid var(--line);
+  }
+  .acc summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+    min-height: 5rem;
+    padding-block: 1.25rem;
+    font-size: clamp(1.3125rem, 1.15rem + 0.55vw, 1.625rem);
+    line-height: 1.25;
+    font-weight: 400;
+    cursor: pointer;
+    list-style: none;
+    transition: color 0.3s var(--ease);
+  }
+  .acc summary::-webkit-details-marker {
+    display: none;
+  }
+  .acc summary:hover {
+    color: var(--petrol-700);
+  }
+  .acc__icon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    color: var(--navy-900);
+    transition:
+      transform 0.4s var(--ease),
+      background-color 0.3s var(--ease),
+      color 0.3s var(--ease),
+      border-color 0.3s var(--ease);
+  }
+  .acc details[open] .acc__icon {
+    transform: rotate(45deg);
+    background: var(--navy-900);
+    border-color: var(--navy-900);
+    color: var(--sand-50);
+  }
+  .acc details::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition:
+      block-size 0.45s var(--ease),
+      content-visibility 0.45s allow-discrete;
+  }
+  .acc details[open]::details-content {
+    block-size: auto;
+  }
+  .acc__body {
+    padding: 0 4.25rem 1.9rem 0;
+    max-width: 38em;
+    color: var(--ink-soft);
+  }
+  .acc__body a {
+    color: var(--navy-900);
+    font-weight: 600;
+    text-decoration-color: var(--petrol-700);
+  }
+  .acc__body a:hover {
+    color: var(--petrol-700);
+  }
+
+  /* =====================================================================
+     07 Kontakt
+     ===================================================================== */
+  .section--sand {
+    background: var(--sand-200);
+  }
+  .kontakt {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: var(--gap);
+    align-items: start;
+  }
+  .kontakt__text {
+    grid-column: 1 / span 6;
+  }
+  .facts {
+    border-top: 1px solid var(--navy-900);
+    margin-top: 2.5rem;
+  }
+  .facts > div {
+    display: grid;
+    grid-template-columns: minmax(8rem, 0.42fr) 1fr;
+    column-gap: 1.5rem;
+    align-items: baseline;
+    padding-block: 1rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .facts dd {
+    font-size: 1.1875rem;
+    line-height: 1.45;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .facts dd a {
+    text-decoration-color: rgb(20 38 63 / 0.35);
+    transition: color 0.3s var(--ease);
+  }
+  .facts dd a:hover {
+    color: var(--petrol-700);
+    text-decoration-color: currentColor;
+  }
+  .facts dd .ph {
+    font-size: 1.0625rem;
+  }
+  .termin {
+    margin-top: 2.75rem;
+    scroll-margin-top: calc(var(--header-h) + 2rem);
+  }
+  .termin__title {
+    font-size: 1.75rem;
+    line-height: 1.2;
+    margin-bottom: 1.1rem;
+  }
+  .termin__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.8rem;
+  }
+  .termin__hint {
+    margin-top: 0.9rem;
+    font-size: 0.9375rem;
+  }
+  .map {
+    grid-column: 8 / span 5;
+    margin-top: 0.5rem;
+  }
+  .map__canvas {
+    --ar: 0.87;
+    position: relative;
+    aspect-ratio: var(--ar);
+    overflow: hidden;
+    border-radius: 50% 50% var(--r-lg) var(--r-lg) / calc(50% * var(--ar)) calc(50% * var(--ar)) var(--r-lg) var(--r-lg);
+    isolation: isolate;
+  }
+  .map__canvas > svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .map__pin {
+    position: absolute;
+    left: 51.5%;
+    top: 58.6%;
+    transform: translate(-50%, -50%);
+    display: grid;
+    justify-items: center;
+    gap: 0.6rem;
+  }
+  .map__pin > svg {
+    width: 3.5rem;
+    height: 3.5rem;
+    border-radius: 50%;
+    box-shadow:
+      0 0 0 6px rgb(251 248 242 / 0.7),
+      0 14px 24px -10px rgb(20 38 63 / 0.55);
+  }
+  .map__chip {
+    display: grid;
+    padding: 0.55rem 1rem;
+    border-radius: var(--r-sm);
+    background: var(--sand-50);
+    border: 1px solid var(--line-soft);
+    box-shadow: var(--shadow-soft);
+    font-size: 0.9375rem;
+    line-height: 1.35;
+    text-align: center;
+    white-space: nowrap;
+    color: var(--ink-soft);
+  }
+  .map__chip strong {
+    color: var(--navy-900);
+    font-weight: 600;
+  }
+  .map .ph-tag {
+    top: 15%;
+  }
+  .map figcaption {
+    font-size: 0.9375rem;
+    max-width: 30em;
+  }
+
+  /* =====================================================================
+     Fusszeile
+     ===================================================================== */
+  .foot {
+    background: var(--navy-900);
+    color: var(--on-navy);
+    padding-top: clamp(3.5rem, 6vw, 5.5rem);
+    padding-bottom: 2rem;
+  }
+  .foot a {
+    text-decoration: none;
+    transition: color 0.3s var(--ease);
+  }
+  .foot a:hover {
+    color: var(--petrol-200);
+    text-decoration: underline;
+  }
+  .foot :focus-visible {
+    outline-color: var(--petrol-400);
+  }
+  .foot__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1.5rem 3rem;
+    padding-bottom: clamp(2.5rem, 4vw, 3.5rem);
+    border-bottom: 1px solid var(--line-on-navy);
+  }
+  .foot__top .brand {
+    margin-right: 0;
+  }
+  .foot__claim {
+    font-size: clamp(1.5rem, 1.1rem + 1.4vw, 2.25rem);
+    line-height: 1.2;
+    font-weight: 340;
+    max-width: 22em;
+    text-align: right;
+  }
+  .foot__claim em {
+    color: var(--petrol-200);
+  }
+  .foot__grid {
+    display: grid;
+    grid-template-columns: 1.1fr 1.3fr 1.1fr 0.8fr;
+    gap: 2.5rem var(--gap);
+    padding-block: clamp(2.5rem, 4vw, 3.5rem);
+    font-size: 1.0625rem;
+    line-height: 1.7;
+  }
+  .foot__h {
+    color: var(--on-navy-soft);
+    margin-bottom: 1rem;
+  }
+  nav .foot__h {
+    margin-bottom: 0.45rem;
+  }
+  .foot__k {
+    display: inline-block;
+    min-width: 2.2rem;
+    color: var(--on-navy-soft);
+  }
+  .foot__grid address,
+  .foot__grid p {
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .foot__soft {
+    margin-top: 0.6rem;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--on-navy-soft);
+    max-width: 22em;
+  }
+  .foot__hours {
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  .foot__hours th {
+    padding: 0 1.25rem 0 0;
+    text-align: left;
+    font-weight: 600;
+  }
+  .foot__hours td {
+    padding: 0 1rem 0 0;
+    color: var(--on-navy-soft);
+    white-space: nowrap;
+  }
+  .foot__hours abbr {
+    text-decoration: none;
+  }
+  .foot__links {
+    display: grid;
+  }
+  .foot__links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
+  .foot__base {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem 2rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--line-on-navy);
+    font-size: 0.9375rem;
+    color: var(--on-navy-soft);
+  }
+  .foot__base a {
+    color: var(--on-navy);
+    font-weight: 600;
+  }
+
+  /* Mobile Aktionsleiste */
+  .dock {
+    display: none;
+  }
+
+  /* =====================================================================
+     Bewegung
+     ===================================================================== */
+  .js [data-reveal] {
+    opacity: 0;
+    transform: translateY(1.1rem);
+    transition:
+      opacity 0.9s var(--ease) var(--d, 0s),
+      transform 1s var(--ease) var(--d, 0s);
+  }
+  .js [data-reveal].is-in {
+    opacity: 1;
+    transform: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+    .js [data-reveal] {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  /* =====================================================================
+     Anpassungen: schmale Desktops / Tablets (Navigation klappt ein)
+     ===================================================================== */
+  @media (max-width: 1240px) {
+    :root {
+      --header-h: 4.5rem;
+    }
+    .folio {
+      display: none;
+    }
+    .masthead__cta {
+      display: none;
+    }
+    .burger {
+      display: grid;
+      place-items: center;
+      width: 3rem;
+      height: 3rem;
+      margin-right: -0.5rem;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      color: var(--navy-900);
+      cursor: pointer;
+    }
+    .burger__lines {
+      display: grid;
+      gap: 7px;
+      width: 1.6rem;
+    }
+    .burger__lines i {
+      display: block;
+      height: 1.5px;
+      background: currentColor;
+      border-radius: 2px;
+      transition: transform 0.35s var(--ease);
+    }
+    .nav-open .burger__lines i:first-child {
+      transform: translateY(4.25px) rotate(45deg);
+    }
+    .nav-open .burger__lines i:last-child {
+      transform: translateY(-4.25px) rotate(-45deg);
+    }
+    .nav {
+      position: fixed;
+      inset: var(--header-h) 0 0 0;
+      z-index: 40;
+      display: none;
+      flex-direction: column;
+      gap: 2rem;
+      padding: 1rem var(--gutter) 2.5rem;
+      background: var(--sand-100);
+      overflow-y: auto;
+    }
+    .nav-open .nav {
+      display: flex;
+    }
+    .nav-open body {
+      overflow: hidden;
+    }
+    .nav__list {
+      flex-direction: column;
+      gap: 0;
+      border-top: 1px solid var(--navy-900);
+    }
+    .nav__list a {
+      display: flex;
+      align-items: baseline;
+      gap: 1.25rem;
+      min-height: 0;
+      padding: 0.95rem 0;
+      border-bottom: 1px solid var(--line);
+      font-family: var(--font-serif);
+      font-variation-settings: 'SOFT' 100, 'WONK' 0;
+      font-size: 1.875rem;
+      font-weight: 380;
+      line-height: 1.2;
+    }
+    .nav__list a::after {
+      display: none;
+    }
+    .nav__no {
+      display: inline;
+      font-style: italic;
+      font-size: 1.0625rem;
+      color: var(--petrol-700);
+      min-width: 1.5rem;
+    }
+    .nav__extra {
+      display: grid;
+      gap: 1.25rem;
+      justify-items: start;
+      font-size: 1.0625rem;
+      line-height: 1.8;
+    }
+    .nav__extra a:not(.btn) {
+      overflow-wrap: anywhere;
+    }
+    .nav__extra .btn {
+      width: 100%;
+    }
+  }
+
+  @media (max-width: 1100px) {
+    /* Bildtafel: Blatt oben, Notizen darunter */
+    .plate {
+      --leaf-w: min(24rem, 60vw);
+      min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 2rem var(--gap);
+    }
+    .plate__leaf {
+      position: static;
+      grid-column: 1 / -1;
+      margin: 0 auto 1.5rem;
+    }
+    .plate .lead,
+    .plate .lead-end {
+      display: none;
+    }
+    .note {
+      position: static;
+      width: auto;
+      padding-top: 1.4rem;
+      border-top: 1px solid var(--line);
+    }
+    .plate__caption {
+      position: static;
+      width: auto;
+      grid-column: 1 / -1;
+    }
+    .toc__head {
+      grid-column: 2 / span 4;
+    }
+    .toc__items {
+      grid-column: 6 / span 6;
+    }
+    .foot__grid {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  /* =====================================================================
+     Anpassungen: Tablet (Spalten werden gestapelt, Aktionsleiste erscheint)
+     ===================================================================== */
+  @media (max-width: 1000px) {
+    .hero__text,
+    .hero__figure,
+    .team__text,
+    .team__docs,
+    .preise__text,
+    .menu,
+    .faq__text,
+    .acc,
+    .kontakt__text,
+    .map,
+    .service__head > div,
+    .service__head .lede {
+      grid-column: 1 / -1;
+    }
+    .sec-head {
+      display: block;
+    }
+    .sec-no {
+      padding-top: 0;
+      margin-bottom: 1.25rem;
+    }
+    .sec-head .h2 + .sec-intro {
+      margin-top: 1.25rem;
+    }
+
+    .hero {
+      padding-bottom: 5rem;
+    }
+    .hero__figure {
+      margin-top: 3.5rem;
+      padding-left: 0;
+      max-width: 30rem;
+      justify-self: center;
+      width: 100%;
+    }
+    .hero__figure::before {
+      left: 1.1rem;
+      right: -0.6rem;
+      top: -0.6rem;
+      bottom: auto;
+      aspect-ratio: 0.792;
+    }
+    .hours {
+      position: relative;
+      bottom: auto;
+      width: auto;
+      margin: -4.5rem 0.6rem 0;
+      padding: 1.2rem 1.25rem 0.8rem;
+    }
+
+    .notfall__box {
+      grid-template-columns: 1fr 1fr;
+    }
+    .notfall__label {
+      grid-column: 1 / -1;
+      padding: 1.25rem 1.5rem 0.25rem;
+    }
+    .notfall__item {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      align-content: start;
+      column-gap: 1rem;
+      row-gap: 0.5rem;
+      border-left: 0;
+      padding: 1.15rem 1.5rem 1.4rem;
+    }
+    .notfall__item + .notfall__item {
+      border-left: 1px solid var(--line-on-navy);
+    }
+    .notfall__num {
+      font-size: 2.25rem;
+    }
+    .notfall__text {
+      display: contents;
+    }
+    .notfall__text strong {
+      margin: 0;
+      line-height: 1.25;
+    }
+    .notfall__desc {
+      grid-column: 1 / -1;
+      max-width: 30em;
+    }
+
+    .team {
+      row-gap: 1.75rem;
+    }
+    .team__text {
+      display: contents;
+    }
+    .team__text > * {
+      grid-column: 1 / -1;
+    }
+    .team__docs {
+      order: 2;
+      margin-top: 0.75rem;
+      max-width: 36rem;
+    }
+    .team__group {
+      order: 3;
+      margin-top: 1rem;
+      max-width: 40rem;
+    }
+    .team__text > p:last-child {
+      order: 4;
+    }
+    .doc--offset {
+      margin-top: 2.5rem;
+    }
+    .service__hint {
+      margin-left: 0;
+    }
+    .menu {
+      margin-top: 2.5rem;
+    }
+    .faq__text {
+      position: static;
+    }
+    .acc {
+      margin-top: 2.5rem;
+    }
+    .map {
+      margin-top: 3.5rem;
+      max-width: 30rem;
+    }
+    .foot__claim {
+      text-align: left;
+    }
+
+    /* Mobile Aktionsleiste */
+    .dock {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 45;
+      display: grid;
+      grid-template-columns: 1fr 1.25fr;
+      gap: 0.6rem;
+      padding: 0.6rem var(--gutter) calc(0.6rem + env(safe-area-inset-bottom));
+      background: var(--sand-50);
+      border-top: 1px solid var(--line-soft);
+      box-shadow: 0 -14px 28px -22px rgb(20 38 63 / 0.5);
+    }
+    .dock .btn {
+      min-height: 3.25rem;
+      padding-inline: 1rem;
+      box-shadow: none;
+    }
+    .foot {
+      padding-bottom: 6.5rem;
+    }
+  }
+
+  /* =====================================================================
+     Anpassungen: Mobil (alles einspaltig)
+     ===================================================================== */
+  @media (max-width: 720px) {
+    .notfall__box {
+      grid-template-columns: 1fr;
+    }
+    .notfall__item + .notfall__item {
+      border-left: 0;
+      border-top: 1px solid var(--line-on-navy);
+    }
+
+    .toc__row {
+      grid-template-columns: 2.75rem minmax(0, 1fr) 3rem;
+      column-gap: 0.5rem;
+      row-gap: 0.9rem;
+      padding-block: 1.6rem;
+    }
+    .toc__no {
+      grid-column: 1;
+      line-height: 1.75;
+    }
+    .toc__head {
+      grid-column: 2;
+      padding-right: 0;
+    }
+    .toc__arrow {
+      grid-column: 3;
+      grid-row: 1;
+      width: 2.75rem;
+      height: 2.75rem;
+    }
+    .toc__items {
+      grid-column: 2 / -1;
+      padding-top: 0;
+    }
+    .sec-more {
+      padding-left: 0;
+    }
+
+    .plate {
+      --leaf-w: min(17.5rem, 76vw);
+      grid-template-columns: 1fr;
+    }
+    .plate__leaf {
+      margin-bottom: 0.5rem;
+    }
+
+    .service {
+      padding: 2rem 1.25rem 2rem;
+      margin-inline: calc(var(--gutter) * -0.4);
+      border-radius: var(--r-lg);
+    }
+    .steps {
+      grid-template-columns: 1fr;
+      border-top: 0;
+    }
+    .steps li {
+      display: grid;
+      grid-template-columns: 2.25rem 1fr;
+      padding: 1.25rem 0;
+      border-top: 1px solid rgb(20 38 63 / 0.22);
+    }
+    .steps__n {
+      grid-row: 1 / span 2;
+      margin: 0.1rem 0 0;
+    }
+    .steps h3,
+    .steps p {
+      grid-column: 2;
+    }
+    .service__legal {
+      margin-top: -1rem;
+    }
+    .menu__dots {
+      min-width: 0.75rem;
+    }
+    .acc__body {
+      padding-right: 0;
+    }
+  }
+
+  @media (max-width: 560px) {
+    :root {
+      --fs-body: 1.0625rem;
+      --fs-display: clamp(2.25rem, 11.2vw, 3.25rem);
+    }
+    .brand__mark {
+      width: 2.75rem;
+      height: 2.75rem;
+    }
+    .brand__kicker {
+      font-size: 0.625rem;
+      letter-spacing: 0.12em;
+    }
+    .masthead__in {
+      gap: 0.75rem;
+    }
+    .brand__name {
+      font-size: 1.4375rem;
+    }
+    .hide-s {
+      display: none;
+    }
+    .br-s {
+      display: inline;
+    }
+    .kicker {
+      margin-bottom: 1.25rem;
+      letter-spacing: 0.11em;
+    }
+    .menu__dots {
+      display: none;
+    }
+    .menu__list li {
+      justify-content: space-between;
+      gap: 1rem;
+    }
+    .kicker::before {
+      width: 1.5rem;
+    }
+    .hero__lede {
+      margin-top: 1.5rem;
+    }
+    .hero__actions {
+      margin-top: 2rem;
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .call {
+      align-self: flex-start;
+    }
+    .service__actions,
+    .termin__actions {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .team__docs {
+      column-gap: 0.9rem;
+    }
+    .doc figcaption strong {
+      font-size: 1.25rem;
+    }
+    .doc figcaption {
+      font-size: 0.9375rem;
+    }
+    .arch--portrait .ph-tag {
+      font-size: 0.6875rem;
+      padding: 0.3rem 0.6rem;
+    }
+    .facts > div {
+      grid-template-columns: 1fr;
+      row-gap: 0.2rem;
+    }
+    .foot__grid {
+      grid-template-columns: 1fr;
+    }
+    .foot__base {
+      flex-direction: column;
+    }
+  }
+
+  @media (max-width: 380px) {
+    .d-l {
+      display: none;
+    }
+    .d-s {
+      display: inline;
+    }
+    .hours__table tbody th {
+      width: 22%;
+    }
+    .hours__table td {
+      width: 39%;
+    }
+    .dock {
+      grid-template-columns: 1fr 1.2fr;
+      gap: 0.5rem;
+    }
+    .dock .btn {
+      gap: 0.45rem;
+      padding-inline: 0.5rem;
+      font-size: 1rem;
+    }
+    .btn {
+      padding-inline: 1.25rem;
+    }
+    .brand__kicker {
+      letter-spacing: 0.06em;
+    }
+  }
+</style>

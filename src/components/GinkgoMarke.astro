@@ -1,0 +1,75 @@
+---
+/**
+ * GinkgoMarke – kleine zweifarbige Blattmarke aus dem Sprite (#ginkgo-marke).
+ * Hervorgehoben ist der Teil, um den es geht; die übrigen Teile stehen in ruhigem Sand.
+ *
+ *   teil  a      linke Hälfte (Dunkelblau)  – z. B. Innere Medizin
+ *         b      rechte Hälfte (Petrol)      – z. B. Naturheilverfahren
+ *         stiel  der Stiel (Dunkelblau)      – z. B. „Der ganze Mensch“
+ *         ganz   ganzes Blatt in beiden Farben (Standard)
+ *
+ * <GinkgoMarke teil="a" />
+ * <GinkgoMarke teil="b" groesse="4.5rem" />
+ * <GinkgoMarke titel="Ginkgoblatt, Zeichen der Praxis" />   mit Bildbeschreibung (sonst dekorativ)
+ *
+ * Breite über `groesse` (Standard 4rem), die Höhe folgt dem Seitenverhältnis 410 : 330.
+ * Auf dunklem Grund (.auf-dunkel) wechseln die Farben auf Sand und Türkis.
+ */
+import { markeViewBox } from '../lib/ginkgo';
+
+interface Props {
+  teil?: 'a' | 'b' | 'stiel' | 'ganz';
+  /** Breite als CSS-Länge */
+  groesse?: string;
+  /** Bildbeschreibung; ohne Titel ist die Marke rein dekorativ */
+  titel?: string;
+  class?: string;
+}
+const { teil = 'ganz', groesse = '4rem', titel, class: klasse } = Astro.props;
+---
+
+<svg
+  class:list={['ginkgo-marke', `ginkgo-marke--${teil}`, klasse]}
+  viewBox={markeViewBox}
+  style={`--ginkgo-marke-b: ${groesse}`}
+  role={titel ? 'img' : undefined}
+  aria-label={titel}
+  aria-hidden={titel ? undefined : 'true'}
+  focusable="false"
+>
+  <use href="#ginkgo-marke" x="-205" y="-214" width="410" height="330"></use>
+</svg>
+
+<style>
+  .ginkgo-marke {
+    --ruhe: color-mix(in srgb, var(--sand-400) 62%, transparent);
+    --voll-a: var(--blau-900);
+    --voll-b: var(--petrol-600);
+    --marke-a: var(--ruhe);
+    --marke-b: var(--ruhe);
+    --marke-stiel: var(--ruhe);
+    flex: none;
+    width: var(--ginkgo-marke-b, 4rem);
+    height: auto;
+    aspect-ratio: 410 / 330;
+  }
+  .ginkgo-marke--a {
+    --marke-a: var(--voll-a);
+  }
+  .ginkgo-marke--b {
+    --marke-b: var(--voll-b);
+  }
+  .ginkgo-marke--stiel {
+    --marke-stiel: var(--voll-a);
+  }
+  .ginkgo-marke--ganz {
+    --marke-a: var(--voll-a);
+    --marke-b: var(--voll-b);
+    --marke-stiel: var(--voll-a);
+  }
+  :global(.auf-dunkel) .ginkgo-marke {
+    --ruhe: rgb(246 240 230 / 0.22);
+    --voll-a: var(--sand-100);
+    --voll-b: var(--tuerkis-300);
+  }
+</style>

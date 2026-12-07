@@ -1,0 +1,90 @@
+---
+/**
+ * Musterseite für die Bausteine Karussell und Pinnwand (nur im Entwurf, noindex).
+ * Oben so, wie sie auf /praxis/ stehen sollen; darunter die Sonderfälle
+ * (ein Bild, kein Bild, wenige Bilder, eigene Höhe, Pinnwand ohne Fotos, viele Fotos).
+ */
+import Basis from '../../layouts/Basis.astro';
+import SeitenKopf from '../../components/SeitenKopf.astro';
+import Abschnitt from '../../components/Abschnitt.astro';
+import AbschnittsKopf from '../../components/AbschnittsKopf.astro';
+import Karussell from '../../components/Karussell.astro';
+import Pinnwand from '../../components/Pinnwand.astro';
+import { fotos } from '../../data/fotos';
+import { team } from '../../data/praxis';
+
+const zahlwort: Record<number, string> = { 2: 'Zwei', 3: 'Drei', 4: 'Vier', 5: 'Fünf', 6: 'Sechs' };
+const zettel = {
+  titel: `${zahlwort[team.length] ?? team.length} ${team[0]?.rolle ?? 'Mitarbeitende'}`,
+  text: 'Unsere Fotos entstehen gerade. In Kürze stellen wir uns hier persönlich vor.',
+  pruefen: team.find((m) => m.pruefen)?.pruefen,
+};
+const vieleNotizen = [
+  ...fotos.pinnwand,
+  { bild: fotos.haltung, titel: 'Zuhören, bevor wir handeln' },
+  { bild: fotos.teamPraxis, titel: 'Kurze Wege im Team' },
+];
+---
+
+<Basis titel="Karussell und Pinnwand (Entwurf)" beschreibung="Musterseite der Bausteine Karussell und Pinnwand mit allen Sonderfällen." noindex>
+  <SeitenKopf
+    brotkrumen={[{ titel: 'Entwurf', href: '/entwurf/bausteine/' }, { titel: 'Karussell und Pinnwand' }]}
+    dachzeile="Bausteine · Entwurf"
+    titel="Karussell und Pinnwand"
+    betonung="Pinnwand"
+    text="Mehr Bild, weniger Text: ein langsam laufender Bildstreifen unter dem Seitenkopf und eine Pinnwand für das Praxisteam."
+    deko={false}
+  />
+
+  <Karussell bilder={fotos.karussell} class="muster-karussell" />
+
+  <Abschnitt id="team" titelId="team-titel">
+    <AbschnittsKopf
+      dachzeile="Team"
+      titel="Wer Sie bei uns erwartet"
+      text="So könnte der Block „Unser Praxisteam“ auf /praxis/ aussehen."
+      id="team-titel"
+    />
+    <Pinnwand notizen={fotos.pinnwand} titel="Unser Praxisteam" zettel={zettel} />
+  </Abschnitt>
+
+  <Abschnitt grund="hell" titelId="sonderfaelle-titel" abstand="klein">
+    <AbschnittsKopf dachzeile="Prüfstand" titel="Sonderfälle" id="sonderfaelle-titel" />
+
+    <div class="muster stapel stapel--weit stapel--gestreckt">
+      <div class="stapel stapel--eng stapel--gestreckt">
+        <h3 class="titel-4">Karussell mit zwei Bildern und eigener Höhe</h3>
+        <p class="mini weich">Wenige Bilder werden im Streifen wiederholt, bis er lückenlos läuft.</p>
+        <Karussell bilder={[fotos.karriere, fotos.haltung]} hoehe="clamp(12rem, 30vw, 20rem)" label="Zwei Bilder" />
+      </div>
+
+      <div class="stapel stapel--eng stapel--gestreckt">
+        <h3 class="titel-4">Karussell mit einem Bild</h3>
+        <p class="mini weich">Keine Bewegung, kein Knopf – das Bild steht ruhig in der Mitte.</p>
+        <Karussell bilder={[fotos.teamPraxis]} hoehe="clamp(14rem, 34vw, 24rem)" label="Ein Bild" />
+      </div>
+
+      <div class="stapel stapel--eng stapel--gestreckt">
+        <h3 class="titel-4">Karussell ohne Bilder</h3>
+        <p class="mini weich">Ruhiger Streifen aus Platzhaltern, bis die Fotos da sind.</p>
+        <Karussell bilder={[]} hoehe="clamp(12rem, 28vw, 18rem)" label="Platzhalter" />
+      </div>
+
+      <div class="stapel stapel--eng stapel--gestreckt">
+        <h3 class="titel-4">Pinnwand mit sechs Fotos, ohne Zettel</h3>
+        <Pinnwand notizen={vieleNotizen} />
+      </div>
+
+      <div class="stapel stapel--eng stapel--gestreckt">
+        <h3 class="titel-4">Pinnwand ohne Fotos, mit Zettel</h3>
+        <Pinnwand notizen={[]} zettel={zettel} />
+      </div>
+    </div>
+  </Abschnitt>
+</Basis>
+
+<style>
+  :global(.muster-karussell) {
+    margin-top: clamp(0.5rem, 2vw, 1.5rem);
+  }
+</style>

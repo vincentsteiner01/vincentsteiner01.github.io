@@ -1,0 +1,7 @@
+# Einstellungsdateien nie direkt ausliefern
+<FilesMatch "^konfiguration.*\.php$">
+  Require all denied
+</FilesMatch>
+
+# Kein Verzeichnis-Listing
+Options -Indexes

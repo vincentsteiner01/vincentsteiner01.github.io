@@ -1,0 +1,681 @@
+---
+/**
+ * Service – Termin, Rezept, Überweisung, Befunde, Krankschreibung, E-Mail
+ * und das Anfrage-Formular (#anfrage).
+ *
+ * Texte: src/inhalte/service.ts · Praxisdaten: src/data/praxis.ts
+ * Formular: Baustein AnfrageFormular (Notfall-Hinweis, Formular, Erfolgs- und Fehlerzustände,
+ * Skript src/scripts/anfrage.ts) – derselbe Baustein steht im Dialog der ServicePille.
+ * Sendet an public/api/anfrage.php; ohne JavaScript ein normaler POST mit allen Feldern.
+ * Vorauswahl über ?anliegen=… und a[data-anliegen] wie bisher (anfrage.ts, nur auf dieser Seite).
+ * Die ServicePille erscheint auf /service/ nicht (höchstens ein Formular pro Seite).
+ *
+ * Online-Terminbuchung: Absätze, Hinweise und Schritte dazu stehen in service.termin.online
+ * und erscheinen erst, wenn praxis.terminUrl gesetzt ist. Praxis-App: nur bei praxis.patmedAktiv.
+ *
+ * Mobile Aktionsleiste: Der Formularbereich trägt data-leiste-weicht – mit Skript gleitet die
+ * Leiste weg, solange er im Bild ist (seite.ts), ohne Skript bleibt sie auf dieser Seite aus.
+ */
+import Basis from '../../layouts/Basis.astro';
+import SeitenKopf from '../../components/SeitenKopf.astro';
+import Abschnitt from '../../components/Abschnitt.astro';
+import AbschnittsKopf from '../../components/AbschnittsKopf.astro';
+import Knopf from '../../components/Knopf.astro';
+import Icon from '../../components/Icon.astro';
+import Pruefen from '../../components/Pruefen.astro';
+import Sprechzeiten from '../../components/Sprechzeiten.astro';
+import Notfallband from '../../components/Notfallband.astro';
+import AnfrageFormular from '../../components/AnfrageFormular.astro';
+import type { IconName } from '../../lib/icons';
+
+import { praxis, termin } from '../../data/praxis';
+import { seitenSchema, brotkrumenSchema } from '../../lib/schema';
+import { fest, mailTeile, titelText } from '../../lib/text';
+import { service } from '../../inhalte/service';
+import type { Abschnitt as Textabschnitt } from '../../inhalte/typen';
+
+const s = service;
+const f = s.formular;
+/* Eigenes Markup: Texte laufen durch fest() (kein Umbruch in „E-Mail“, „E-Rezept“, Telefonnummern),
+   eigene Überschriften durch titelText() – Bausteine erledigen das selbst. */
+const telefon = fest(praxis.telefon.anzeige);
+const anrufen = `Anrufen: ${praxis.telefon.anzeige}`;
+
+/* ---------- Online-Terminbuchung: Texte aus termin.online nur, wenn sie eingerichtet ist ---------- */
+const online = praxis.terminUrl ? s.termin.online : undefined;
+
+/* ---------- Die Wege: gleicher Aufbau für Termin, Rezept, Überweisung, Befunde, Krankschreibung ---------- */
+type Aktion = { art: 'termin' } | { art: 'anruf' } | { art: 'formular'; anliegen: string; label: string };
+interface Weg {
+  id: string;
+  icon: IconName;
+  titel: string;
+  text: string[];
+  schritte: string[];
+  schritteTitel: string;
+  hinweise: string[];
+  pruefen?: string;
+  aktion: Aktion;
+}
+const weg = (id: string, icon: IconName, t: Textabschnitt, aktion: Aktion): Weg => ({
+  id,
+  icon,
+  titel: t.titel,
+  text: t.text,
+  schritte: t.schritte ?? [],
+  schritteTitel: 'So läuft es ab',
+  hinweise: t.hinweise ?? [],
+  pruefen: t.pruefen,
+  aktion,
+});
+const wege: Weg[] = [
+  {
+    ...weg('termin', 'kalender', s.termin, { art: 'termin' }),
+    text: [...s.termin.text, ...(online?.text ?? [])],
+    hinweise: [...(s.termin.hinweise ?? []), ...(online?.hinweise ?? [])],
+    schritte: online?.schritte ?? [],
+    schritteTitel: 'Online buchen – Schritt für Schritt',
+  },
+  weg('rezept', 'rezept', s.rezept, { art: 'formular', anliegen: 'rezept', label: 'Rezept anfragen' }),
+  weg('ueberweisung', 'route', s.ueberweisung, { art: 'formular', anliegen: 'ueberweisung', label: 'Überweisung anfragen' }),
+  weg('befunde', 'upload', s.befunde, { art: 'formular', anliegen: 'befund', label: 'Befund senden' }),
+  weg('krankschreibung', 'schild', s.krankschreibung, { art: 'anruf' }),
+];
+const patmed = weg('app', 'kamera', s.patmed, { art: 'formular', anliegen: 'rezept', label: 'Zum Formular' });
+
+/** „Rezept anfragen: Sie nennen uns …“ → Stichwort vor dem Doppelpunkt hervorheben (Text bleibt unverändert). */
+const schritt = (text: string): [string, string] => {
+  const treffer = /^([^:.!?]{3,40}): (.+)$/s.exec(text);
+  return treffer ? [treffer[1], treffer[2]] : ['', text];
+};
+
+/* ---------- Schnellzugriff ---------- */
+const sprungmarken: { id: string; icon: IconName; titel: string; haupt?: boolean }[] = [
+  { id: 'termin', icon: 'kalender', titel: s.termin.titel },
+  { id: 'rezept', icon: 'rezept', titel: s.rezept.titel },
+  { id: 'ueberweisung', icon: 'route', titel: s.ueberweisung.titel },
+  { id: 'befunde', icon: 'upload', titel: 'Befunde senden' },
+  { id: 'anfrage', icon: 'dokument', titel: 'Zum Formular', haupt: true },
+];
+
+/* ---------- E-Mail ---------- */
+const [mailLokal, mailDomain] = mailTeile(praxis.email.rezepte);
+const mailMit = (betreff: string) => `mailto:${praxis.email.rezepte}?subject=${encodeURIComponent(betreff)}`;
+const [mailEinleitung, ...mailAbsaetze] = s.email.text;
+
+/* SEO/GEO 25.11.2026: Seitenknoten (WebPage), verknüpft mit Praxis und Website */
+const schema = [
+  seitenSchema({ pfad: '/service/', name: s.seo.title, beschreibung: s.seo.description }),
+  ...brotkrumenSchema([
+    { titel: 'Startseite', href: '/' },
+    { titel: 'Service', href: '/service/' },
+  ]),
+];
+---
+
+<Basis titel={s.seo.title} beschreibung={s.seo.description} schema={schema}>
+  <SeitenKopf brotkrumen={[{ titel: 'Service' }]} dachzeile={s.kopf.dachzeile} titel={s.kopf.titel} text={s.kopf.text} />
+
+  <!-- ============ Schnellzugriff ============ -->
+  <nav class="schnell huelle" aria-label="Auf dieser Seite">
+    <ul class="schnell__liste">
+      {
+        sprungmarken.map((m) => (
+          <li>
+            <a class:list={['schnell__ziel', m.haupt && 'schnell__ziel--haupt']} href={`#${m.id}`}>
+              <span class="schnell__icon">
+                <Icon name={m.icon} />
+              </span>
+              <span class="schnell__titel">{fest(m.titel)}</span>
+              <span class="schnell__pfeil">
+                <Icon name="pfeil-unten" />
+              </span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+    <p class="schnell__mehr">
+      <span class="schnell__mehr-wort">Außerdem auf dieser Seite:</span>
+      <a class="link" href="#krankschreibung">{fest(s.krankschreibung.titel)}</a>
+      <span aria-hidden="true">·</span>
+      <a class="link" href="#email">{fest(s.email.titel)}</a>
+    </p>
+  </nav>
+
+  <!-- ============ Termin · Rezept · Überweisung · Befunde · Krankschreibung ============ -->
+  {
+    wege.map((w, i) => (
+      <Abschnitt grund={i % 2 === 0 ? 'hell' : 'sand'} titelId={`${w.id}-titel`}>
+        <div class="weg" id={w.id}>
+          <div class="weg__kopf">
+            <span class="karte__icon">
+              <Icon name={w.icon} />
+            </span>
+            <h2 class="weg__titel" id={`${w.id}-titel`}>
+              {titelText(w.titel)}
+            </h2>
+            <div class="weg__aktion">
+              {w.aktion.art === 'formular' && (
+                <Knopf href="#anfrage" variante="sekundaer" iconEnde="pfeil-unten" data-anliegen={w.aktion.anliegen}>
+                  {w.aktion.label}
+                </Knopf>
+              )}
+              {w.aktion.art === 'anruf' && (
+                <Knopf href={praxis.telefon.href} variante="sekundaer" icon="telefon">
+                  {anrufen}
+                </Knopf>
+              )}
+              {w.aktion.art === 'termin' &&
+                (termin.extern ? (
+                  <>
+                    <Knopf href={termin.href} icon="kalender" extern>
+                      {termin.label}
+                    </Knopf>
+                    <a class="anruf" href={praxis.telefon.href}>
+                      <span class="anruf__icon">
+                        <Icon name="telefon" />
+                      </span>
+                      <span class="anruf__text">
+                        <span class="anruf__wort">Anrufen</span>
+                        <span class="anruf__nummer">{telefon}</span>
+                      </span>
+                    </a>
+                  </>
+                ) : (
+                  <Knopf href={praxis.telefon.href} icon="telefon">
+                    {anrufen}
+                  </Knopf>
+                ))}
+            </div>
+          </div>
+
+          <div class="weg__inhalt">
+            <div class="weg__text">
+              {w.text.map((absatz) => (
+                <p>{fest(absatz)}</p>
+              ))}
+            </div>
+
+            {w.id === 'termin' && (
+              <div class="karte weg__zeiten">
+                <h3 class="etikett">Sprechzeiten</h3>
+                <Sprechzeiten heute hinweise schliesszeiten />
+              </div>
+            )}
+
+            {w.schritte.length > 0 && (
+              <div class="weg__block">
+                <h3 class="etikett">{w.schritteTitel}</h3>
+                <ol class="nummern-liste weg__schritte">
+                  {w.schritte.map((text) => {
+                    const [stichwort, rest] = schritt(text);
+                    return (
+                      <li>
+                        {stichwort && <strong>{fest(stichwort)}:</strong>} {fest(rest)}
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+            )}
+
+            {w.hinweise.length > 0 && (
+              <div class="weg__block">
+                <h3 class="etikett">Gut zu wissen</h3>
+                <ul class="merkliste">
+                  {w.hinweise.map((hinweis) => (
+                    <li>{fest(hinweis)}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <Pruefen text={w.pruefen} offen />
+          </div>
+        </div>
+      </Abschnitt>
+    ))
+  }
+
+  <!-- ============ Per E-Mail ============ -->
+  <Abschnitt id="email" grund="sandtief" titelId="email-titel">
+    <header class="email__kopf">
+      <div class="weg__kopf">
+        <span class="karte__icon email__icon">
+          <Icon name="mail" />
+        </span>
+        <h2 class="weg__titel" id="email-titel">{titelText(s.email.titel)}</h2>
+      </div>
+      {mailEinleitung && <p class="vorspann">{fest(mailEinleitung)}</p>}
+    </header>
+
+    <div class="postfach" data-einblenden>
+      <p class="etikett">{fest('E-Mail-Adresse für Rezepte und Überweisungen')}</p>
+      <p class="postfach__adresse">
+        <span>{mailLokal}</span><wbr /><span>{mailDomain}</span>
+      </p>
+      <div class="postfach__aktionen">
+        <Knopf variante="sekundaer" icon="kopieren" data-kopieren={praxis.email.rezepte} data-kopiert="Adresse kopiert">
+          Adresse kopieren
+        </Knopf>
+        <Knopf href={mailMit('Folgerezept')} variante="sekundaer" icon="mail">E-Mail für ein Folgerezept</Knopf>
+        <Knopf href={mailMit('Überweisung')} variante="sekundaer" icon="mail">E-Mail für eine Überweisung</Knopf>
+        <Pruefen text={praxis.email.pruefenRezepte} />
+      </div>
+    </div>
+
+    <div class="email__mehr">
+      <div class="email__sicher">
+        <Icon name="schloss" />
+        <div class="weg__text">
+          {mailAbsaetze.map((absatz) => <p>{fest(absatz)}</p>)}
+        </div>
+      </div>
+      {
+        (s.email.hinweise ?? []).length > 0 && (
+          <div class="weg__block">
+            <h3 class="etikett">Bitte beachten</h3>
+            <ul class="merkliste">
+              {(s.email.hinweise ?? []).map((hinweis) => <li>{fest(hinweis)}</li>)}
+            </ul>
+          </div>
+        )
+      }
+    </div>
+    <Pruefen text={s.email.pruefen} offen />
+  </Abschnitt>
+
+  <!-- ============ Praxis-App (nur wenn die Praxis sie nutzt) ============ -->
+  {
+    praxis.patmedAktiv && (
+      <Abschnitt titelId="app-titel">
+        <div class="weg" id={patmed.id}>
+          <div class="weg__kopf">
+            <span class="karte__icon">
+              <Icon name={patmed.icon} />
+            </span>
+            <h2 class="weg__titel" id="app-titel">
+              {titelText(patmed.titel)}
+            </h2>
+          </div>
+          <div class="weg__inhalt">
+            <div class="weg__text">
+              {patmed.text.map((absatz) => <p>{fest(absatz)}</p>)}
+            </div>
+            {patmed.schritte.length > 0 && (
+              <div class="weg__block">
+                <h3 class="etikett">{patmed.schritteTitel}</h3>
+                <ol class="nummern-liste weg__schritte">
+                  {patmed.schritte.map((text) => {
+                    const [stichwort, rest] = schritt(text);
+                    return (
+                      <li>
+                        {stichwort && <strong>{fest(stichwort)}:</strong>} {fest(rest)}
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+            )}
+            {patmed.hinweise.length > 0 && (
+              <div class="weg__block">
+                <h3 class="etikett">Gut zu wissen</h3>
+                <ul class="merkliste">
+                  {patmed.hinweise.map((hinweis) => <li>{fest(hinweis)}</li>)}
+                </ul>
+              </div>
+            )}
+            <Pruefen text={patmed.pruefen} offen />
+          </div>
+        </div>
+      </Abschnitt>
+    )
+  }
+
+  <!-- ============ Formular ============ -->
+  <Abschnitt id="anfrage" grund="tuerkis" gefasst breite="schmal" titelId="anfrage-titel" data-leiste-weicht>
+    <AbschnittsKopf dachzeile="Formular" titel={f.titel} betonung="Anfrage" text={f.einleitung} id="anfrage-titel" class="anfrage__kopf" />
+
+    <AnfrageFormular />
+  </Abschnitt>
+
+  <!-- ============ Notfall ============
+       Standardtext des Bandes (woran man einen Notfall erkennt): Dass Formular und E-Mail nicht für
+       Notfälle gedacht sind (notfall.hinweisOnline), steht schon im Hinweis über dem Formular und
+       unter „Per E-Mail“ – hier nicht ein drittes Mal. -->
+  <Abschnitt abstand="klein" als="div" class="service__notfall">
+    <Notfallband />
+  </Abschnitt>
+</Basis>
+
+<style>
+  /* ---------- Schnellzugriff ---------- */
+  .schnell {
+    padding-bottom: clamp(2.75rem, 5.5vw, 4.5rem);
+  }
+  .schnell__liste {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.6rem;
+  }
+  .schnell__ziel {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 0.9rem;
+    min-height: 4rem;
+    padding: 0.55rem 1.1rem 0.55rem 0.6rem;
+    border-radius: var(--r-pille);
+    background: var(--sand-50);
+    box-shadow: inset 0 0 0 1px var(--linie-zart);
+    text-decoration: none;
+    transition:
+      box-shadow var(--dauer) var(--kurve),
+      background-color var(--dauer) var(--kurve);
+  }
+  .schnell__icon {
+    display: grid;
+    place-items: center;
+    width: 2.875rem;
+    height: 2.875rem;
+    border-radius: 50%;
+    background: var(--tuerkis-100);
+    color: var(--petrol-800);
+  }
+  .schnell__titel {
+    font-family: var(--schrift-serif);
+    font-size: 1.25rem;
+    font-weight: 420;
+    line-height: 1.2;
+    letter-spacing: -0.005em;
+    text-wrap: balance;
+  }
+  .schnell__pfeil {
+    display: grid;
+    color: var(--akzent);
+    transition: transform var(--dauer) var(--kurve);
+  }
+  .schnell__ziel:hover {
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--akzent) 55%, transparent),
+      var(--schatten-karte);
+  }
+  .schnell__ziel:hover .schnell__pfeil {
+    transform: translateY(3px);
+  }
+  .schnell__ziel--haupt {
+    background: var(--petrol-700);
+    color: #fff;
+    box-shadow: var(--schatten-knopf);
+  }
+  .schnell__ziel--haupt:hover {
+    background: var(--petrol-800);
+    box-shadow: var(--schatten-knopf);
+  }
+  .schnell__ziel--haupt .schnell__icon {
+    background: rgb(255 255 255 / 0.16);
+    color: #fff;
+  }
+  .schnell__ziel--haupt .schnell__pfeil {
+    color: inherit;
+  }
+  .schnell__mehr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 0.6rem;
+    margin-top: 0.9rem;
+    font-size: var(--fs-klein);
+    color: var(--text-weich);
+  }
+  .schnell__mehr a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
+  @media (max-width: 479px) {
+    .schnell__mehr-wort {
+      flex: 0 0 100%;
+      margin-bottom: -0.35rem;
+    }
+  }
+  @media (min-width: 600px) {
+    .schnell__liste {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.75rem;
+    }
+    .schnell__liste li:last-child {
+      grid-column: 1 / -1;
+    }
+  }
+  /* Breit: fünf Kacheln nebeneinander – Zeichen oben, Titel, darunter der Pfeil nach unten */
+  @media (min-width: 1000px) {
+    .schnell__liste {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: var(--spalt);
+    }
+    .schnell__liste li:last-child {
+      grid-column: auto;
+    }
+    .schnell__ziel {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto 1fr auto;
+      row-gap: 0.85rem;
+      height: 100%;
+      padding: 1.2rem 1.25rem 1.1rem;
+      border-radius: var(--r-l);
+    }
+    .schnell__icon {
+      width: 3rem;
+      height: 3rem;
+      margin-bottom: 0.4rem;
+    }
+    .schnell__titel {
+      align-self: end;
+      font-size: clamp(1.125rem, 0.4rem + 1.05vw, 1.4375rem);
+    }
+    .schnell__pfeil {
+      justify-self: start;
+    }
+  }
+
+  /* ---------- Wege: links Titel und Aktion, rechts der Inhalt ---------- */
+  .weg {
+    display: grid;
+    gap: clamp(1.75rem, 4vw, 2.5rem);
+    scroll-margin-top: 1rem;
+  }
+  .weg__kopf {
+    display: grid;
+    gap: 1rem;
+    justify-items: start;
+    align-content: start;
+  }
+  .weg__kopf :global(.karte__icon) {
+    margin-bottom: 0;
+  }
+  .weg__titel {
+    max-width: 11em;
+    font-size: clamp(1.875rem, 1.2rem + 1.9vw, 2.75rem);
+  }
+  .weg__aktion {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 0.9rem;
+    margin-top: 0.4rem;
+  }
+  .weg__aktion:empty {
+    display: none;
+  }
+  .weg__inhalt {
+    display: grid;
+    gap: clamp(1.75rem, 3vw, 2.5rem);
+    min-width: 0;
+    max-width: 41rem;
+  }
+  .weg__text {
+    display: grid;
+    gap: 0.9em;
+    text-wrap: pretty;
+  }
+  .weg__block {
+    display: grid;
+    gap: 0.9rem;
+  }
+  .weg__schritte {
+    gap: 1.1rem;
+    padding-top: 0.35rem;
+  }
+  .weg__schritte li {
+    padding-top: 0.15rem;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+  .weg__schritte strong {
+    font-weight: 650;
+  }
+  .weg__zeiten {
+    gap: 1rem;
+  }
+  .weg__inhalt > :global(.pruefen) {
+    margin-top: -0.5rem;
+  }
+  /* Hinweise als ruhige Liste mit Haarlinien */
+  .merkliste {
+    border-top: 1px solid var(--text);
+  }
+  .merkliste li {
+    position: relative;
+    padding: 0.8rem 0 0.8rem 1.9rem;
+    border-bottom: 1px solid var(--linie);
+    font-size: var(--fs-klein);
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+  .merkliste li::before {
+    content: '–';
+    position: absolute;
+    left: 0.1rem;
+    top: 0.8rem;
+    color: var(--akzent);
+    font-weight: 500;
+  }
+  @media (min-width: 960px) {
+    .weg {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      column-gap: clamp(2rem, 5vw, 5rem);
+      align-items: start;
+    }
+    .weg__kopf {
+      position: sticky;
+      top: calc(var(--kopf-h) + 2rem);
+    }
+  }
+
+  /* ---------- Per E-Mail ---------- */
+  .email__kopf {
+    display: grid;
+    gap: 1.25rem;
+    margin-bottom: clamp(2rem, 4vw, 3rem);
+  }
+  .email__kopf .weg__kopf {
+    position: static;
+  }
+  .email__kopf .vorspann {
+    max-width: 30em;
+  }
+  .email__icon {
+    background: var(--sand-50);
+  }
+  .postfach {
+    display: grid;
+    gap: 0.6rem;
+    padding: clamp(1.4rem, 3.2vw, 2.75rem);
+    border-radius: var(--r-l);
+    background: var(--sand-50);
+    box-shadow: var(--schatten-karte);
+  }
+  /* Die Adresse als Schlagzeile – Umbruch nur nach dem @, ein Klick markiert sie ganz */
+  .postfach__adresse {
+    padding-bottom: 0.85rem;
+    border-bottom: 1px solid var(--petrol-700);
+    font-family: var(--schrift-serif);
+    font-size: clamp(1.0625rem, 0.38rem + 3.75vw, 3.375rem);
+    font-weight: 360;
+    line-height: 1.12;
+    letter-spacing: -0.022em;
+    font-variant-numeric: lining-nums;
+    user-select: all;
+  }
+  .postfach__adresse span {
+    white-space: nowrap;
+  }
+  .postfach__aktionen {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 0.9rem;
+    margin-top: 1rem;
+  }
+  .email__mehr {
+    display: grid;
+    gap: clamp(1.75rem, 4vw, 2.5rem);
+    margin-top: clamp(2rem, 4vw, 3rem);
+  }
+  .email__sicher {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 0.9rem;
+    align-items: start;
+    max-width: 34rem;
+  }
+  .email__sicher > :global(.icon) {
+    margin-top: 0.3rem;
+    color: var(--petrol-700);
+  }
+  .email__mehr .weg__block {
+    max-width: 41rem;
+  }
+  .email__mehr + :global(.pruefen) {
+    margin-top: 1.5rem;
+  }
+  @media (min-width: 960px) {
+    .email__kopf,
+    .email__mehr {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      column-gap: clamp(2rem, 5vw, 5rem);
+      align-items: start;
+    }
+    .email__kopf {
+      align-items: end;
+    }
+  }
+  /* Schmal (wie auf der Startseite): Die Adresse steht ohne Karte auf der Fläche und nutzt die volle Breite */
+  @media (max-width: 560px) {
+    .postfach {
+      padding: 0;
+      border-radius: 0;
+      background: none;
+      box-shadow: none;
+    }
+    .postfach__adresse {
+      font-size: clamp(min(1.0625rem, 5.4vw), 6.3vw - 0.2rem, 1.75rem);
+    }
+    .postfach__aktionen :global(.knopf) {
+      flex: 1 1 100%;
+    }
+  }
+
+  /* ---------- Formular (Stile des Formulars im Baustein AnfrageFormular) ---------- */
+  :global(.anfrage__kopf) {
+    margin-bottom: clamp(1.5rem, 3vw, 2.25rem);
+  }
+
+  /* ---------- Notfall am Seitenende ---------- */
+  :global(.abschnitt.service__notfall) {
+    padding-top: 0;
+  }
+
+</style>

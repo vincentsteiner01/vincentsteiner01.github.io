@@ -1,0 +1,298 @@
+---
+/**
+ * Fusszeile – dunkelblauer Seitenabschluss: Wortmarke und Leitsatz, Kontakt,
+ * Rezept-Adresse, Sprechzeiten kompakt, alle Seiten (auch Karriere, Impressum,
+ * Datenschutz) und die Notfallnummern. Links sind mindestens 44 px hoch.
+ * Hinter „Datenschutz“ steht der Knopf „Datenschutz-Einstellungen“: Er öffnet das Banner
+ * der Google-Karte wieder (Baustein Einwilligung) – nur bei praxis.karten.laden = 'einwilligung'
+ * und nur mit JavaScript (ohne JavaScript lädt ohnehin nichts von Google).
+ * Steht im Layout Basis – in Seiten nicht noch einmal einbinden.
+ */
+import { praxis, navigation, sprechzeitenHinweise } from '../data/praxis';
+import { geschuetzt, mailTeile } from '../lib/text';
+import Signet from './Signet.astro';
+import Sprechzeiten from './Sprechzeiten.astro';
+import Pruefen from './Pruefen.astro';
+import Icon from './Icon.astro';
+
+const { adresse, email } = praxis;
+const info = mailTeile(email.allgemein);
+const rez = mailTeile(email.rezepte);
+const jahr = new Date().getFullYear();
+const { rettungsdienst, bereitschaft } = praxis.notfall;
+const weitere = [
+  { titel: 'Karriere', href: '/karriere/' },
+  { titel: 'Impressum', href: '/impressum/' },
+  { titel: 'Datenschutz', href: '/datenschutz/' },
+];
+const mitEinstellungen = praxis.karten.laden === 'einwilligung';
+---
+
+<footer class="fusszeile auf-dunkel" id="fusszeile">
+  <div class="huelle">
+    <div class="fusszeile__kopf">
+      <a class="fusszeile__marke" href="/" aria-label={`${praxis.name} – zur Startseite`}>
+        <Signet variante="invers" groesse="3.5rem" />
+        <span>
+          {/* {' '}: Textauszüge lesen „…Hausarztpraxis Fuhlsbüttel“ statt „…HausarztpraxisFuhlsbüttel“ */}
+          <span class="fusszeile__zeile1">{praxis.nameZeile1}</span>{' '}
+          <span class="fusszeile__zeile2">{praxis.nameZeile2}</span>
+        </span>
+      </a>
+      <p class="fusszeile__leitsatz">Innere Medizin und Naturheilkunde&nbsp;– <em>für den ganzen Menschen.</em></p>
+    </div>
+
+    <div class="fusszeile__raster">
+      <div>
+        <h2 class="etikett">Kontakt</h2>
+        <address>
+          {geschuetzt(adresse.strasse)}<br />
+          {adresse.plz}&nbsp;{adresse.ort}
+        </address>
+        <ul class="fusszeile__wege">
+          <li>
+            <span class="fusszeile__kurz">Tel.</span>
+            <a href={praxis.telefon.href}>{geschuetzt(praxis.telefon.anzeige)}</a>
+          </li>
+          <li>
+            <span class="fusszeile__kurz">Fax</span>
+            <span>{geschuetzt(praxis.fax.anzeige)}</span>
+          </li>
+          <li>
+            <a href={`mailto:${email.allgemein}`}>{info[0]}<wbr />{info[1]}</a>
+          </li>
+        </ul>
+      </div>
+
+      <div>
+        <h2 class="etikett">Rezepte und Überweisungen</h2>
+        <ul class="fusszeile__wege">
+          <li>
+            <a href="/service/#anfrage">
+              Online anfragen
+              <Icon name="pfeil" groesse="1.1rem" />
+            </a>
+          </li>
+          <li>
+            <a href={`mailto:${email.rezepte}`}>{rez[0]}<wbr />{rez[1]}</a>
+          </li>
+        </ul>
+        <p class="fusszeile__leise">Befunde und Arztberichte senden Sie uns bitte über das Formular.</p>
+        <Pruefen text={email.pruefenRezepte} />
+      </div>
+
+      <div>
+        <h2 class="etikett">Sprechzeiten</h2>
+        <Sprechzeiten variante="kompakt" />
+        <p class="fusszeile__leise">{sprechzeitenHinweise.zusatz}</p>
+        <Pruefen text={sprechzeitenHinweise.pruefen} kurz="Zeiten noch zu bestätigen" />
+      </div>
+
+      <nav id="fuss-navigation" aria-label="Alle Seiten">
+        <h2 class="etikett">Seiten</h2>
+        <ul class="fusszeile__seiten">
+          {[...navigation, ...weitere].map((n) => (
+            <li>
+              <a href={n.href}>{n.titel}</a>
+            </li>
+          ))}
+          {mitEinstellungen && (
+            <li class="fusszeile__einstellungen">
+              <button type="button" data-einwilligung-oeffnen>
+                Datenschutz-Einstellungen
+              </button>
+            </li>
+          )}
+        </ul>
+      </nav>
+    </div>
+
+    <div class="fusszeile__fuss">
+      <p>© {jahr} {praxis.name}</p>
+      <p class="fusszeile__notfall">
+        <span>Notfall <a href={rettungsdienst.href}>{rettungsdienst.nummer}</a></span>
+        <span>Ärztlicher Bereitschaftsdienst <a href={bereitschaft.href}>{geschuetzt(bereitschaft.nummer)}</a></span>
+      </p>
+    </div>
+  </div>
+</footer>
+
+<style>
+  .fusszeile {
+    padding-block: clamp(3.25rem, 6vw, 5.25rem) 1.75rem;
+    background: var(--blau-900);
+  }
+  .fusszeile a {
+    text-decoration: none;
+  }
+  .fusszeile a:hover {
+    color: var(--tuerkis-300);
+    text-decoration: underline;
+  }
+  .fusszeile__kopf {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem 3rem;
+    padding-bottom: clamp(2.25rem, 4vw, 3.25rem);
+    border-bottom: 1px solid var(--linie);
+  }
+  .fusszeile__marke {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.9rem;
+  }
+  .fusszeile__marke > span {
+    display: grid;
+    line-height: 1.1;
+  }
+  .fusszeile__marke:hover {
+    text-decoration: none !important;
+  }
+  .fusszeile__zeile1 {
+    font-size: 0.875rem;
+    font-weight: 650;
+    letter-spacing: 0.035em;
+  }
+  .fusszeile__zeile2 {
+    margin-top: 0.12rem;
+    font-family: var(--schrift-serif);
+    font-size: 1.6875rem;
+    font-weight: 400;
+    letter-spacing: -0.012em;
+  }
+  .fusszeile__leitsatz {
+    max-width: 21em;
+    font-family: var(--schrift-serif);
+    font-size: clamp(1.4375rem, 1.1rem + 1.2vw, 2.125rem);
+    font-weight: 340;
+    line-height: 1.2;
+    letter-spacing: -0.012em;
+    text-wrap: balance;
+  }
+  .fusszeile__leitsatz em {
+    font-style: italic;
+    color: var(--tuerkis-300);
+  }
+  .fusszeile__raster {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.25rem var(--spalt);
+    padding-block: clamp(2.25rem, 4vw, 3.25rem);
+    font-size: var(--fs-klein);
+    line-height: 1.6;
+  }
+  .fusszeile__raster :global(.etikett) {
+    margin-bottom: 0.9rem;
+    color: var(--tuerkis-300);
+  }
+  .fusszeile__wege {
+    margin-top: 0.35rem;
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  .fusszeile__wege li {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+  }
+  .fusszeile__wege a,
+  .fusszeile__seiten a,
+  .fusszeile__einstellungen button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 2.75rem;
+    overflow-wrap: anywhere;
+  }
+  /* „Datenschutz-Einstellungen“ ist ein Knopf (öffnet das Banner), sieht aber aus wie die Links daneben.
+     Eigene Zeile über beide Spalten: so bleibt er einzeilig und auf einer Linie mit den Links. */
+  .fusszeile__einstellungen {
+    grid-column: 1 / -1;
+  }
+  .fusszeile__einstellungen button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    /* falls es doch einmal umbricht (große Schrift): die Zeilen bleiben beieinander */
+    line-height: 1.35;
+    text-align: left;
+    transition: color var(--dauer) var(--kurve);
+  }
+  .fusszeile__einstellungen button:hover {
+    color: var(--tuerkis-300);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.22em;
+  }
+  :global(html:not(.js)) .fusszeile__einstellungen {
+    display: none;
+  }
+  .fusszeile__wege li > span:not(.fusszeile__kurz) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
+  .fusszeile__kurz {
+    min-width: 2.2rem;
+    color: var(--text-weich);
+  }
+  .fusszeile__leise {
+    margin-block: 0.6rem 0.5rem;
+    font-size: var(--fs-mini);
+    line-height: 1.5;
+    color: var(--text-weich);
+    max-width: 22em;
+  }
+  .fusszeile__seiten {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 1.5rem;
+  }
+  .fusszeile__fuss {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.25rem 2rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--linie);
+    font-size: var(--fs-mini);
+    color: var(--text-weich);
+  }
+  .fusszeile__fuss p {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 1.5rem;
+    min-height: 2.75rem;
+  }
+  .fusszeile__notfall span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .fusszeile__notfall a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding-inline: 0.15rem;
+    color: var(--text);
+    font-weight: 650;
+    white-space: nowrap;
+  }
+  @media (min-width: 640px) {
+    .fusszeile__raster {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 1080px) {
+    .fusszeile__raster {
+      grid-template-columns: 1fr 1.15fr 1.25fr 1.1fr;
+    }
+    .fusszeile__leitsatz {
+      text-align: right;
+    }
+  }
+</style>

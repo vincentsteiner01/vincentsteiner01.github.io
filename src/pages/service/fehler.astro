@@ -1,0 +1,73 @@
+---
+/**
+ * Fehler-Seite: Das Anfrage-Formular wurde ohne JavaScript abgeschickt und
+ * der Server (public/api/anfrage.php) konnte die Anfrage nicht annehmen.
+ * Mit JavaScript erscheinen die Meldungen direkt im Formular.
+ * Nicht indexiert, nicht in der Sitemap.
+ */
+import Basis from '../../layouts/Basis.astro';
+import SeitenKopf from '../../components/SeitenKopf.astro';
+import Abschnitt from '../../components/Abschnitt.astro';
+import Knopf from '../../components/Knopf.astro';
+import Sprechzeiten from '../../components/Sprechzeiten.astro';
+import Notfallband from '../../components/Notfallband.astro';
+import { praxis } from '../../data/praxis';
+import { service } from '../../inhalte/service';
+import { notfall } from '../../inhalte/notfall';
+import { fest } from '../../lib/text';
+
+const { fehler } = service.formular;
+const anrufen = `Anrufen: ${praxis.telefon.anzeige}`;
+---
+
+<Basis titel="Anfrage nicht gesendet" beschreibung={fehler.beschreibung} noindex aktionsleiste={false}>
+  <SeitenKopf
+    brotkrumen={[{ titel: 'Service', href: '/service/' }, { titel: 'Anfrage nicht gesendet' }]}
+    dachzeile={service.kopf.dachzeile}
+    titel={fehler.titel}
+    text={fehler.text}
+  >
+    <Knopf href="/service/#anfrage" icon="pfeil-links">Zurück zum Formular</Knopf>
+    <Knopf href={praxis.telefon.href} variante="sekundaer" icon="telefon">{anrufen}</Knopf>
+    <p class="zurueck-tipp">{fest(fehler.zurueck)}</p>
+  </SeitenKopf>
+
+  <Abschnitt grund="hell" abstand="klein" titelId="zeiten-titel">
+    <div class="nachgang">
+      <div class="karte nachgang__zeiten">
+        <h2 class="etikett" id="zeiten-titel">Sprechzeiten</h2>
+        <Sprechzeiten heute hinweise schliesszeiten />
+      </div>
+      <Notfallband text={notfall.hinweisOnline} />
+    </div>
+  </Abschnitt>
+</Basis>
+
+<style>
+  .nachgang {
+    display: grid;
+    gap: var(--spalt);
+  }
+  .nachgang__zeiten {
+    gap: 1rem;
+  }
+  /* Hinweis zur Zurück-Taste: eigene Zeile unter den Knöpfen */
+  .zurueck-tipp {
+    flex: 1 1 100%;
+    max-width: 38rem;
+    margin-top: 0.25rem;
+    font-size: var(--fs-klein);
+  }
+  /* Breit: Sprechzeiten links, Notfallnummern rechts daneben */
+  @media (min-width: 960px) {
+    .nachgang {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      align-items: start;
+    }
+  }
+  @media (max-width: 599px) {
+    :global(.seitenkopf__zusatz .knopf) {
+      flex: 1 1 100%;
+    }
+  }
+</style>

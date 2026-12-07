@@ -1,0 +1,244 @@
+---
+/**
+ * Leistungsliste – die sechs Leistungsbereiche als Inhaltsverzeichnis:
+ * Nummer (01–06), Titel in weicher Serif, kurze Unterzeile, Stichworte.
+ * Die ganze Zeile ist Linkfläche und führt auf /leistungen/<slug>/.
+ * Ein `verweis` (z. B. zur Preisübersicht) bleibt als eigener Link bedienbar.
+ *
+ * <Leistungsliste bereiche={[vorsorge, diagnostik, …]} />
+ * Bereich: { slug, nummer, titel, claim, stichworte, verweis?: { label, href } }
+ * (die Felder passen zum Typ Leistungsbereich aus src/inhalte/typen.ts)
+ * Titel bekommen weiche Trennstellen an Wortfugen (titelText), Texte Umbruchschutz (fest).
+ */
+import Icon from './Icon.astro';
+import { fest, titelText } from '../lib/text';
+
+interface Bereich {
+  slug: string;
+  nummer: string;
+  titel: string;
+  claim: string;
+  stichworte: string[];
+  verweis?: { label: string; href: string };
+}
+interface Props {
+  bereiche: Bereich[];
+  /** Pfad vor dem Slug */
+  basis?: string;
+  ebene?: 'h2' | 'h3';
+  class?: string;
+}
+const { bereiche, basis = '/leistungen/', ebene: Titel = 'h3', class: klasse } = Astro.props;
+---
+
+<ol class:list={['leistungen', klasse]}>
+  {
+    bereiche.map((b) => (
+      <li class="leistung" data-einblenden>
+        <span class="leistung__nr" aria-hidden="true">
+          {b.nummer}
+        </span>
+        <div class="leistung__kopf">
+          <Titel class="leistung__titel titel-3">
+            <a href={`${basis}${b.slug}/`}>{titelText(b.titel)}</a>
+          </Titel>
+          <p class="leistung__claim">{fest(b.claim)}</p>
+        </div>
+        <div class="leistung__inhalt">
+          <ul class="leistung__punkte">
+            {b.stichworte.map((s) => (
+              <li>{fest(s)}</li>
+            ))}
+          </ul>
+          {b.verweis && (
+            <p class="leistung__verweis">
+              <a href={b.verweis.href}>
+                {fest(b.verweis.label)}
+              </a>
+            </p>
+          )}
+        </div>
+        <span class="leistung__pfeil" aria-hidden="true">
+          <Icon name="pfeil" />
+        </span>
+      </li>
+    ))
+  }
+</ol>
+
+<style>
+  .leistungen {
+    border-top: 1px solid var(--text);
+  }
+  .leistung {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-columns: 2.75rem minmax(0, 1fr) 3rem;
+    column-gap: 0.5rem;
+    row-gap: 0.6rem;
+    align-items: start;
+    padding-block: 1.5rem;
+    border-bottom: 1px solid var(--linie);
+  }
+  /* weiche Fläche hinter der Zeile bei Hover und Fokus */
+  .leistung::before {
+    content: '';
+    position: absolute;
+    inset: 0 calc(var(--rand) * -0.4);
+    z-index: -1;
+    border-radius: var(--r-m);
+    background: var(--tuerkis-50);
+    opacity: 0;
+    transition: opacity var(--dauer) var(--kurve);
+  }
+  .leistung:hover::before,
+  .leistung:focus-within::before {
+    opacity: 1;
+  }
+  .leistung__nr {
+    font-family: var(--schrift-serif);
+    font-style: italic;
+    font-size: 1.3125rem;
+    line-height: 1.75;
+    color: var(--akzent);
+    font-variant-numeric: lining-nums;
+  }
+  .leistung__titel a {
+    text-decoration: none;
+  }
+  /* ganze Zeile als Linkfläche */
+  .leistung__titel a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .leistung__titel a:focus-visible {
+    outline: none;
+  }
+  .leistung:has(.leistung__titel a:focus-visible)::before {
+    outline: 3px solid var(--fokus);
+    outline-offset: -3px;
+  }
+  .leistung__claim {
+    margin-top: 0.3rem;
+    font-family: var(--schrift-serif);
+    font-style: italic;
+    font-size: 1.125rem;
+    line-height: 1.4;
+    color: var(--text-weich);
+  }
+  .leistung__inhalt {
+    grid-column: 2 / span 2;
+  }
+  .leistung__punkte {
+    font-size: var(--fs-klein);
+    line-height: 1.55;
+    color: var(--text-weich);
+  }
+  .leistung__punkte li {
+    display: inline;
+  }
+  /* Trenner: geschütztes Leerzeichen davor, normales danach – „·“ bleibt beim Stichwort davor
+     und beginnt nie eine neue Zeile */
+  .leistung__punkte li + li::before {
+    content: '\00a0· ';
+    color: var(--akzent);
+  }
+  .leistung__verweis {
+    position: relative;
+    z-index: 1;
+    margin-top: 0.5rem;
+  }
+  .leistung__verweis a {
+    display: inline-block;
+    padding-block: 0.55rem;
+    font-size: var(--fs-klein);
+    font-weight: 600;
+    color: var(--akzent);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+    text-underline-offset: 0.3em;
+  }
+  .leistung__verweis a:hover {
+    color: var(--akzent-stark);
+    text-decoration-color: currentColor;
+  }
+  .leistung__pfeil {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px var(--linie);
+    transition:
+      background-color var(--dauer) var(--kurve),
+      color var(--dauer) var(--kurve),
+      box-shadow var(--dauer) var(--kurve),
+      transform var(--dauer) var(--kurve);
+  }
+  .leistung:hover .leistung__pfeil,
+  .leistung:focus-within .leistung__pfeil {
+    background: var(--petrol-700);
+    box-shadow: none;
+    color: #fff;
+    transform: translateX(3px);
+  }
+
+  @media (min-width: 860px) {
+    .leistung {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: var(--spalt);
+      padding-block: 2rem;
+    }
+    .leistung__nr {
+      grid-column: 1;
+      font-size: 1.375rem;
+      line-height: 1.85;
+    }
+    .leistung__kopf {
+      grid-column: 2 / span 5;
+      padding-right: 1rem;
+    }
+    .leistung__inhalt {
+      grid-column: 7 / span 5;
+      padding-top: 0.3rem;
+    }
+    .leistung__pfeil {
+      grid-column: 12;
+      width: 3rem;
+      height: 3rem;
+    }
+    .leistung__punkte {
+      display: grid;
+      gap: 0.3rem;
+      font-size: var(--fs-text);
+      color: var(--text);
+    }
+    .leistung__punkte li {
+      position: relative;
+      display: block;
+      padding-left: 1.6rem;
+      line-height: 1.5;
+    }
+    .leistung__punkte li + li::before,
+    .leistung__punkte li::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: calc(0.76em - 1px);
+      width: 0.8rem;
+      height: 2px;
+      border-radius: 1px;
+      background: var(--akzent);
+      opacity: 0.6;
+    }
+    .leistung__verweis {
+      margin-top: 0.6rem;
+      padding-left: 1.6rem;
+    }
+  }
+</style>

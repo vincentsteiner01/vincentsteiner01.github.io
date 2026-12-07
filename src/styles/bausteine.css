@@ -1,0 +1,1246 @@
+/* =====================================================================
+   Bausteine: Knöpfe, Chips, Karten, Hinweise, Formulare, Tabellen,
+   Markierung „noch zu bestätigen“. Alle Klassen sind global und dürfen
+   auch ohne die Astro-Bausteine direkt im Markup benutzt werden.
+   ===================================================================== */
+
+/* ---------------------------------------------------------------------
+   Icon
+   --------------------------------------------------------------------- */
+.icon {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---------------------------------------------------------------------
+   Knopf
+   --------------------------------------------------------------------- */
+.knopf {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  min-height: 3.375rem;
+  padding: 0.5rem 1.7rem;
+  border: 1.5px solid transparent;
+  border-radius: var(--r-pille);
+  background: transparent;
+  font: 600 1.0625rem/1.2 var(--schrift-sans);
+  letter-spacing: 0.005em;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--dauer) var(--kurve),
+    color var(--dauer) var(--kurve),
+    border-color var(--dauer) var(--kurve),
+    box-shadow var(--dauer) var(--kurve);
+}
+.knopf .icon {
+  transition: transform var(--dauer) var(--kurve);
+}
+.knopf:hover .icon--ende {
+  transform: translateX(3px);
+}
+
+.knopf--primaer {
+  background: var(--petrol-700);
+  border-color: var(--petrol-700);
+  color: #fff;
+  box-shadow: var(--schatten-knopf);
+}
+.knopf--primaer:hover {
+  background: var(--petrol-800);
+  border-color: var(--petrol-800);
+}
+
+.knopf--sekundaer {
+  border-color: color-mix(in srgb, var(--text) 60%, transparent);
+  color: var(--text);
+}
+.knopf--sekundaer:hover {
+  background: var(--blau-900);
+  border-color: var(--blau-900);
+  color: var(--sand-50);
+}
+
+.knopf--ruhig {
+  padding-inline: 1.1rem;
+  color: var(--akzent);
+}
+.knopf--ruhig:hover {
+  background: color-mix(in srgb, var(--akzent) 11%, transparent);
+  color: var(--akzent-stark);
+}
+
+.knopf--klein {
+  min-height: 2.875rem;
+  padding-inline: 1.3rem;
+  font-size: 1rem;
+}
+.knopf--gross {
+  min-height: 3.75rem;
+  padding-inline: 2rem;
+  font-size: 1.125rem;
+}
+.knopf--breit {
+  width: 100%;
+}
+/* Gesperrt: ruhige Farben statt Deckkraft – die Beschriftung bleibt gut lesbar
+   (Weiß auf Blau-500: 7,6 : 1; Sekundärtext auf Sand: über 5,9 : 1) */
+.knopf[disabled],
+.knopf[aria-disabled='true'] {
+  cursor: not-allowed;
+  box-shadow: none;
+}
+.knopf--primaer:is([disabled], [aria-disabled='true']):not([aria-busy='true']) {
+  background: var(--blau-500);
+  border-color: var(--blau-500);
+  color: #fff;
+}
+.knopf:is(.knopf--sekundaer, .knopf--ruhig):is([disabled], [aria-disabled='true']):not([aria-busy='true']) {
+  background: transparent;
+  border-color: var(--linie);
+  color: var(--text-weich);
+}
+/* Sendet (aria-disabled="true" + aria-busy="true"): volle Farbe, statt der Icons dreht sich ein Ring.
+   Der Knopf bleibt fokussierbar; doppeltes Absenden verhindert das Skript. */
+.knopf[aria-busy='true'] {
+  cursor: progress;
+}
+.knopf[aria-busy='true'] > .icon {
+  display: none;
+}
+.knopf[aria-busy='true']::before {
+  content: '';
+  flex: none;
+  width: 1.2rem;
+  height: 1.2rem;
+  border: 2.5px solid color-mix(in srgb, currentColor 32%, transparent);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: knopf-dreht 0.9s linear infinite;
+}
+@keyframes knopf-dreht {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* Bei „Bewegung reduzieren“ steht der Ring still (globale Regel in basis.css). Beim Überfahren
+   bleibt der Knopf, wie er ist – er lädt ja gerade. */
+.knopf--primaer[aria-busy='true']:hover {
+  background: var(--petrol-700);
+  border-color: var(--petrol-700);
+}
+
+/* Sehr schmal: Beschriftung darf umbrechen, damit nichts aus dem Bild ragt */
+@media (max-width: 22.5em) {
+  .knopf {
+    padding-inline: 1.2rem;
+    white-space: normal;
+  }
+  /* Große Knöpfe („Anrufen: 040 50 47 50“): enger gesetzt und ohne führendes Icon,
+     damit Wort und Nummer in einer Zeile bleiben. Die Nummer selbst bricht nie um. */
+  .knopf--gross {
+    gap: 0.5rem;
+    padding-inline: 1rem;
+    font-size: 1.0625rem;
+  }
+  .knopf--gross > .icon:first-child:not(:only-child) {
+    display: none;
+  }
+}
+.knopf .nicht-umbrechen,
+.knopf .zeit {
+  white-space: nowrap;
+}
+
+/* Kopier-Knöpfe brauchen JavaScript – ohne bleiben sie unsichtbar */
+html:not(.js) [data-kopieren] {
+  display: none !important;
+}
+
+/* Auf Dunkelblau: Türkis trägt die Hauptaktion */
+.auf-dunkel .knopf--primaer {
+  background: var(--tuerkis-300);
+  border-color: var(--tuerkis-300);
+  color: var(--blau-900);
+  box-shadow: none;
+}
+.auf-dunkel .knopf--primaer:hover {
+  background: var(--tuerkis-200);
+  border-color: var(--tuerkis-200);
+}
+.auf-dunkel .knopf--sekundaer:hover {
+  background: var(--sand-100);
+  border-color: var(--sand-100);
+  color: var(--blau-900);
+}
+
+/* Anruf-Link: runder Icon-Träger, darunter Wort und Nummer */
+.anruf {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.8rem;
+  min-height: 3.375rem;
+  padding: 0.2rem 0.9rem 0.2rem 0.2rem;
+  border-radius: var(--r-pille);
+  text-decoration: none;
+}
+.anruf__icon {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  background: var(--tuerkis-100);
+  color: var(--petrol-800);
+  transition:
+    background-color var(--dauer) var(--kurve),
+    color var(--dauer) var(--kurve);
+}
+.anruf:hover .anruf__icon {
+  background: var(--petrol-700);
+  color: #fff;
+}
+.anruf__text {
+  display: grid;
+  line-height: 1.2;
+}
+.anruf__wort {
+  font-size: var(--fs-label);
+  font-weight: 650;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--text-weich);
+}
+.anruf__nummer {
+  font-size: 1.1875rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------------
+   Chip
+   --------------------------------------------------------------------- */
+/* Radius = halbe Mindesthöhe: einzeilig eine Pille, zweizeilig ein weich gerundetes
+   Rechteck statt einer gedrungenen Kapsel. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2rem;
+  padding: 0.2rem 0.85rem;
+  border-radius: 1rem;
+  background: var(--sand-200);
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.25;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+.chip .icon {
+  width: 1rem;
+  height: 1rem;
+}
+.chip--tuerkis {
+  background: var(--tuerkis-100);
+  color: var(--petrol-800);
+}
+.chip--blau {
+  background: var(--blau-900);
+  color: var(--sand-100);
+}
+.chip--hell {
+  background: var(--sand-50);
+  box-shadow: inset 0 0 0 1px var(--linie-zart);
+}
+.chip--linie {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--linie);
+}
+/* Chip als Link: gleiche Größe, Klickfläche über ::after auf 44 px erweitert */
+.chip--link {
+  position: relative;
+  text-decoration: none;
+  transition:
+    background-color var(--dauer) var(--kurve),
+    color var(--dauer) var(--kurve),
+    box-shadow var(--dauer) var(--kurve);
+}
+.chip--link::after {
+  content: '';
+  position: absolute;
+  inset: -0.4rem 0;
+}
+.chip--link:hover {
+  background: var(--blau-900);
+  box-shadow: none;
+  color: var(--sand-50);
+}
+.chip--link .chip__pfeil {
+  transition: transform var(--dauer) var(--kurve);
+}
+.chip--link:hover .chip__pfeil {
+  transform: translateX(2px);
+}
+.auf-dunkel .chip--link:hover {
+  background: var(--sand-100);
+  color: var(--blau-900);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* ---------------------------------------------------------------------
+   Karte
+   --------------------------------------------------------------------- */
+.karte {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: clamp(1.4rem, 2.6vw, 2.1rem);
+  border-radius: var(--r-l);
+  background: var(--flaeche);
+  box-shadow: inset 0 0 0 1px var(--linie-zart);
+}
+.karte--schatten {
+  box-shadow:
+    inset 0 0 0 1px var(--linie-zart),
+    var(--schatten-karte);
+}
+.karte--sand {
+  background: var(--sand-200);
+  box-shadow: none;
+}
+.karte--tuerkis {
+  background: var(--tuerkis-50);
+  box-shadow: none;
+}
+.karte__icon {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  margin-bottom: 0.35rem;
+  border-radius: 50%;
+  background: var(--tuerkis-100);
+  color: var(--petrol-800);
+}
+.karte__titel {
+  font-size: var(--fs-h4);
+  line-height: 1.25;
+}
+.karte__text {
+  font-size: var(--fs-klein);
+  line-height: 1.55;
+  color: var(--text-weich);
+}
+.karte__fuss {
+  margin-top: auto;
+  padding-top: 0.5rem;
+}
+/* ganze Karte klickbar: Link im Titel, Fläche über ::after */
+.karte--link {
+  transition:
+    box-shadow var(--dauer) var(--kurve),
+    background-color var(--dauer) var(--kurve);
+}
+.karte--link .karte__titel a {
+  text-decoration: none;
+}
+.karte--link .karte__titel a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.karte--link:hover {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--akzent) 55%, transparent),
+    var(--schatten-karte);
+}
+.karte--link:hover .textlink .icon {
+  transform: translateX(3px);
+}
+
+/* ---------------------------------------------------------------------
+   Hinweis
+   --------------------------------------------------------------------- */
+.hinweis {
+  --hinweis-farbe: var(--petrol-700);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 1rem;
+  padding: 1.15rem 1.35rem;
+  border-radius: var(--r-m);
+  background: var(--tuerkis-50);
+  color: var(--blau-900);
+  font-size: var(--fs-klein);
+  line-height: 1.55;
+}
+.hinweis__icon {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--hinweis-farbe) 14%, transparent);
+  color: var(--hinweis-farbe);
+}
+.hinweis__inhalt {
+  align-self: center;
+}
+.hinweis__inhalt > * + * {
+  margin-top: 0.4rem;
+}
+.hinweis__titel {
+  font-family: var(--schrift-sans);
+  font-size: var(--fs-text);
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: 0;
+}
+.hinweis a {
+  font-weight: 650;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+}
+.hinweis--warnung {
+  --hinweis-farbe: var(--warn);
+  background: var(--warn-grund);
+}
+.hinweis--notfall {
+  --hinweis-farbe: var(--ziegel);
+  background: var(--sand-200);
+  box-shadow: inset 3px 0 0 var(--ziegel);
+}
+.hinweis--erfolg {
+  --hinweis-farbe: var(--ok);
+  background: var(--ok-grund);
+}
+/* Fehler: ruhig statt alarmierend – heller Grund, Akzentstreifen links (wie beim Notfall),
+   Titel in Fehlerrot (6,2 : 1), Links in Textfarbe mit roter Unterstreichung */
+.hinweis--fehler {
+  --hinweis-farbe: var(--fehler);
+  background: color-mix(in srgb, var(--fehler-grund) 72%, var(--sand-50));
+  box-shadow: inset 3px 0 0 var(--fehler);
+}
+.hinweis--fehler .hinweis__titel {
+  color: var(--fehler);
+}
+.hinweis--fehler a {
+  color: var(--blau-900);
+  font-weight: 600;
+  text-decoration-color: color-mix(in srgb, var(--fehler) 70%, transparent);
+  text-decoration-thickness: 1.5px;
+}
+.hinweis--fehler a:hover {
+  color: var(--fehler);
+  text-decoration-color: currentColor;
+}
+/* Fehlerzusammenfassungen bekommen per Skript den Fokus (tabindex="-1"): kein Ring beim Setzen,
+   ein zarter bei Tastaturbedienung */
+.hinweis--fehler[tabindex='-1']:focus {
+  outline: none;
+}
+.hinweis--fehler[tabindex='-1']:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--fehler) 45%, transparent);
+  outline-offset: 3px;
+}
+/* Groß: für längere Hinweise mit Liste – mehr Raum, Titel in Serif, Text in Lesegröße */
+.hinweis--gross {
+  column-gap: 1.25rem;
+  padding: clamp(1.4rem, 3vw, 2.25rem) clamp(1.25rem, 3.4vw, 2.5rem);
+  border-radius: var(--r-l);
+  font-size: var(--fs-text);
+  line-height: 1.6;
+}
+.hinweis--gross .hinweis__icon {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+.hinweis--gross .hinweis__inhalt {
+  align-self: start;
+  max-width: 46rem;
+}
+.hinweis--gross .hinweis__inhalt > * + * {
+  margin-top: 0.75rem;
+}
+.hinweis--gross .hinweis__titel {
+  margin-top: 0.3rem;
+  font-family: var(--schrift-serif);
+  font-size: var(--fs-h4);
+  font-weight: 420;
+  line-height: 1.25;
+  letter-spacing: -0.005em;
+}
+.hinweis--gross .hinweis__titel + * {
+  margin-top: 1rem;
+}
+.hinweis--gross :is(ul, ol) {
+  display: grid;
+  gap: 0.6rem;
+}
+@media (max-width: 599px) {
+  .hinweis--gross {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0.9rem;
+  }
+  .hinweis--gross .hinweis__titel {
+    margin-top: 0;
+  }
+}
+
+/* ---------------------------------------------------------------------
+   Markierung „noch zu bestätigen“ (nur im Entwurf)
+   --------------------------------------------------------------------- */
+.pruefen {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  vertical-align: 0.08em;
+  margin-inline: 0.15em;
+  font-family: var(--schrift-sans);
+  font-style: normal;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: normal;
+  cursor: help;
+}
+.pruefen__pille {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.08rem 0.6rem 0.1rem;
+  border: 1.5px dotted var(--ocker);
+  border-radius: var(--r-pille);
+  background: var(--ocker-grund);
+  color: var(--ocker);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.pruefen__text {
+  display: none;
+  position: absolute;
+  z-index: 30;
+  left: 0;
+  top: calc(100% + 0.4rem);
+  width: max-content;
+  max-width: min(28rem, 100vw - 2rem);
+  max-height: min(60vh, 26rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* seite.ts verschiebt den Aufklapptext, falls er sonst aus dem Bild ragt */
+  transform: translateX(var(--pruefen-x, 0));
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--r-s);
+  background: var(--blau-900);
+  color: var(--sand-100);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  line-height: 1.45;
+  text-align: left;
+  box-shadow: var(--schatten-weich);
+}
+.auf-dunkel .pruefen__text {
+  background: var(--sand-50);
+  color: var(--blau-900);
+}
+.pruefen--rechts .pruefen__text {
+  left: auto;
+  right: 0;
+}
+/* nach oben öffnen, wenn darunter kein Platz ist (setzt seite.ts) */
+.pruefen--oben .pruefen__text {
+  top: auto;
+  bottom: calc(100% + 0.4rem);
+}
+.pruefen:hover .pruefen__text,
+.pruefen:focus .pruefen__text,
+.pruefen:focus-within .pruefen__text {
+  display: block;
+}
+/* Brücke über den Spalt zwischen Pille und Text: Der Text bleibt offen, wenn die Maus hinüberwandert */
+.pruefen:not(.pruefen--offen):hover::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 0.5rem;
+}
+.pruefen--oben:not(.pruefen--offen):hover::after {
+  top: auto;
+  bottom: 100%;
+}
+/* Escape schließt (seite.ts), bis die Marke wieder berührt oder fokussiert wird */
+.pruefen.pruefen--zu .pruefen__text {
+  display: none;
+}
+/* Schmal: Prüftext als ruhige Notiz am unteren Rand – ragt nie aus dem Bild */
+@media (max-width: 599px) {
+  .pruefen:not(.pruefen--offen) .pruefen__text {
+    position: fixed;
+    inset: auto 0.75rem 5.25rem 0.75rem;
+    width: auto;
+    max-width: none;
+    max-height: 55vh;
+    transform: none;
+  }
+}
+/* offen ausgeschrieben: Pille und Prüftext stehen als eigene Zeile da */
+.pruefen--offen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.6rem;
+  margin: 0.5rem 0 0;
+  cursor: default;
+}
+.pruefen--offen .pruefen__text {
+  position: static;
+  width: auto;
+  max-width: 34em;
+  max-height: none;
+  overflow: visible;
+  transform: none;
+  padding: 0;
+  display: block;
+  background: none;
+  color: var(--ocker);
+  box-shadow: none;
+  font-size: 0.9375rem;
+}
+.pruefen--offen.pruefen--zu .pruefen__text {
+  display: block;
+}
+
+/* ---------------------------------------------------------------------
+   Formulare
+   --------------------------------------------------------------------- */
+.formular {
+  display: grid;
+  gap: 1.6rem;
+}
+.feldgruppe {
+  display: grid;
+  gap: 1.25rem var(--spalt);
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 640px) {
+  .feldgruppe--2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.feld {
+  display: grid;
+  gap: 0.4rem;
+  align-content: start;
+}
+.feld__label,
+.feldsatz__titel {
+  font-size: var(--fs-klein);
+  font-weight: 650;
+  line-height: 1.35;
+}
+legend.feldsatz__titel {
+  margin-bottom: 0.6rem;
+}
+.feld__pflicht {
+  color: var(--text-weich);
+  font-weight: 400;
+}
+.feld__hilfe {
+  font-size: var(--fs-mini);
+  line-height: 1.45;
+  color: var(--text-weich);
+}
+.feld__fehler {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  font-size: var(--fs-mini);
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--fehler);
+}
+.feld__fehler .icon {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin-top: 0.15rem;
+}
+.eingabe {
+  width: 100%;
+  min-height: 3.375rem;
+  padding: 0.75rem 1rem;
+  border: 1.5px solid var(--sand-600);
+  border-radius: var(--r-s);
+  background: #fffdf9;
+  color: var(--blau-900);
+  font-size: var(--fs-text);
+  line-height: 1.4;
+  transition:
+    border-color var(--dauer) var(--kurve),
+    box-shadow var(--dauer) var(--kurve);
+}
+.eingabe::placeholder {
+  color: #6b7686;
+  opacity: 1;
+}
+.eingabe:hover {
+  border-color: var(--blau-500);
+}
+.eingabe:focus-visible {
+  outline: none;
+  border-color: var(--petrol-700);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--petrol-700) 30%, transparent);
+}
+textarea.eingabe {
+  min-height: 9rem;
+  resize: vertical;
+}
+select.eingabe {
+  appearance: none;
+  padding-right: 3rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2314263f' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.95rem center;
+  background-size: 1.25rem;
+}
+.eingabe[aria-invalid='true'],
+.feld--fehler .eingabe {
+  border-color: var(--fehler);
+  background: #fffafa;
+}
+.eingabe[aria-invalid='true']:focus-visible {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--fehler) 26%, transparent);
+}
+
+/* Auswahlkarten (Radio) */
+.wahlkarten {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5rem), 1fr));
+}
+.wahlkarte {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 0.8rem;
+  row-gap: 0.15rem;
+  align-content: start;
+  min-height: 3.5rem;
+  padding: 1rem 1.1rem;
+  border: 1.5px solid var(--sand-600);
+  border-radius: var(--r-m);
+  background: #fffdf9;
+  cursor: pointer;
+  transition:
+    border-color var(--dauer) var(--kurve),
+    background-color var(--dauer) var(--kurve),
+    box-shadow var(--dauer) var(--kurve);
+}
+.wahlkarte:hover {
+  border-color: var(--blau-500);
+}
+.wahlkarte input {
+  appearance: none;
+  grid-row: 1 / span 2;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0.05rem 0 0;
+  border: 1.5px solid var(--sand-600);
+  border-radius: 50%;
+  background: #fff;
+  transition:
+    border-color var(--dauer) var(--kurve),
+    box-shadow var(--dauer) var(--kurve);
+}
+.wahlkarte input:checked {
+  border-color: var(--petrol-700);
+  box-shadow: inset 0 0 0 0.3rem #fff, inset 0 0 0 1rem var(--petrol-700);
+}
+.wahlkarte input:focus-visible {
+  outline: none;
+}
+.wahlkarte:has(input:focus-visible) {
+  outline: 3px solid var(--fokus);
+  outline-offset: 3px;
+}
+.wahlkarte:has(input:checked) {
+  border-color: var(--petrol-700);
+  background: var(--tuerkis-50);
+  box-shadow: inset 0 0 0 1px var(--petrol-700);
+}
+.wahlkarte__titel {
+  font-weight: 650;
+  line-height: 1.35;
+}
+.wahlkarte__text {
+  grid-column: 2;
+  font-size: var(--fs-mini);
+  line-height: 1.45;
+  color: var(--text-weich);
+}
+
+/* Kontrollkästchen */
+.kontrolle {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 0.85rem;
+  align-items: start;
+  min-height: 2.75rem;
+  padding-block: 0.4rem;
+  font-size: var(--fs-klein);
+  line-height: 1.5;
+  cursor: pointer;
+}
+.kontrolle input {
+  appearance: none;
+  width: 1.625rem;
+  height: 1.625rem;
+  margin: 0.05rem 0 0;
+  border: 1.5px solid var(--sand-600);
+  border-radius: 0.4rem;
+  background: #fffdf9 center / 1.1rem no-repeat;
+  transition:
+    background-color var(--dauer) var(--kurve),
+    border-color var(--dauer) var(--kurve);
+}
+.kontrolle input:checked {
+  border-color: var(--petrol-700);
+  background-color: var(--petrol-700);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+}
+.kontrolle input[aria-invalid='true'] {
+  border-color: var(--fehler);
+}
+
+/* Datei-Auswahl */
+.datei {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+  padding: 1.6rem 1.25rem;
+  border: 1.5px dashed var(--sand-600);
+  border-radius: var(--r-m);
+  background: #fffdf9;
+  text-align: center;
+  transition:
+    border-color var(--dauer) var(--kurve),
+    background-color var(--dauer) var(--kurve);
+}
+.datei:hover,
+.datei.zieht {
+  border-color: var(--petrol-700);
+  background: var(--tuerkis-50);
+}
+.datei input[type='file'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.datei:has(input:focus-visible) {
+  outline: 3px solid var(--fokus);
+  outline-offset: 3px;
+}
+.datei__icon {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  background: var(--tuerkis-100);
+  color: var(--petrol-800);
+}
+.datei__titel {
+  font-weight: 650;
+}
+.datei__titel u {
+  color: var(--petrol-700);
+  text-underline-offset: 0.22em;
+}
+.datei__hilfe {
+  font-size: var(--fs-mini);
+  color: var(--text-weich);
+}
+.dateiliste {
+  display: grid;
+  gap: 0.5rem;
+}
+.dateiliste:empty {
+  display: none;
+}
+.dateiliste li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: 0.75rem;
+  min-height: 3rem;
+  padding: 0.35rem 0.5rem 0.35rem 0.9rem;
+  border-radius: var(--r-s);
+  background: var(--sand-200);
+  font-size: var(--fs-klein);
+}
+.dateiliste__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.dateiliste__groesse {
+  font-size: var(--fs-mini);
+  color: var(--text-weich);
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+.dateiliste__weg {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--blau-900);
+}
+.dateiliste__weg:hover {
+  background: var(--sand-300);
+}
+.dateiliste li.zu-gross {
+  background: var(--fehler-grund);
+  color: var(--fehler);
+}
+
+/* ---------------------------------------------------------------------
+   Tabellen
+   --------------------------------------------------------------------- */
+.tabelle {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.tabelle caption {
+  padding-bottom: 0.75rem;
+  text-align: left;
+  font-size: var(--fs-mini);
+  color: var(--text-weich);
+}
+.tabelle th,
+.tabelle td {
+  padding: 0.85rem 1.25rem 0.85rem 0;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--linie);
+}
+.tabelle th:last-child,
+.tabelle td:last-child {
+  padding-right: 0;
+}
+.tabelle thead th {
+  padding-block: 0.6rem;
+  font-size: var(--fs-label);
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-weich);
+  border-bottom-color: var(--text);
+}
+.tabelle tbody th {
+  font-weight: 600;
+}
+.tabelle-rahmen {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Preisliste: Leistung / Hinweis / Preis (rechtsbündig), mobil gestapelt */
+.preisliste {
+  width: 100%;
+  border-collapse: collapse;
+  border-top: 1px solid var(--text);
+}
+.preisliste caption {
+  padding-bottom: 0.9rem;
+  text-align: left;
+}
+.preisliste thead th {
+  padding: 0.65rem 1.5rem 0.65rem 0;
+  text-align: left;
+  font-size: var(--fs-label);
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-weich);
+  border-bottom: 1px solid var(--linie);
+}
+.preisliste tbody th,
+.preisliste td {
+  padding: 1.05rem 1.5rem 1.05rem 0;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--linie);
+}
+.preisliste tbody th {
+  width: 34%;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.preisliste__beschreibung {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: var(--fs-mini);
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--text-weich);
+}
+.preisliste__hinweis {
+  font-size: var(--fs-klein);
+  line-height: 1.5;
+  color: var(--text-weich);
+}
+.preisliste__goae {
+  display: block;
+  margin-top: 0.3rem;
+  font-size: var(--fs-mini);
+}
+/* Kostenspalte so breit, dass der Spaltenkopf („Voraussichtliche Kosten“) einzeilig bleibt und
+   Zusätze („umfangreiche Stellungnahmen nach Zeitaufwand“) nicht in schmale Dreizeiler zerfallen */
+.preisliste .preisliste__preis,
+.preisliste thead th:last-child {
+  width: 16rem;
+  padding-right: 0;
+  text-align: right;
+}
+/* Beträge ruhig: Figtree in Lesegröße, Tabellenziffern; lange Angaben dürfen umbrechen,
+   der Betrag selbst (.preisliste__betrag) nie. Zusätze stehen klein darunter. */
+.preisliste__preis {
+  font-family: var(--schrift-sans);
+  font-size: var(--fs-text);
+  font-weight: 500;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--blau-900);
+  hyphens: manual;
+}
+.preisliste__betrag {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.preisliste__zusatz {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: var(--fs-mini);
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--text-weich);
+}
+/* Ein Betrag im Zusatz („mit EKG ca. 80–115 €“) steht so groß wie der erste – keiner wird kleiner gesetzt */
+.preisliste__zusatz .preisliste__betrag {
+  font-size: var(--fs-text);
+  color: var(--blau-900);
+}
+/* Spaltenbeschriftung für den gestapelten Zustand (sonst unsichtbar, für Screenreader steht der Tabellenkopf) */
+.preisliste__label {
+  display: none;
+}
+/* Umgebaute Tabelle (bis 1100 px): Eine sichtbare Überschrift (caption) steht jetzt im Block –
+   die obere Linie wandert deshalb unter die Überschrift, damit es aussieht wie in der Tabelle */
+@media (max-width: 1100px) {
+  .preisliste:has(> caption:not(.nur-vorlesen)) {
+    border-top: 0;
+  }
+  .preisliste > caption:not(.nur-vorlesen) {
+    border-bottom: 1px solid var(--text);
+  }
+}
+/* Mittlere Breite: zwei Spalten – Leistung und Hinweis links untereinander, Preis rechts */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .preisliste,
+  .preisliste thead,
+  .preisliste tbody,
+  .preisliste caption {
+    display: block;
+  }
+  .preisliste tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(9rem, 13rem);
+    column-gap: clamp(1.5rem, 3vw, 2.5rem);
+    border-bottom: 1px solid var(--linie);
+  }
+  /* Spaltenköpfe einzeilig an den Außenkanten (rechts dieselbe Kante wie die Beträge). Jede Zeile ist
+     ein eigenes Raster – der Kopf darf rechts breiter sein als die Kostenspalte der Einträge. */
+  .preisliste thead tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .preisliste thead th {
+    white-space: nowrap;
+  }
+  .preisliste tbody tr {
+    padding-block: 1.05rem;
+  }
+  .preisliste thead th,
+  .preisliste tbody th,
+  .preisliste td {
+    display: block;
+    width: auto;
+    padding: 0;
+    border: 0;
+  }
+  .preisliste thead th {
+    padding-block: 0.65rem;
+  }
+  .preisliste thead th:nth-child(2) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .preisliste thead th:last-child {
+    grid-column: 2;
+    width: auto;
+  }
+  /* Leistung und Hinweis darunter: eine gemeinsame rechte Kante */
+  .preisliste tbody th,
+  .preisliste .preisliste__hinweis {
+    grid-column: 1;
+    max-width: 40rem;
+  }
+  .preisliste .preisliste__hinweis {
+    margin-top: 0.45rem;
+  }
+  .preisliste .preisliste__preis {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    width: auto;
+  }
+}
+@media (max-width: 760px) {
+  .preisliste caption {
+    display: block;
+  }
+  .preisliste tbody th + td {
+    margin-top: 0.45rem;
+  }
+  .preisliste__label {
+    display: block;
+    margin-bottom: 0.1rem;
+    font-size: var(--fs-label);
+    font-weight: 650;
+    line-height: 1.3;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-weich);
+  }
+  .preisliste thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .preisliste,
+  .preisliste tbody,
+  .preisliste tr,
+  .preisliste tbody th,
+  .preisliste td {
+    display: block;
+    width: auto;
+  }
+  .preisliste tr {
+    padding-block: 1.1rem;
+    border-bottom: 1px solid var(--linie);
+  }
+  .preisliste tbody th,
+  .preisliste td {
+    padding: 0;
+    border: 0;
+  }
+  .preisliste .preisliste__preis {
+    width: auto;
+    margin-top: 0.35rem;
+    text-align: left;
+  }
+  .preisliste td + td {
+    margin-top: 0.45rem;
+  }
+  /* Mit sichtbarer Beschriftung („Voraussichtliche Kosten“) mehr Luft zur Zeile darüber */
+  .preisliste td.preisliste__preis:has(> .preisliste__label) {
+    margin-top: 0.9rem;
+  }
+}
+/* Sehr schmal: lange Wörter in Leistung, Beschreibung und Hinweis dürfen getrennt werden */
+@media (max-width: 479px) {
+  .preisliste tbody th,
+  .preisliste .preisliste__hinweis {
+    hyphens: auto;
+    hyphenate-limit-chars: 12 5 5;
+  }
+}
+
+/* Kurzliste mit Punktlinie (Auszug aus der Preisliste) */
+.punktliste li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding-block: 0.95rem;
+  border-bottom: 1px solid var(--linie-zart);
+}
+.punktliste__name {
+  font-weight: 550;
+  line-height: 1.4;
+}
+.punktliste__punkte {
+  flex: 1;
+  min-width: 1.25rem;
+  height: 0;
+  border-bottom: 1.5px dotted color-mix(in srgb, var(--text) 42%, transparent);
+  transform: translateY(-0.28em);
+}
+/* Wert ruhig wie die Kostenspalte der .preisliste: Figtree 600, Tabellenziffern, Dunkelblau. Beträge
+   brechen nie um (fest(): „ca. 80–115 €“ bleibt ganz); mehrteilige Angaben mit preisText() aus
+   lib/text.ts ausgeben – dann bricht nur nach dem Komma um. */
+.punktliste__wert {
+  max-width: 60%;
+  text-align: right;
+  font-family: var(--schrift-sans);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-weight: 600; /* wie .preisliste__betrag – Beträge sehen überall gleich aus */
+  color: var(--blau-900);
+  hyphens: manual;
+  text-wrap: balance;
+}
+@media (max-width: 480px) {
+  .punktliste li {
+    flex-wrap: wrap;
+    gap: 0.1rem 0.75rem;
+  }
+  .punktliste__name {
+    flex: 1 1 100%;
+  }
+  .punktliste__punkte {
+    display: none;
+  }
+  .punktliste__wert {
+    max-width: none;
+    text-align: left;
+  }
+}

@@ -1,0 +1,208 @@
+---
+/**
+ * Notfallband – ruhiger, aber eindeutiger Notfallhinweis in Sand (kein Alarmrot):
+ * Warnzeichen, kurzer Symptomtext und zwei gut antippbare Nummern-Pillen
+ * 112 (Rettungsdienst) und 116 117 (ärztlicher Bereitschaftsdienst).
+ *
+ * <Notfallband />                    eigenständig, rundum gerundet
+ * <Notfallband angedockt />          schließt unten an die PraxisTafel an
+ * <Notfallband text="…" />           eigener Symptomtext
+ * Standardtext: notfall.band.text aus src/inhalte/notfall.ts (mit Prüf-Marke im Entwurf).
+ */
+import Icon from './Icon.astro';
+import Pruefen from './Pruefen.astro';
+import { praxis } from '../data/praxis';
+import { notfall } from '../inhalte/notfall';
+import { geschuetzt, fest } from '../lib/text';
+
+interface Props {
+  angedockt?: boolean;
+  titel?: string;
+  text?: string;
+  class?: string;
+}
+const {
+  angedockt = false,
+  titel = 'Im Notfall',
+  text = notfall.band.text,
+  class: klasse,
+} = Astro.props;
+/* Prüf-Marke nur zum Standardtext – eigene Texte (z. B. notfall.hinweisOnline) bringen keine mit */
+const textPruefen = Astro.props.text ? undefined : notfall.band.pruefen;
+const { rettungsdienst, bereitschaft } = praxis.notfall;
+---
+
+<div class:list={['notfallband', angedockt && 'notfallband--angedockt', klasse]} role="note" aria-label="Hinweis für Notfälle">
+  <div class="notfallband__text">
+    <span class="notfallband__icon"><Icon name="warnung" groesse="1.5rem" /></span>
+    <p>
+      <strong>{fest(titel)}</strong>
+      <span>{fest(text)} <Pruefen text={textPruefen} /></span>
+    </p>
+  </div>
+  <ul class="notfallband__nummern">
+    <li>
+      <a class="notfallband__pille" href={rettungsdienst.href}>
+        <span class="notfallband__nr">{rettungsdienst.nummer}</span>
+        <span class="notfallband__wer">Rettungsdienst</span>
+      </a>
+    </li>
+    <li>
+      <a class="notfallband__pille" href={bereitschaft.href}>
+        <span class="notfallband__nr">{geschuetzt(bereitschaft.nummer)}</span>
+        <span class="notfallband__wer">Ärztlicher Bereitschaftsdienst</span>
+      </a>
+    </li>
+  </ul>
+</div>
+
+<style>
+  .notfallband {
+    --text: var(--blau-900);
+    --text-weich: var(--blau-500);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.1rem 2.5rem;
+    padding: 1.2rem clamp(1.25rem, 3vw, 2.5rem);
+    border-radius: var(--r-l);
+    background: var(--sand-200);
+    color: var(--blau-900);
+  }
+  .notfallband--angedockt {
+    border-radius: 0 0 var(--r-l) var(--r-l);
+  }
+  .notfallband__text {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex: 1 1 24rem;
+    min-width: 0;
+  }
+  .notfallband__icon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 50%;
+    background: var(--blau-900);
+    color: var(--sand-100);
+  }
+  .notfallband__icon :global(.icon) {
+    transform: translateY(-1px);
+  }
+  .notfallband__text p {
+    font-size: var(--fs-klein);
+    line-height: 1.45;
+    color: var(--blau-500);
+    max-width: 36em;
+  }
+  .notfallband__text strong {
+    display: block;
+    font-size: var(--fs-text);
+    font-weight: 650;
+    color: var(--blau-900);
+  }
+  .notfallband__nummern {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+  .notfallband__pille {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.8rem;
+    min-height: 3.5rem;
+    padding: 0.35rem 1.4rem 0.35rem 1.25rem;
+    border-radius: var(--r-pille);
+    background: var(--blau-900);
+    color: var(--sand-100);
+    text-decoration: none;
+    transition: background-color var(--dauer) var(--kurve);
+  }
+  .notfallband__pille:hover {
+    background: var(--blau-700);
+  }
+  .notfallband__nr {
+    font-family: var(--schrift-serif);
+    font-size: 2rem;
+    font-weight: 420;
+    line-height: 1;
+    font-variant-numeric: lining-nums;
+    white-space: nowrap;
+  }
+  .notfallband__wer {
+    font-size: 1rem;
+    font-weight: 500;
+    line-height: 1.2;
+    color: #d5dce6;
+  }
+  @media (max-width: 720px) {
+    .notfallband {
+      padding-block: 1.35rem;
+    }
+    .notfallband__text {
+      align-items: flex-start;
+    }
+    .notfallband__nummern {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      width: 100%;
+    }
+    .notfallband__pille {
+      width: 100%;
+      justify-content: flex-start;
+    }
+    /* keine Mindestbreite: die Beschriftung folgt direkt auf die Nummer (keine Lücke nach „112“) */
+    .notfallband__wer {
+      font-size: var(--fs-klein);
+      hyphens: auto;
+    }
+  }
+  /* Telefonbreite: Das Warnzeichen steht neben dem Titel, der Text darunter nutzt die ganze
+     Breite – sonst liefe der Notfalltext neben dem Zeichen in einer schmalen Spalte über acht Zeilen. */
+  @media (max-width: 520px) {
+    .notfallband__text {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      column-gap: 0.75rem;
+      row-gap: 0.6rem;
+      align-items: center;
+    }
+    .notfallband__text p {
+      display: contents;
+    }
+    .notfallband__icon {
+      width: 2.5rem;
+      height: 2.5rem;
+    }
+    .notfallband__text > p > span {
+      grid-column: 1 / -1;
+    }
+  }
+  /* Sehr schmal: Neben „116 117“ bräche „Ärztlicher Bereitschaftsdienst“ dreizeilig mit Trennung.
+     Ruhiger: Beschriftung oben, Nummer darunter (beide Flächen gleich aufgebaut). */
+  @media (max-width: 380px) {
+    .notfallband {
+      padding-inline: 1rem;
+    }
+    .notfallband__pille {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.15rem;
+      min-height: 0;
+      padding: 0.7rem 1.1rem 0.75rem;
+      border-radius: var(--r-m);
+    }
+    .notfallband__wer {
+      order: -1;
+      font-size: var(--fs-mini);
+      hyphens: manual;
+    }
+    .notfallband__nr {
+      font-size: 1.75rem;
+    }
+  }
+</style>

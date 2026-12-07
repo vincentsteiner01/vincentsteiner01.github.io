@@ -1,0 +1,706 @@
+---
+/**
+ * LeistungsKacheln – die sechs Leistungsbereiche als Bildkacheln (Nachfolger der Leistungsliste).
+ *
+ * Jede Kachel: Foto 4:3 (leicht eingerückt auf einer hellen Karte), darauf die Nummer 01–06,
+ * darunter Titel in weicher Serif, Unterzeile (kursiv) und die Stichworte als ruhige Zeile
+ * („ · “, höchstens zwei Zeilen, danach „…“). Ein runder Pfeil sitzt auf der Bildkante.
+ * Die GANZE Kachel führt auf `${basis}${slug}/` (ein Link im Titel, Fläche über ::after –
+ * ein Tab-Halt je Kachel). Ein `verweis` (z. B. zur Kostenübersicht) bleibt ein eigener,
+ * bedienbarer Link darüber (keine verschachtelten Links).
+ *
+ * <LeistungsKacheln bereiche={bereiche} />
+ * <LeistungsKacheln bereiche={bereiche} ebene="h2" ton="sand" class="start-kacheln" />
+ * Bereich: { slug, nummer, titel, claim, stichworte, verweis?: { label, href } }
+ * (gleiche Form wie bei der Leistungsliste, passt zum Typ Leistungsbereich)
+ *
+ * Bilder: aus `bilder` (Standard fotos.leistungen, Schlüssel = slug). Fehlt ein Bild, steht
+ * eine ruhige Fläche Sand → Türkis mit der feinen Ginkgo-Linie da (rein schmückend).
+ * Symbolbilder tragen die Marke „Symbolbild“ und „Symbolbild: “ vor dem Alternativtext.
+ *
+ * Raster: 1 Spalte, ab 600 px 2, ab 1024 px 3 Spalten.
+ * Bewegung (Hover, Tastaturfokus): Karte hebt sich mit --schatten-karte, Foto zoomt 1.04 im
+ * Rahmen, Pfeil füllt sich und rückt. Touch: Pfeil von Anfang an gefüllt, beim Antippen gibt
+ * die Karte leicht nach. Reduzierte Bewegung: keine Verschiebung, kein Zoom.
+ *
+ * Haken für Seiten-Dekor (z. B. wachsender Ginkgo-Stiel neben dem Raster):
+ *   - Wurzel `.leistungskacheln` (+ `class`, `id`, `data-…` werden durchgereicht) ist
+ *     `position: relative` und bildet einen eigenen Stapelkontext.
+ *   - Slot `deko`: liegt in `.leistungskacheln__deko` (aria-hidden, absolut über die ganze
+ *     Fläche, ohne Klicks, unter den Kacheln). Der Inhalt darf über den Rand hinausragen.
+ *   - `--kacheln-einzug` (Standard 0): Einzug links für das Raster, z. B. Platz für den Stiel.
+ *   - `--kacheln-anzahl` und je Kachel `--i` (0, 1, 2 …) stehen als CSS-Variablen bereit.
+ *   - `--kachel-grund`: Kartenfläche (Standard je `ton`).
+ */
+import { Picture } from 'astro:assets';
+import type { HTMLAttributes } from 'astro/types';
+import Icon from './Icon.astro';
+import { fotos, type Bild } from '../data/fotos';
+import { BLATT_BOX, blattViewBox } from '../lib/ginkgo';
+import { fest, titelText } from '../lib/text';
+
+interface Bereich {
+  slug: string;
+  nummer: string;
+  titel: string;
+  claim: string;
+  stichworte: string[];
+  verweis?: { label: string; href: string };
+}
+interface Props extends Omit<HTMLAttributes<'div'>, 'class'> {
+  bereiche: Bereich[];
+  /** Pfad vor dem Slug */
+  basis?: string;
+  /** Ebene der Kacheltitel (Standard h3) */
+  ebene?: 'h2' | 'h3';
+  /** Fotos je slug (Standard fotos.leistungen); fehlende Bilder = ruhige Ginkgo-Fläche */
+  bilder?: Record<string, Bild | undefined>;
+  /** Kartenfläche: hell = Sand-50 (für Abschnitte auf Sand, Sandtief, Türkis) · sand = Sand-100 (für helle Abschnitte) */
+  ton?: 'hell' | 'sand';
+  /** Jede Kachel trägt den slug als id – so führen Links wie /leistungen/#akut auch ohne Skript zur Kachel */
+  anker?: boolean;
+  class?: string;
+}
+const {
+  bereiche,
+  basis = '/leistungen/',
+  ebene: Titel = 'h3',
+  bilder = fotos.leistungen,
+  ton = 'hell',
+  anker = false,
+  class: klasse,
+  style: stil,
+  ...rest
+} = Astro.props;
+
+/** Breiten für srcset: bis etwa zur doppelten Anzeigebreite (1 Spalte bei 599 px ≈ 530 px) */
+const BREITEN = [320, 400, 560, 720, 880, 1080];
+/**
+ * Anzeigebreite des Fotos (Kachel minus 2 × 0.5rem Einzug):
+ * ≥ 1024 px: (Inhaltsbreite − 2 Spalt) / 3 – 280 px bei 1024, 389 px bei 1440
+ * 600–1023 px: (Inhaltsbreite − Spalt) / 2 – 41–43 vw
+ * darunter: Seitenbreite − 2 × Seitenrand − Einzug – 100vw − 3.5rem
+ */
+const GROESSEN = '(min-width: 1024px) min(25rem, 29vw), (min-width: 600px) 43vw, calc(100vw - 3.5rem)';
+
+const breitenFuer = (b: Bild) => {
+  const passend = BREITEN.filter((w) => w <= b.src.width);
+  return passend.length ? passend : [b.src.width];
+};
+const altFuer = (b: Bild) => (b.symbolbild && b.alt ? `Symbolbild: ${b.alt}` : b.alt);
+const hatDeko = Astro.slots.has('deko');
+const stilWurzel = [`--kacheln-anzahl: ${bereiche.length}`, typeof stil === 'string' ? stil : ''].filter(Boolean).join('; ');
+---
+
+<div class:list={['leistungskacheln', `leistungskacheln--${ton}`, klasse]} style={stilWurzel} data-leistungskacheln {...rest}>
+  {
+    hatDeko && (
+      <div class="leistungskacheln__deko" aria-hidden="true">
+        <slot name="deko" />
+      </div>
+    )
+  }
+  <ol class="kacheln">
+    {
+      bereiche.map((b, i) => {
+        const bild = bilder?.[b.slug];
+        const motiv = (i % 3) + 1;
+        return (
+          <li class="kacheln__eintrag" id={anker ? b.slug : undefined} style={`--i: ${i}`} data-einblenden>
+            <div class="kachel">
+              <div class="kachel__text">
+                <div class="kachel__kopf">
+                  <Titel class="kachel__titel">
+                    <a class="kachel__link" href={`${basis}${b.slug}/`}>
+                      {titelText(b.titel)}
+                    </a>
+                  </Titel>
+                  <p class="kachel__claim">{fest(b.claim)}</p>
+                </div>
+                {b.stichworte.length > 0 && (
+                  <ul class="kachel__stichworte" data-stichworte>
+                    {b.stichworte.map((s) => (
+                      <li>{fest(s)}</li>
+                    ))}
+                  </ul>
+                )}
+                {b.verweis && (
+                  <p class="kachel__verweis">
+                    <a href={b.verweis.href}>{fest(b.verweis.label)}</a>
+                  </p>
+                )}
+              </div>
+
+              <div class="kachel__bild">
+                <div class:list={['kachel__rahmen', bild ? 'kachel__rahmen--foto' : `kachel__rahmen--leer kachel__rahmen--motiv-${motiv}`]}
+                  style={bild?.fokus ? `--fokus: ${bild.fokus}` : undefined}>
+                  {bild ? (
+                    <Picture
+                      src={bild.src}
+                      alt={altFuer(bild)}
+                      formats={['avif', 'webp']}
+                      widths={breitenFuer(bild)}
+                      sizes={GROESSEN}
+                      quality={72}
+                      class="kachel__img"
+                      pictureAttributes={{ class: 'kachel__picture' }}
+                    />
+                  ) : (
+                    <svg class="kachel__blatt" viewBox={blattViewBox} aria-hidden="true" focusable="false">
+                      <use href="#ginkgo-linie-ruhig" x={BLATT_BOX.x} y={BLATT_BOX.y} width={BLATT_BOX.w} height={BLATT_BOX.h} />
+                    </svg>
+                  )}
+                  <span class="kachel__nr" aria-hidden="true">
+                    {b.nummer}
+                  </span>
+                  {bild?.symbolbild && (
+                    <span class="kachel__marke" aria-hidden="true">
+                      Symbolbild
+                    </span>
+                  )}
+                </div>
+                <span class="kachel__pfeil" aria-hidden="true">
+                  <Icon name="pfeil" />
+                </span>
+              </div>
+            </div>
+          </li>
+        );
+      })
+    }
+  </ol>
+</div>
+
+<script>
+  /*
+   * Stichworte auf zwei Zeilen kürzen – nur ganze Stichworte, am Ende „· …“ (wenn es noch passt).
+   * Ausgeblendete Stichworte bleiben für Screenreader lesbar (Klasse ist-weg = nur-vorlesen).
+   * Läuft für alle Kachel-Raster der Seite; misst neu, wenn sich die Breite ändert.
+   */
+  const ZEILEN = 2;
+  const listen = Array.from(document.querySelectorAll<HTMLElement>('[data-stichworte]'));
+
+  function kuerze(liste: HTMLElement) {
+    const eintraege = Array.from(liste.children) as HTMLElement[];
+    eintraege.forEach((li) => li.classList.remove('ist-letzt', 'ist-ende', 'ist-weg'));
+    const stil = getComputedStyle(liste);
+    const zeile = parseFloat(stil.lineHeight) || parseFloat(stil.fontSize) * 1.55;
+    const oben = liste.getBoundingClientRect().top + parseFloat(stil.borderTopWidth) + parseFloat(stil.paddingTop);
+    const grenze = oben + ZEILEN * zeile + 1;
+    const passt = (li: HTMLElement) => li.getBoundingClientRect().bottom <= grenze;
+
+    const erster = eintraege.findIndex((li) => !passt(li));
+    if (erster < 0) return;
+    for (let j = Math.max(1, erster); j < eintraege.length; j++) eintraege[j].classList.add('ist-weg');
+    if (erster === 0) return; /* schon das erste Stichwort ist länger als zwei Zeilen: max-height schneidet */
+    /* „· …“ an das letzte sichtbare Stichwort; passt das nicht mehr, endet die Zeile ohne Zeichen
+       (lieber ein Stichwort mehr als die Auslassungspunkte) */
+    const letztes = eintraege[erster - 1];
+    letztes.classList.add('ist-letzt');
+    if (!passt(letztes)) letztes.classList.replace('ist-letzt', 'ist-ende');
+  }
+
+  if (listen.length) {
+    const breiten = new WeakMap<Element, number>();
+    const alle = () => listen.forEach(kuerze);
+    if (typeof ResizeObserver === 'function') {
+      const beobachter = new ResizeObserver((eintraege) => {
+        eintraege.forEach((e) => {
+          const breite = Math.round(e.contentRect.width);
+          if (breiten.get(e.target) === breite) return;
+          breiten.set(e.target, breite);
+          kuerze(e.target as HTMLElement);
+        });
+      });
+      listen.forEach((l) => beobachter.observe(l));
+    } else {
+      alle();
+      window.addEventListener('resize', alle, { passive: true });
+    }
+    /* Schriften verändern die Breiten: nach dem Laden noch einmal messen */
+    document.fonts?.ready.then(alle);
+  }
+</script>
+
+<style>
+  /* ---------- Wurzel: Haken für Seiten-Dekor ---------- */
+  .leistungskacheln {
+    --kachel-grund: var(--sand-50);
+    --kachel-einzug: 0.5rem; /* Abstand Foto ↔ Kartenrand */
+    --kachel-r: var(--r-l);
+    position: relative;
+    isolation: isolate;
+  }
+  .leistungskacheln--sand {
+    --kachel-grund: var(--sand-100);
+  }
+  .leistungskacheln__deko {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  /* ---------- Raster ---------- */
+  .kacheln {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(1.25rem, 3vw, 2rem) var(--spalt);
+    padding-inline-start: var(--kacheln-einzug, 0);
+  }
+  @media (min-width: 600px) {
+    .kacheln {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 1024px) {
+    .kacheln {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .kacheln__eintrag {
+    display: flex;
+    min-width: 0;
+  }
+  /* Einblenden (seite.ts): Kacheln einer Reihe kommen leicht nacheinander */
+  @media (min-width: 600px) {
+    .kacheln__eintrag.kommt:nth-child(even) {
+      transition-delay: 70ms;
+    }
+  }
+  @media (min-width: 1024px) {
+    .kacheln__eintrag.kommt:nth-child(even) {
+      transition-delay: 0ms;
+    }
+    .kacheln__eintrag.kommt:nth-child(3n + 2) {
+      transition-delay: 70ms;
+    }
+    .kacheln__eintrag.kommt:nth-child(3n) {
+      transition-delay: 140ms;
+    }
+  }
+
+  /* ---------- Karte ---------- */
+  .kachel {
+    /* helle Karte: Textfarben immer für hellen Grund (auch in .auf-dunkel); --fokus bleibt der des
+       Abschnitts, weil der Fokusring außen um die Karte liegt */
+    --text: var(--blau-900);
+    --text-weich: var(--blau-500);
+    --akzent: var(--petrol-700);
+    --akzent-stark: var(--petrol-800);
+    --linie: rgb(20 38 63 / 0.2);
+    --linie-zart: rgb(20 38 63 / 0.11);
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: var(--kachel-einzug);
+    border-radius: var(--kachel-r);
+    background: var(--kachel-grund);
+    box-shadow: inset 0 0 0 1px var(--linie-zart);
+    transition:
+      box-shadow var(--dauer) var(--kurve),
+      transform var(--dauer) var(--kurve);
+  }
+
+  /* Foto steht oben, folgt im Quelltext aber dem Titel (Screenreader: erst Titel, dann Bild) */
+  .kachel__bild {
+    order: -1;
+    position: relative;
+  }
+  .kachel__rahmen {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    aspect-ratio: 4 / 3;
+    border-radius: calc(var(--kachel-r) - var(--kachel-einzug));
+    /* ruhige Fläche – auch Grund, solange ein Foto lädt */
+    background:
+      radial-gradient(95% 70% at 22% 8%, rgb(251 248 242 / 0.65), transparent 64%),
+      linear-gradient(162deg, var(--sand-200) 6%, #e6e2d0 48%, var(--tuerkis-100) 98%);
+    color: var(--tuerkis-500);
+  }
+  .kachel__rahmen :global(.kachel__picture) {
+    position: absolute;
+    inset: 0;
+    display: block;
+  }
+  .kachel__rahmen :global(.kachel__img),
+  .kachel__blatt {
+    transition: transform calc(var(--dauer) * 2) var(--kurve);
+  }
+  .kachel__rahmen :global(.kachel__img) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: var(--fokus, 50% 50%);
+  }
+  /* feine Innenkante: helle Fotos behalten auf hellem Grund ihre Form */
+  .kachel__rahmen--foto::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px rgb(20 38 63 / 0.08);
+    pointer-events: none;
+  }
+
+  /* ---------- Fläche ohne Foto: feine Ginkgo-Linie ---------- */
+  .kachel__blatt {
+    position: absolute;
+    overflow: visible;
+    opacity: 0.8;
+  }
+  .kachel__rahmen--motiv-1 .kachel__blatt {
+    left: 34%;
+    top: 14%;
+    width: 52%;
+    rotate: -9deg;
+    transform-origin: 50% 60%;
+  }
+  .kachel__rahmen--motiv-2 .kachel__blatt {
+    left: -10%;
+    bottom: -44%;
+    width: 86%;
+    rotate: 12deg;
+    transform-origin: 50% 80%;
+  }
+  .kachel__rahmen--motiv-3 .kachel__blatt {
+    left: 40%;
+    bottom: -34%;
+    width: 80%;
+    rotate: -24deg;
+    transform-origin: 50% 80%;
+  }
+
+  /* ---------- Marken auf dem Foto ---------- */
+  .kachel__nr {
+    position: absolute;
+    z-index: 2;
+    top: 0.75rem;
+    left: 0.75rem;
+    display: grid;
+    place-items: center;
+    min-width: 2.75rem;
+    height: 2.75rem;
+    padding-inline: 0.55rem;
+    border-radius: var(--r-pille);
+    background: rgb(251 248 242 / 0.9);
+    box-shadow: inset 0 0 0 1px rgb(20 38 63 / 0.06);
+    color: var(--petrol-700);
+    font-family: var(--schrift-serif);
+    font-style: italic;
+    font-weight: 400;
+    font-size: 1.1875rem;
+    line-height: 1;
+    font-variant-numeric: lining-nums;
+    letter-spacing: 0.01em;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
+  .kachel__marke {
+    position: absolute;
+    z-index: 2;
+    left: 0.75rem;
+    bottom: 0.75rem;
+    padding: 0.2rem 0.6rem 0.22rem;
+    border-radius: var(--r-pille);
+    background: rgb(251 248 242 / 0.86);
+    color: var(--blau-900);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    line-height: 1.4;
+    text-transform: uppercase;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
+
+  /* Pfeil: runder Knopf auf der Bildkante (rein schmückend – der Link ist der Titel) */
+  .kachel__pfeil {
+    position: absolute;
+    z-index: 2;
+    right: 1rem;
+    bottom: -1.375rem;
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 50%;
+    background: var(--kachel-grund);
+    box-shadow:
+      0 0 0 4px var(--kachel-grund),
+      inset 0 0 0 1px var(--linie);
+    color: var(--petrol-700);
+    transition:
+      background-color var(--dauer) var(--kurve),
+      color var(--dauer) var(--kurve),
+      box-shadow var(--dauer) var(--kurve);
+  }
+  .kachel__pfeil :global(.icon) {
+    transition: transform var(--dauer) var(--kurve);
+  }
+
+  /* ---------- Text ---------- */
+  .kachel__text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    padding: 1.6rem 0.75rem 0.85rem;
+  }
+  .kachel__kopf {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+  .kachel__titel {
+    font-size: clamp(1.375rem, 1.21rem + 0.45vw, 1.625rem);
+    line-height: 1.16;
+    font-weight: 400;
+    color: var(--text);
+    transition: color var(--dauer) var(--kurve);
+  }
+  .kachel__link {
+    text-decoration: none;
+    color: inherit;
+  }
+  /* ganze Kachel als Linkfläche */
+  .kachel__link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    border-radius: var(--kachel-r);
+  }
+  /* Fokusring um die ganze Karte statt um den Titel */
+  .kachel__link:focus-visible {
+    outline: none;
+  }
+  .kachel__link:focus-visible::after {
+    outline: 3px solid var(--fokus);
+    outline-offset: 3px;
+  }
+  .kachel__claim {
+    font-family: var(--schrift-serif);
+    font-style: italic;
+    font-size: 1.0625rem;
+    line-height: 1.4;
+    color: var(--text-weich);
+    text-wrap: pretty;
+  }
+  /* Stichworte: ruhige Zeile mit „ · “, höchstens zwei Zeilen. „·“ hängt mit geschütztem Leerzeichen
+     am Stichwort davor und beginnt nie eine Zeile. Was nicht ganz in die zwei Zeilen passt, blendet
+     das Skript oben aus (für Screenreader bleibt es lesbar); das letzte sichtbare Stichwort endet
+     mit „· …“ – oder ohne Zeichen, wenn die Punkte nicht mehr in die Zeile passen.
+     Ohne Skript schneidet max-height nach zwei Zeilen ab. */
+  .kachel__stichworte {
+    position: relative;
+    overflow: hidden;
+    max-height: calc(0.75rem + 1px + 2 * 1.55em);
+    margin-top: 0.55rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--linie-zart);
+    font-size: var(--fs-mini);
+    line-height: 1.55;
+    color: var(--text-weich);
+  }
+  .kachel__stichworte li {
+    display: inline;
+  }
+  /* zweite Angabe: Trenner für Screenreader stumm (ältere Browser nehmen die erste) */
+  .kachel__stichworte li:not(:last-child)::after {
+    content: '\00a0· ';
+    content: '\00a0· ' / '';
+    color: var(--akzent);
+    font-weight: 600;
+  }
+  .kachel__stichworte li.ist-letzt::after {
+    content: '\00a0·\00a0…';
+    content: '\00a0·\00a0…' / '';
+    color: var(--akzent);
+    font-weight: 600;
+  }
+  .kachel__stichworte li.ist-ende::after {
+    content: none;
+  }
+  .kachel__stichworte li.ist-weg {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .kachel__verweis {
+    position: relative;
+    z-index: 4; /* über der Linkfläche der Kachel */
+    margin-top: 0.15rem;
+  }
+  .kachel__verweis a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding-block: 0.4rem;
+    font-size: var(--fs-mini);
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--akzent);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+    text-underline-offset: 0.3em;
+  }
+  .kachel__verweis a:hover {
+    color: var(--akzent-stark);
+    text-decoration-color: currentColor;
+  }
+
+  /* ---------- Zustände ---------- */
+  /* Tastatur (und Maus, wo es Hover gibt): Karte hebt sich, Pfeil füllt sich, Titel in Petrol */
+  .kachel:focus-within {
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--akzent) 30%, transparent),
+      var(--schatten-karte);
+  }
+  .kachel:focus-within .kachel__pfeil {
+    background: var(--petrol-700);
+    box-shadow: 0 0 0 4px var(--kachel-grund);
+    color: #fff;
+  }
+  .kachel:focus-within .kachel__titel {
+    color: var(--akzent-stark);
+  }
+  @media (hover: hover) {
+    .kachel:hover {
+      box-shadow:
+        inset 0 0 0 1px color-mix(in srgb, var(--akzent) 30%, transparent),
+        var(--schatten-karte);
+    }
+    .kachel:hover .kachel__pfeil {
+      background: var(--petrol-700);
+      box-shadow: 0 0 0 4px var(--kachel-grund);
+      color: #fff;
+    }
+    .kachel:hover .kachel__titel {
+      color: var(--akzent-stark);
+    }
+  }
+
+  /* Bewegung nur, wenn erwünscht */
+  @media (prefers-reduced-motion: no-preference) {
+    .kachel:focus-within {
+      transform: translateY(-4px);
+    }
+    .kachel:focus-within .kachel__rahmen :global(.kachel__img),
+    .kachel:focus-within .kachel__blatt {
+      transform: scale(1.04);
+    }
+    .kachel:focus-within .kachel__pfeil :global(.icon) {
+      transform: translateX(3px);
+    }
+  }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .kachel:hover {
+      transform: translateY(-4px);
+    }
+    .kachel:hover .kachel__rahmen :global(.kachel__img),
+    .kachel:hover .kachel__blatt {
+      transform: scale(1.04);
+    }
+    .kachel:hover .kachel__pfeil :global(.icon) {
+      transform: translateX(3px);
+    }
+  }
+
+  /* Touch (kein Hover): Pfeil von Anfang an gefüllt, beim Antippen gibt die Karte nach */
+  @media (hover: none) {
+    .kachel__pfeil {
+      background: var(--petrol-700);
+      box-shadow: 0 0 0 4px var(--kachel-grund);
+      color: #fff;
+    }
+    .kachel:active {
+      box-shadow:
+        inset 0 0 0 1px color-mix(in srgb, var(--akzent) 30%, transparent),
+        var(--schatten-karte);
+    }
+  }
+  @media (hover: none) and (prefers-reduced-motion: no-preference) {
+    .kachel:active {
+      transform: scale(0.985);
+    }
+  }
+
+  /* ---------- schmale Kacheln (2 Spalten bei 600–767 px) ---------- */
+  @media (min-width: 600px) and (max-width: 767px) {
+    .kachel__text {
+      padding-inline: 0.6rem;
+    }
+    .kachel__titel {
+      font-size: 1.3125rem;
+    }
+  }
+
+  /* ---------- Reihen fluchten (ab 600 px) ----------
+     Die Trennlinie mit den Stichworten liegt in jeder Kachelreihe auf einer Linie (subgrid über vier
+     Zeilen: Foto · Titel mit Unterzeile · Stichworte · Verweis) – auch wenn Titel oder Unterzeile
+     zweizeilig sind. Titel und Unterzeile bleiben zusammen. Ohne subgrid bleibt die einfache Spalte. */
+  @supports (grid-template-rows: subgrid) {
+    @media (min-width: 600px) {
+      .kacheln__eintrag {
+        display: grid;
+        grid-row: span 4;
+        grid-template-rows: subgrid;
+        row-gap: 0;
+      }
+      .kachel {
+        --text-x: 0.75rem;
+        display: grid;
+        grid-row: span 4;
+        grid-template-rows: subgrid;
+        row-gap: 0;
+        padding-bottom: calc(var(--kachel-einzug) + 0.85rem);
+      }
+      .kachel__text {
+        display: contents;
+      }
+      .kachel__bild {
+        grid-row: 1;
+      }
+      .kachel__kopf {
+        grid-row: 2;
+        padding: 1.6rem var(--text-x) 0;
+      }
+      .kachel__stichworte {
+        grid-row: 3;
+        align-self: start;
+        margin-inline: var(--text-x);
+      }
+      .kachel__verweis {
+        grid-row: 4;
+        align-self: end;
+        margin-inline: var(--text-x);
+      }
+    }
+    @media (min-width: 600px) and (max-width: 767px) {
+      .kachel {
+        --text-x: 0.6rem;
+      }
+    }
+  }
+
+  @media print {
+    .kachel {
+      break-inside: avoid;
+      box-shadow: inset 0 0 0 1px var(--linie);
+    }
+    .kachel__pfeil {
+      display: none;
+    }
+  }
+</style>

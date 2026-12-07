@@ -1,0 +1,54 @@
+---
+/**
+ * Pruefen – einheitliche Markierung für alles, was die Praxis noch bestätigen muss.
+ * Rendert NUR, solange ENTWURF und PRUEFHINWEISE in src/data/praxis.ts auf true stehen.
+ *
+ * Standard: kleine gepunktete Pille „noch zu bestätigen“; der Prüftext erscheint
+ * beim Überfahren, Antippen oder per Tastatur – einmal (kein zusätzliches title-Attribut,
+ * Screenreader lesen Pille und Text über aria-label). Der Aufklapptext ist kein eigenes
+ * Tab-Ziel, auch wenn er scrollt (tabindex="-1").
+ * Mit `offen` steht der Prüftext sichtbar daneben (für Listen und Faktenblöcke).
+ *
+ * <Pruefen text={sprechzeitenHinweise.pruefen} />
+ * <Pruefen text={anfahrt.pruefenParken} offen />
+ * <Pruefen text="…" kurz="Preis offen" rechts />
+ *
+ * Ist `text` leer oder nicht gesetzt, wird nichts ausgegeben – der Baustein kann
+ * also ohne Abfrage an jede Stelle gesetzt werden: <Pruefen text={eintrag.pruefen} />
+ *
+ * Der Aufklapptext bleibt immer im Bild: höchstens min(28rem, 100vw − 2rem) breit und
+ * min(60vh, 26rem) hoch (längere Texte scrollen); seite.ts verschiebt ihn seitlich und
+ * öffnet ihn nach oben, wenn unten kein Platz ist und er oben ganz unter die klebende
+ * Kopfzeile passt. Escape schließt ihn. `rechts` ist nur die Startausrichtung.
+ */
+import { ENTWURF, PRUEFHINWEISE } from '../data/praxis';
+
+interface Props {
+  /** Was genau ist zu bestätigen? */
+  text?: string;
+  /** Beschriftung der Pille */
+  kurz?: string;
+  /** Prüftext sichtbar ausschreiben statt aufklappen */
+  offen?: boolean;
+  /** Aufklapptext rechtsbündig ausrichten (für Stellen am rechten Rand) */
+  rechts?: boolean;
+  class?: string;
+}
+const { text, kurz = 'noch zu bestätigen', offen = false, rechts = false, class: klasse } = Astro.props;
+const zeigen = ENTWURF && PRUEFHINWEISE && Boolean(text);
+---
+
+{
+  zeigen && (
+    <span
+      class:list={['pruefen', offen && 'pruefen--offen', rechts && 'pruefen--rechts', klasse]}
+      tabindex={offen ? undefined : 0}
+      role="note"
+      aria-label={offen ? undefined : `${kurz}: ${text}`}
+      data-pruefen
+    >
+      <span class="pruefen__pille">{kurz}</span>
+      <span class="pruefen__text" tabindex={offen ? undefined : -1} aria-hidden={offen ? undefined : 'true'}>{text}</span>
+    </span>
+  )
+}

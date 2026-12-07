@@ -1,0 +1,84 @@
+---
+/**
+ * Musterseite für den Baustein GinkgoSplit (noindex, nur im Entwurf).
+ * Bis die Fotos fotos.split.innere / fotos.split.natur da sind, stehen vorhandene Symbolbilder
+ * (haltung, hero, teamPraxis) als Platzhalter; der letzte Split zeigt den Zustand ganz ohne Fotos.
+ */
+import Basis from '../../layouts/Basis.astro';
+import SeitenKopf from '../../components/SeitenKopf.astro';
+import Abschnitt from '../../components/Abschnitt.astro';
+import AbschnittsKopf from '../../components/AbschnittsKopf.astro';
+import GinkgoSplit from '../../components/GinkgoSplit.astro';
+import { fotos } from '../../data/fotos';
+import { startseite } from '../../inhalte/startseite';
+import { praxisSeite } from '../../inhalte/praxis-seite';
+
+const [innere, natur] = startseite.haltung.haelften;
+---
+
+<Basis titel="GinkgoSplit (Entwurf)" beschreibung="Musterseite für den Baustein GinkgoSplit: zwei Bildschirmhälften, ein Ginkgoblatt auf der Naht." noindex>
+  <SeitenKopf
+    brotkrumen={[{ titel: 'Entwurf' }, { titel: 'GinkgoSplit' }]}
+    dachzeile="Baustein im Entwurf"
+    titel="Zwei Hälften, ein Blatt"
+    text="Zeigen Sie mit der Maus auf eine Hälfte oder springen Sie mit der Tabulatortaste hinein: Die passende Blatthälfte leuchtet, die andere Seite wird ruhiger. Auf dem Handy ist die Hälfte vorn, die gerade in der Bildschirmmitte steht."
+  />
+
+  <!-- Variante bild (Startseite) -->
+  <GinkgoSplit
+    variante="bild"
+    links={{
+      ...innere,
+      id: 'muster-innere-medizin',
+      bild: fotos.split.innere ?? fotos.haltung,
+      href: '/praxis/#innere-medizin',
+      linkLabel: 'Mehr zur Inneren Medizin',
+    }}
+    rechts={{
+      ...natur,
+      id: 'muster-naturheilkunde',
+      bild: fotos.split.natur ?? fotos.hero,
+      href: '/praxis/#naturheilverfahren',
+      linkLabel: 'Mehr zur Naturheilkunde',
+    }}
+  />
+
+  <Abschnitt abstand="klein" titelId="farbe-titel">
+    <AbschnittsKopf
+      dachzeile="Variante farbe"
+      titel="Für die Seite Praxis"
+      text="Farbflächen statt Fotos, dazu ein Hintergrundfoto als feine Struktur (Graustufen, weiches Licht, 32 % Deckkraft). Die Prüf-Marken stehen auf dem dunklen Grund."
+      id="farbe-titel"
+    />
+  </Abschnitt>
+
+  <!-- Variante farbe (Seite Praxis) -->
+  <GinkgoSplit
+    variante="farbe"
+    hintergrund={fotos.teamPraxis}
+    links={{ id: 'innere-medizin', ...praxisSeite.innereMedizin }}
+    rechts={{ id: 'naturheilverfahren', ...praxisSeite.naturheilkunde }}
+    mitte="Zwei Hälften, ein Blatt – zusammen Ihre hausärztliche Begleitung."
+  />
+
+  <Abschnitt abstand="klein" titelId="leer-titel">
+    <AbschnittsKopf
+      dachzeile="Ohne Fotos"
+      titel="Solange die Bilder fehlen"
+      text="So sieht die Variante bild aus, wenn fotos.split.innere und fotos.split.natur noch leer sind: ruhige Farbflächen mit feiner Blattzeichnung. Überschriften hier als h3."
+      id="leer-titel"
+    />
+  </Abschnitt>
+
+  <!-- Variante bild ohne Fotos (Platzhalter), Überschriften h3 -->
+  <GinkgoSplit
+    variante="bild"
+    ebene="h3"
+    links={{ ...innere, bild: fotos.split.innere }}
+    rechts={{ ...natur, bild: fotos.split.natur }}
+  />
+
+  <Abschnitt abstand="klein" label="Ende der Musterseite">
+    <p class="vorspann">Ende der Musterseite.</p>
+  </Abschnitt>
+</Basis>

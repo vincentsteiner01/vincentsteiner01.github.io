@@ -1,0 +1,66 @@
+---
+/**
+ * Chip – kleine Marke für Qualifikationen, Stichworte, Kostenhinweise.
+ *
+ * Töne: sand (Standard) · tuerkis · blau · hell · linie
+ *
+ * <Chip>Fachärztin für Innere Medizin</Chip>
+ * <Chip ton="tuerkis" icon="haken">Kassenleistung</Chip>
+ * <Chip href="/selbstzahler/" icon="euro" pfeil>Selbstzahlerleistung</Chip>   als Link (Klickfläche 44 px)
+ * Mehrere Chips in <div class="chips"> oder <ul class="chips"> setzen.
+ *
+ * Bricht der Text zweizeilig um, wird aus der Pille ein weich gerundetes Rechteck.
+ * Der Text läuft durch fest() (kein Umbruch in „E-Mail“, „(m/w/d)“ …).
+ */
+import Icon from './Icon.astro';
+import type { IconName } from '../lib/icons';
+import { festHtml } from '../lib/text';
+
+interface Props {
+  ton?: 'sand' | 'tuerkis' | 'blau' | 'hell' | 'linie';
+  icon?: IconName;
+  /** HTML-Element, Standard span (in Listen: li). Mit href steht der Link im li. */
+  als?: 'span' | 'li';
+  /** Chip als Link */
+  href?: string;
+  /** Pfeil am Ende (nur mit href) */
+  pfeil?: boolean;
+  /** Zusatz nur für Screenreader, z. B. „ – zur Kostenübersicht“ */
+  zusatz?: string;
+  class?: string;
+}
+const { ton = 'sand', icon, als: Element = 'span', href, pfeil = false, zusatz, class: klasse } = Astro.props;
+const klassen = ['chip', ton !== 'sand' && `chip--${ton}`, href && 'chip--link', klasse];
+const inhalt = Astro.slots.has('default') ? festHtml(await Astro.slots.render('default')) : '';
+---
+
+{
+  href ? (
+    Element === 'li' ? (
+      <li class="chips__eintrag">
+        <a class:list={klassen} href={href}>
+          {icon && <Icon name={icon} />}
+          <span>
+            <Fragment set:html={inhalt} />
+            {zusatz && <span class="nur-vorlesen">{zusatz}</span>}
+          </span>
+          {pfeil && <Icon name="pfeil" class="chip__pfeil" />}
+        </a>
+      </li>
+    ) : (
+      <a class:list={klassen} href={href}>
+        {icon && <Icon name={icon} />}
+        <span>
+          <Fragment set:html={inhalt} />
+          {zusatz && <span class="nur-vorlesen">{zusatz}</span>}
+        </span>
+        {pfeil && <Icon name="pfeil" class="chip__pfeil" />}
+      </a>
+    )
+  ) : (
+    <Element class:list={klassen}>
+      {icon && <Icon name={icon} />}
+      <Fragment set:html={inhalt} />
+    </Element>
+  )
+}

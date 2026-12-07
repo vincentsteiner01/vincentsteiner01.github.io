@@ -1,0 +1,460 @@
+---
+/**
+ * Selbstzahlerleistungen (/selbstzahler/) – wie die Praxis nach GOÄ abrechnet
+ * und mit welchen Kosten ungefähr zu rechnen ist.
+ *
+ * Texte: src/inhalte/selbstzahler.ts (fachlich und rechtlich geprüft – hier nichts umformulieren).
+ * Vorgaben für die Darstellung (siehe Kommentar im Inhaltsmodul):
+ * - Die Seite ist keine „Preisliste“: Beträge stehen exakt wie im Modul („ca.“, Spanne, „auf Anfrage“)
+ *   und werden nicht hervorgehoben – gleiche Schrift und gleiches Gewicht wie der Name der Leistung.
+ * - Spalten: Leistung · Hinweis und Abrechnung (GOÄ-Ziffern) · Voraussichtliche Kosten.
+ * - `pruefen` erscheint nur im Entwurf: je Gruppe ein sichtbarer Hinweis, je Position die Marke „offen“.
+ *
+ * Reihenfolge („Die Leute wollen direkt die Preise wissen“):
+ *   SeitenKopf mit Sprungmarken (Gruppen in Seitenreihenfolge, zuletzt „Abrechnung und Ablauf“)
+ *     und dem Foto der lächelnden Patientin (fotos.selbstzahler, wie auf der Startseite) rechts –
+ *     schmal unter den Sprungmarken in voller Breite (Prop „foto“ des SeitenKopfs)
+ *   → #kosten: Orientierungswerte je Gruppe, darunter die Hinweise zur Abrechnung (#abrechnung)
+ *   → #ablauf: die drei Erklärblöcke (Was sind …, So rechnen wir ab, Vor der Leistung …) als
+ *     geschlossene Akkordeons – wer mehr wissen will, klappt auf; Prüftexte stehen in der Antwort
+ *   → Verweis auf die Leistungsbereiche → TerminBand.
+ * Anker: #kosten (verlinkt von /leistungen/…), #gruppen (Sprungmarken, Ziel von „Zur Übersicht“),
+ * je Gruppe #<slug>, #abrechnung, #ablauf und je Erklärblock eine eigene id (öffnet per seite.ts).
+ *
+ * Gemeinsame Bausteine: SeitenKopf mit Sprungmarken, AbschnittsKopf (geteilt), globale .preisliste
+ * (Umbau auf zwei Spalten 761–1100 px, gestapelt darunter), Hinweis groß, Akkordeon.
+ * Seitenlokal bleiben nur: Gruppenkopf über den Tabellenspalten, gestapelt (bis 760 px) die Kosten
+ * direkt unter der Leistung, Marke „offen“ in der Kostenspalte, die zweispaltige Hinweisliste ab
+ * 1000 px und der Zweispalter (Kopf links, Akkordeon rechts) ab 960 px.
+ */
+import Basis from '../layouts/Basis.astro';
+import SeitenKopf from '../components/SeitenKopf.astro';
+import Abschnitt from '../components/Abschnitt.astro';
+import AbschnittsKopf from '../components/AbschnittsKopf.astro';
+import Sprungmarken from '../components/Sprungmarken.astro';
+import Hinweis from '../components/Hinweis.astro';
+import Pruefen from '../components/Pruefen.astro';
+import Icon from '../components/Icon.astro';
+import Akkordeon from '../components/Akkordeon.astro';
+import Leistungsliste from '../components/Leistungsliste.astro';
+import TerminBand from '../components/TerminBand.astro';
+
+import { ENTWURF, PRUEFHINWEISE } from '../data/praxis';
+import { seitenSchema, brotkrumenSchema } from '../lib/schema';
+import { fest, titelText } from '../lib/text';
+import { fotos } from '../data/fotos';
+import {
+  selbstzahlerKopf,
+  selbstzahlerEinleitung,
+  preisgruppen,
+  abrechnungshinweise,
+  selbstzahlerSeo,
+} from '../inhalte/selbstzahler';
+import { vorsorge, impfungenReise, eignungAtteste } from '../inhalte/leistungen';
+
+/* ---------- Leitsatz über den Tabellen: wörtlich aus den Abrechnungshinweisen ---------- */
+const leitsatz = abrechnungshinweise.find((h) => h.includes('unverbindliche Orientierungswerte'));
+
+/* ---------- Abrechnung und Ablauf: die Erklärblöcke als geschlossene Akkordeons ----------
+   Wortlaut unverändert (Titel = Frage, Absätze = Antwort, Prüftext in der Antwort).
+   Feste ids, damit jeder Block verlinkbar bleibt (#so-rechnen-wir-ab öffnet ihn). */
+const ablaufIds = ['was-sind-selbstzahlerleistungen', 'so-rechnen-wir-ab', 'vor-der-leistung'];
+const ablauf = selbstzahlerEinleitung.map((block, i) => ({
+  frage: block.titel,
+  antwort: block.text,
+  pruefen: block.pruefen,
+  id: ablaufIds[i],
+}));
+const ablaufTitel = 'Abrechnung und Ablauf';
+
+/* ---------- Sprungmarken im SeitenKopf: in der Reihenfolge der Seite ----------
+   Kurze Beschriftungen, damit alle Ziele auch schmal auf wenige Zeilen passen (390 px: drei);
+   die Überschrift am Ziel trägt den vollen Titel. Neue Gruppen erscheinen mit ihrem Titel. */
+const kurztitel: Record<string, string> = {
+  'eignung-atteste': 'Eignung und Atteste',
+  'reise-impfungen': 'Reisemedizin',
+  'vorsorge-auf-wunsch': 'Vorsorge auf Wunsch',
+  naturheilkunde: 'Naturheilkunde',
+};
+const sprungmarken = [
+  ...preisgruppen.map((gruppe) => ({ titel: kurztitel[gruppe.slug] ?? gruppe.titel, href: `#${gruppe.slug}` })),
+  ...(ablauf.length ? [{ titel: ablaufTitel, href: '#ablauf' }] : []),
+];
+
+/* ---------- Kostenangabe setzen, ohne den Wortlaut zu ändern ----------
+   „ca. 18–40 €, umfangreiche Stellungnahmen nach Zeitaufwand“ wird nur typografisch gegliedert:
+   erste Zeile bis zum Komma, der Zusatz (.preisliste__zusatz) darunter. Beträge stehen in
+   .preisliste__betrag (bricht nie um) und tragen alle dasselbe Gewicht. */
+type Stueck = { text: string; betrag: boolean };
+const BETRAG = /(?:(?:ca\.|ab|bis)[  ])?\d[\d.–-]*(?:,\d+)?[  ]?€/g;
+
+function stuecke(text: string): Stueck[] {
+  const teile: Stueck[] = [];
+  let ende = 0;
+  for (const treffer of text.matchAll(BETRAG)) {
+    const start = treffer.index ?? 0;
+    if (start > ende) teile.push({ text: text.slice(ende, start), betrag: false });
+    teile.push({ text: treffer[0], betrag: true });
+    ende = start + treffer[0].length;
+  }
+  if (ende < text.length) teile.push({ text: text.slice(ende), betrag: false });
+  return teile;
+}
+
+function kosten(preis: string): { haupt: Stueck[]; zusatz: Stueck[] } {
+  const komma = preis.indexOf(', ');
+  const haupt = stuecke(komma < 0 ? preis : preis.slice(0, komma + 1));
+  const zusatz = komma < 0 ? [] : stuecke(preis.slice(komma + 2));
+  /* Angaben ohne Betrag („auf Anfrage“) stehen im selben Gewicht wie die Beträge */
+  if (!haupt.some((s) => s.betrag)) haupt.forEach((s) => (s.betrag = true));
+  return { haupt, zusatz };
+}
+
+/* ---------- Entwurf: ein Hinweis je Gruppe (nur sichtbar, solange ENTWURF = true) ---------- */
+const entwurfsHinweis =
+  'Alle Positionen und Beträge dieser Gruppe sind Entwurfswerte, die die Praxis noch bestätigt. Die Marke „offen“ an jeder Position nennt, was zu klären ist.';
+
+/* ---------- Verweis auf die Leistungsbereiche mit Selbstzahlerleistungen (01, 04, 05) ---------- */
+const bereiche = [vorsorge, impfungenReise, eignungAtteste].map((b) => ({
+  slug: b.slug,
+  nummer: b.nummer,
+  titel: b.titel,
+  claim: b.claim,
+  stichworte: b.stichworte,
+}));
+
+/* SEO/GEO 25.11.2026: Seitenknoten (WebPage) – bewusst ohne Offer oder priceRange: alle Beträge sind Entwürfe,
+   und die Seite soll keine Preisliste werden */
+const schema = [
+  seitenSchema({ pfad: '/selbstzahler/', name: selbstzahlerSeo.title, beschreibung: selbstzahlerSeo.description }),
+  ...brotkrumenSchema([
+    { titel: 'Startseite', href: '/' },
+    { titel: selbstzahlerKopf.titel, href: '/selbstzahler/' },
+  ]),
+];
+---
+
+<Basis titel={selbstzahlerSeo.title} beschreibung={selbstzahlerSeo.description} schema={schema}>
+  <SeitenKopf
+    brotkrumen={[{ titel: 'Selbstzahler' }]}
+    dachzeile={selbstzahlerKopf.dachzeile}
+    titel={selbstzahlerKopf.titel}
+    text={selbstzahlerKopf.text}
+    foto={fotos.selbstzahler}
+  >
+    <Sprungmarken id="gruppen" eintraege={sprungmarken} class="kopf-marken" />
+  </SeitenKopf>
+
+  <!-- ============ Voraussichtliche Kosten: direkt unter dem Kopf ============ -->
+  <Abschnitt id="kosten" grund="hell" abstand="klein" titelId="kosten-titel">
+    <AbschnittsKopf
+      dachzeile="Orientierungswerte"
+      titel="Voraussichtliche Kosten nach GOÄ"
+      betonung="nach GOÄ"
+      text={leitsatz}
+      id="kosten-titel"
+      anordnung="geteilt"
+      ausrichtung="oben"
+    />
+
+    <div class="gruppen">
+      {
+        preisgruppen.map((gruppe) => (
+          <section class="gruppe" id={gruppe.slug} aria-labelledby={`${gruppe.slug}-titel`}>
+            <div class="gruppe__kopf">
+              <h3 id={`${gruppe.slug}-titel`} class="gruppe__titel">
+                {titelText(gruppe.titel)}
+              </h3>
+              <div class="gruppe__text">
+                {gruppe.einleitung && <p class="gruppe__einleitung">{fest(gruppe.einleitung)}</p>}
+                {ENTWURF && PRUEFHINWEISE && gruppe.positionen.some((p) => p.pruefen) && (
+                  <p class="gruppe__entwurf">
+                    <Pruefen text={entwurfsHinweis} kurz="Entwurf" offen />
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <!-- Tabellenrollen ausdrücklich gesetzt: Unter 1100 px baut die .preisliste die Zeilen per CSS um -->
+            <table class="preisliste" role="table">
+              <caption class="nur-vorlesen">{gruppe.titel}: voraussichtliche Kosten</caption>
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th scope="col" role="columnheader">Leistung</th>
+                  <th scope="col" role="columnheader">Hinweis und Abrechnung</th>
+                  <th scope="col" role="columnheader">Voraussichtliche Kosten</th>
+                </tr>
+              </thead>
+              <tbody role="rowgroup">
+                {gruppe.positionen.map((p) => {
+                  const k = kosten(p.preis);
+                  return (
+                    <tr role="row">
+                      <th scope="row" role="rowheader">
+                        {fest(p.leistung)}
+                        {p.beschreibung && <span class="preisliste__beschreibung">{fest(p.beschreibung)}</span>}
+                      </th>
+                      <td class="preisliste__hinweis" role="cell">
+                        {fest(p.hinweis)}
+                        {p.goae && <span class="preisliste__goae">{p.goae}</span>}
+                      </td>
+                      <td class="preisliste__preis" role="cell">
+                        <span class="preisliste__label" aria-hidden="true">
+                          Voraussichtliche Kosten
+                        </span>
+                        <span class="kosten">
+                          <span class="kosten__haupt">
+                            {k.haupt.map((s) => (s.betrag ? <span class="preisliste__betrag">{s.text}</span> : s.text))}
+                          </span>
+                          {k.zusatz.length > 0 && (
+                            <>
+                              {' '}
+                              <span class="preisliste__zusatz">
+                                {k.zusatz.map((s) =>
+                                  s.betrag ? <span class="preisliste__betrag">{s.text}</span> : s.text,
+                                )}
+                              </span>
+                            </>
+                          )}
+                        </span>
+                        {ENTWURF && PRUEFHINWEISE && p.pruefen && (
+                          <span class="kosten__marke">
+                            <Pruefen text={p.pruefen} kurz="offen" rechts />
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <p class="gruppe__fuss">
+              <a class="textlink" href="#gruppen">
+                Zur Übersicht
+                <Icon name="pfeil-oben" />
+              </a>
+            </p>
+          </section>
+        ))
+      }
+    </div>
+
+    <Hinweis titel="Hinweise zur Abrechnung" ebene="h3" groesse="gross" class="abrechnung" id="abrechnung">
+      <ul class="strich-liste abrechnung__liste">
+        {abrechnungshinweise.filter((h) => h !== leitsatz).map((hinweis) => <li>{hinweis}</li>)}
+      </ul>
+    </Hinweis>
+  </Abschnitt>
+
+  <!-- ============ Abrechnung und Ablauf: zum Aufklappen ============ -->
+  {
+    ablauf.length > 0 && (
+      <Abschnitt id="ablauf" titelId="ablauf-titel">
+        <div class="zweispalter">
+          <div class="zweispalter__klebt">
+            <AbschnittsKopf
+              dachzeile="Gut zu wissen"
+              titel={ablaufTitel}
+              text="Was Selbstzahlerleistungen sind, wie die Beträge entstehen und was vor der Leistung geschieht."
+              id="ablauf-titel"
+              class="kopf-buendig"
+            />
+          </div>
+          <Akkordeon eintraege={ablauf} ebene="h3" />
+        </div>
+      </Abschnitt>
+    )
+  }
+
+  <!-- ============ Verweis: zugehörige Leistungsbereiche ============ -->
+  <Abschnitt grund="hell" abstand="klein" titelId="verweis-titel">
+    <h2 id="verweis-titel" class="etikett verweis__etikett">Mehr im Bereich Leistungen</h2>
+    <Leistungsliste bereiche={bereiche} />
+  </Abschnitt>
+
+  <TerminBand />
+</Basis>
+
+<style>
+  /* ---------- Sprungmarken im SeitenKopf ----------
+     Schmaler als die Textspalte, damit die Pillen in ausgewogenen Reihen stehen (3 + 2 statt 4 + 1);
+     schmale Bildschirme brechen ohnehin früher um. */
+  :global(.sprungmarken.kopf-marken) {
+    max-width: 36rem;
+  }
+
+  /* ---------- Gruppen ---------- */
+  .gruppen {
+    display: grid;
+    gap: clamp(3.5rem, 7vw, 6rem);
+  }
+  .gruppe__kopf {
+    display: grid;
+    gap: 1rem;
+    margin-bottom: clamp(1.5rem, 3vw, 2.25rem);
+  }
+  .gruppe__titel {
+    font-size: var(--fs-h3);
+    line-height: 1.18;
+  }
+  .gruppe__text {
+    display: grid;
+    gap: 1rem;
+    justify-items: start;
+    max-width: 35em;
+  }
+  .gruppe__einleitung {
+    min-width: 0;
+    color: var(--text-weich);
+  }
+  .gruppe__entwurf {
+    padding: 0.65rem 0.9rem;
+    border-radius: var(--r-s);
+    background: var(--ocker-grund);
+  }
+  .gruppe__entwurf :global(.pruefen--offen) {
+    margin: 0;
+  }
+  .gruppe__fuss {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 0.5rem;
+  }
+  .gruppe__fuss .textlink {
+    font-size: var(--fs-mini);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .gruppe__fuss .textlink:is(:hover, :focus-visible) :global(.icon) {
+      transform: translateY(-3px);
+    }
+  }
+  @media (max-width: 599px) {
+    .gruppe__einleitung {
+      font-size: var(--fs-klein);
+      hyphens: auto;
+      hyphenate-limit-chars: 12 5 5;
+    }
+  }
+  @media (min-width: 600px) {
+    .gruppe__entwurf :global(.pruefen--offen) {
+      flex-wrap: nowrap;
+    }
+    .gruppe__entwurf :global(.pruefen__text) {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+  @media (min-width: 1101px) {
+    /* Titel über der Spalte „Leistung“, Einleitung über den beiden anderen Spalten */
+    .gruppe__kopf {
+      grid-template-columns: 34% minmax(0, 1fr);
+      gap: 0;
+    }
+    .gruppe__titel {
+      padding-right: 1.5rem;
+    }
+  }
+
+  /* ---------- Kostenspalte (globale .preisliste) ----------
+     Spaltenbreite, Zwischenstufe 761–1100 px, Abstand der Kostenzeile im gestapelten Zustand,
+     Beträge im Zusatz und die Trennung sehr schmal regelt der Baustein (bausteine.css).
+     Hier nur der eigene Aufbau der Zelle: Betrag, Zusatz und Prüf-Marke. */
+  .kosten,
+  .kosten__marke {
+    display: block;
+  }
+  .kosten__marke {
+    margin-top: 0.4rem;
+  }
+  .kosten__marke :global(.pruefen) {
+    margin-inline: 0;
+  }
+  /* Gestapelt (bis 760 px): Die Kosten stehen direkt unter der Leistung, Hinweis und GOÄ-Ziffern
+     darunter – so lässt sich die Liste nach Beträgen überfliegen. Nur die Anzeige wird umsortiert;
+     Quelltext und Vorlesereihenfolge bleiben Leistung · Hinweis · Kosten (wie die Tabellenspalten). */
+  @media (max-width: 760px) {
+    .preisliste tbody tr {
+      display: flex;
+      flex-direction: column;
+    }
+    .preisliste .preisliste__preis {
+      order: 1;
+      margin-top: 0.8rem;
+    }
+    .preisliste .preisliste__hinweis {
+      order: 2;
+      margin-top: 0.8rem;
+    }
+  }
+  /* Gestapelt: Marke direkt hinter dem Betrag, bei zweizeiliger Angabe darunter */
+  @media (max-width: 760px) {
+    .kosten:not(:has(.preisliste__zusatz)) {
+      display: inline;
+    }
+    .kosten:not(:has(.preisliste__zusatz)) + .kosten__marke {
+      display: inline-block;
+      margin: 0 0 0 0.5rem;
+    }
+  }
+
+  /* ---------- Hinweise zur Abrechnung (Hinweis groß) ---------- */
+  :global(.hinweis.abrechnung) {
+    margin-top: clamp(3.5rem, 7vw, 6rem);
+  }
+  .abrechnung__liste {
+    text-wrap: pretty;
+  }
+  .abrechnung__liste > li {
+    min-width: 0;
+    break-inside: avoid;
+  }
+  @media (min-width: 1000px) {
+    /* zwei Spalten über die ganze Breite der Box */
+    :global(.hinweis.abrechnung .hinweis__inhalt) {
+      max-width: none;
+    }
+    .abrechnung__liste {
+      display: block;
+      columns: 2;
+      column-gap: clamp(2rem, 4vw, 3.5rem);
+    }
+    .abrechnung__liste > li {
+      max-width: 35em;
+    }
+    .abrechnung__liste > li + li {
+      margin-top: 0.6rem;
+    }
+  }
+  /* Schmal: „Früherkennungsuntersuchungen“ passt nicht in die Zeile */
+  @media (max-width: 479px) {
+    .abrechnung__liste > li {
+      hyphens: auto;
+      hyphenate-limit-chars: 12 5 5;
+    }
+  }
+
+  /* ---------- Abrechnung und Ablauf: Kopf links (klebt), Akkordeon rechts ---------- */
+  .zweispalter {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(1.5rem, 5vw, 5rem);
+    align-items: start;
+  }
+  .zweispalter :global(.kopf-buendig) {
+    margin-bottom: 0;
+  }
+  @media (min-width: 960px) {
+    .zweispalter {
+      grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+    }
+    .zweispalter__klebt {
+      position: sticky;
+      top: calc(var(--kopf-h) + 2rem);
+    }
+  }
+
+  /* ---------- Verweis ---------- */
+  .verweis__etikett {
+    margin-bottom: 1rem;
+  }
+</style>

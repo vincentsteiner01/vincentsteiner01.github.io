@@ -1,0 +1,139 @@
+---
+/**
+ * Abschnitt – Seitenabschnitt mit Grundfarbe, Innenbreite und senkrechtem Rhythmus.
+ *
+ * Grund:   sand (Seitengrund) · hell · sandtief · tuerkis · dunkel
+ * Breite:  normal (80rem) · schmal (60rem) · text (44rem)
+ * Abstand: normal · klein · kein
+ * gefasst: Die Grundfarbe liegt nicht als Band über die ganze Breite, sondern
+ *          als weich gerundete Fläche innerhalb der Inhaltsbreite.
+ *
+ * <Abschnitt id="leistungen" titelId="leistungen-titel">…</Abschnitt>
+ * <Abschnitt grund="tuerkis" gefasst>…</Abschnitt>
+ * <Abschnitt grund="sandtief" breite="schmal" abstand="klein">…</Abschnitt>
+ *
+ * Auf „dunkel“ stellen sich Text-, Linien- und Akzentfarben automatisch um
+ * (Klasse .auf-dunkel).
+ */
+interface Props {
+  grund?: 'sand' | 'hell' | 'sandtief' | 'tuerkis' | 'dunkel';
+  breite?: 'normal' | 'schmal' | 'text';
+  abstand?: 'normal' | 'klein' | 'kein';
+  gefasst?: boolean;
+  id?: string;
+  /** id der Überschrift im Abschnitt (für aria-labelledby) */
+  titelId?: string;
+  /** Alternativ: Beschriftung, wenn es keine sichtbare Überschrift gibt */
+  label?: string;
+  als?: 'section' | 'div' | 'aside' | 'article';
+  class?: string;
+  /** weitere Attribute (data-…, z. B. data-leiste-weicht) werden durchgereicht */
+  [attribut: string]: unknown;
+}
+const {
+  grund = 'sand',
+  breite = 'normal',
+  abstand = 'normal',
+  gefasst = false,
+  id,
+  titelId,
+  label,
+  als: Element = 'section',
+  class: klasse,
+  ...rest
+} = Astro.props;
+---
+
+<Element
+  id={id}
+  class:list={[
+    'abschnitt',
+    `abschnitt--${grund}`,
+    abstand !== 'normal' && `abschnitt--abstand-${abstand}`,
+    gefasst && 'abschnitt--gefasst',
+    grund === 'dunkel' && !gefasst && 'auf-dunkel',
+    klasse,
+  ]}
+  aria-labelledby={titelId}
+  aria-label={label}
+  {...rest}
+>
+  <div
+    class:list={[
+      'abschnitt__innen',
+      'huelle',
+      breite !== 'normal' && !gefasst && `huelle--${breite}`,
+      gefasst && grund === 'dunkel' && 'auf-dunkel',
+    ]}
+  >
+    {
+      gefasst && breite !== 'normal' ? (
+        <div class:list={['abschnitt__schmal', `abschnitt__schmal--${breite}`]}>
+          <slot />
+        </div>
+      ) : (
+        <slot />
+      )
+    }
+  </div>
+</Element>
+
+<style>
+  .abschnitt {
+    --abschnitt-grund: transparent;
+    padding-block: var(--abschnitt);
+    background: var(--abschnitt-grund);
+  }
+  .abschnitt--abstand-klein {
+    padding-block: var(--abschnitt-klein);
+  }
+  .abschnitt--abstand-kein {
+    padding-block: 0;
+  }
+  .abschnitt--hell {
+    --abschnitt-grund: var(--sand-50);
+  }
+  .abschnitt--sandtief {
+    --abschnitt-grund: var(--sand-200);
+  }
+  .abschnitt--tuerkis {
+    --abschnitt-grund: var(--tuerkis-100);
+    --linie: rgb(20 38 63 / 0.22);
+    --linie-zart: rgb(20 38 63 / 0.13);
+  }
+  .abschnitt--dunkel {
+    --abschnitt-grund: var(--blau-900);
+  }
+  .abschnitt__innen {
+    position: relative;
+  }
+
+  /* Gefasst: Fläche als weiche Tafel innerhalb der Inhaltsbreite */
+  .abschnitt--gefasst {
+    background: transparent;
+    padding-block: calc(var(--abschnitt) * 0.5);
+  }
+  .abschnitt--gefasst.abschnitt--abstand-kein {
+    padding-block: 0;
+  }
+  .abschnitt--gefasst > .abschnitt__innen {
+    padding: clamp(2rem, 5.4vw, 4.75rem) clamp(1.25rem, 5vw, 4.5rem);
+    border-radius: var(--r-xl);
+    background: var(--abschnitt-grund);
+  }
+  .abschnitt__schmal {
+    margin-inline: auto;
+  }
+  .abschnitt__schmal--schmal {
+    max-width: var(--breite-schmal);
+  }
+  .abschnitt__schmal--text {
+    max-width: var(--breite-text);
+  }
+  @media (max-width: 560px) {
+    .abschnitt--gefasst > .abschnitt__innen {
+      width: min(100% - 1.5rem, var(--breite));
+      border-radius: var(--r-l);
+    }
+  }
+</style>
