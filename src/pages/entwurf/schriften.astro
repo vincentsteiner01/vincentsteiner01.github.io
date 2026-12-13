@@ -1,0 +1,522 @@
+---
+/**
+ * Schriften im Vergleich (noindex, nur im Entwurf) – Rückmeldung der Praxis vom 13.12.2026:
+ * „Schriften gern etwas moderner“. Zeigt die heutige Fraunces neben drei Richtungen, jeweils mit
+ * Startseiten-Überschrift, Abschnittstitel, drei Leistungskacheln und der großen Telefonnummer.
+ *
+ * Fließtext bleibt in allen Richtungen Figtree; es ändern sich Überschriften und Betonungen.
+ * Die Wortmarke „Fuhlsbüttel“ bleibt überall in Fraunces (Logo, laut Praxis „fast perfekt“).
+ * Die Proben sind bewusst keine echten Überschriften (nur die Namen der Richtungen sind h2),
+ * damit die Gliederung der Seite stimmt. Die Schriften lädt nur diese Seite.
+ *
+ * Gewichte und Abstände: Recherche vom 13.12.2026 (Breiten über alle 230 Überschriften der Website
+ * gemessen: A +2–8 %, B +1–6 %, C −8 bis +2 % gegenüber heute). Nach der Entscheidung wandern die
+ * Werte der gewählten Richtung in tokens.css und basis.css, die Bausteine mit eigenen Gewichten
+ * (rund 30 Stellen) und kursiven Akzenten (rund 16 Stellen) werden angepasst.
+ */
+import Basis from '../../layouts/Basis.astro';
+import Abschnitt from '../../components/Abschnitt.astro';
+import SeitenKopf from '../../components/SeitenKopf.astro';
+import Signet from '../../components/Signet.astro';
+import { praxis } from '../../data/praxis';
+import { startseite } from '../../inhalte/startseite';
+import { betone } from '../../lib/text';
+import { vorsorge } from '../../inhalte/leistungen/vorsorge';
+import { diagnostik } from '../../inhalte/leistungen/diagnostik';
+import { akut } from '../../inhalte/leistungen/akut';
+
+const [heroDavor, heroBetont, heroDanach] = betone(startseite.hero.titel, 'ganzen');
+const heroPunkt = /[.!?…]$/.test(startseite.hero.titel) ? '' : '.';
+const [h2Davor, h2Betont, h2Danach] = betone(startseite.leistungen.titel, 'Begleitung');
+const kacheln = [vorsorge, diagnostik, akut].map((b) => ({ nummer: b.nummer, titel: b.titel, claim: b.claim }));
+const telefon = praxis.telefon.anzeige.replace(/ /g, ' ');
+
+interface Richtung {
+  id: string;
+  kurz: string;
+  name: string;
+  schriften: string;
+  charakter: string;
+  dafuer: string[];
+  dagegen: string[];
+  grund: 'sand' | 'hell';
+}
+
+const richtungen: Richtung[] = [
+  {
+    id: 'heute',
+    kurz: 'Heute',
+    name: 'Weiche Antiqua',
+    schriften: 'Fraunces (Überschriften) · Figtree (Text)',
+    charakter: 'Warm und freundlich, mit Anklängen an Buchschriften der 1970er-Jahre. Betonung kursiv in Petrol.',
+    dafuer: ['Eigenständig und warm', 'Kursive Betonung als Wiedererkennung'],
+    dagegen: ['Wirkt eher klassisch als modern', 'Größte Schriftdateien (rund 136 KB)'],
+    grund: 'sand',
+  },
+  {
+    id: 'a',
+    kurz: 'A',
+    name: 'Klar & geometrisch',
+    schriften: 'Manrope (Überschriften) · Figtree (Text)',
+    charakter: 'Moderne, ruhige Grotesk mit großen Kleinbuchstaben. Betonung durch Farbe statt Kursive. Am nächsten an der Referenz-Website.',
+    dafuer: ['Deutlich moderner, sehr gut lesbar', 'Keine Kursive – gut für die Barrierefreiheit', 'Leichteste Variante (rund 24 KB)'],
+    dagegen: ['Etwas weniger Wärme', 'Kursive Akzente auf der Website werden neu gestaltet'],
+    grund: 'hell',
+  },
+  {
+    id: 'b',
+    kurz: 'B',
+    name: 'Zeitgemäß-editorial',
+    schriften: 'Instrument Sans (Überschriften) · Instrument Serif kursiv (Betonung) · Figtree (Text)',
+    charakter: 'Klare Grotesk, dazu eine schmale Antiqua-Kursive für die Betonung. Modern, behält aber die kursive Handschrift von heute.',
+    dafuer: ['Modern und trotzdem mit Charakter', 'Kursive Betonung bleibt wie gewohnt'],
+    dagegen: ['Zwei neue Schriften statt einer', 'Kursive nur in großen Größen gut lesbar'],
+    grund: 'sand',
+  },
+  {
+    id: 'c',
+    kurz: 'C',
+    name: 'Moderne Antiqua',
+    schriften: 'Newsreader (Überschriften) · Figtree (Text)',
+    charakter: 'Klarere, schärfere Serifenschrift. Kleinster Schritt: Aufbau und kursive Betonung bleiben wie heute.',
+    dafuer: ['Kaum Umbau nötig', 'Seriös, wie eine gute Zeitung'],
+    dagegen: ['Wirkt nur wenig moderner als heute', 'Kleine Schriftgrößen wirken kleiner, größere Dateien'],
+    grund: 'hell',
+  },
+];
+---
+
+<Basis
+  titel="Schriften im Vergleich (Entwurf)"
+  beschreibung="Musterseite zur Schriftwahl: die heutige Überschriftenschrift neben drei moderneren Richtungen, jeweils mit Startseiten-Titel, Abschnitt, Kacheln und Telefonnummer."
+  noindex
+>
+  <SeitenKopf
+    brotkrumen={[{ titel: 'Entwurf', href: '/entwurf/bausteine/' }, { titel: 'Schriften' }]}
+    dachzeile="Zur Auswahl"
+    titel="Schriften im Vergleich"
+    text="Heute und drei modernere Richtungen. Der Fließtext bleibt überall Figtree, es ändern sich Überschriften und Betonungen. Die Wortmarke „Fuhlsbüttel“ im Logo bleibt in jeder Richtung, wie sie ist."
+  />
+
+  <Abschnitt grund="hell" abstand="klein" titelId="s-ueberblick">
+    <h2 id="s-ueberblick" class="probe-name">Auf einen Blick</h2>
+    <ul class="ueberblick" role="list">
+      {
+        richtungen.map((r) => (
+          <li class={`ueberblick__karte probe probe--${r.id}`}>
+            <a href={`#s-${r.id}`} class="ueberblick__link">
+              <span class="ueberblick__kennung">
+                {r.kurz === 'Heute' ? 'Heute' : `Richtung ${r.kurz}`} · {r.name}
+              </span>
+              <span class="probe__display probe__display--klein">
+                {heroDavor}
+                <em>{heroBetont}</em>
+                {heroDanach}{heroPunkt}
+              </span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </Abschnitt>
+
+  {
+    richtungen.map((r) => (
+      <Abschnitt grund={r.grund} titelId={`s-${r.id}`}>
+        <div class={`probe probe--${r.id} probe--auf-${r.grund}`}>
+          <header class="probe__kopf">
+            <h2 id={`s-${r.id}`} class="probe-name">
+              {r.kurz === 'Heute' ? 'Heute' : `Richtung ${r.kurz}`}: {r.name}
+            </h2>
+            <p class="probe__schriften">{r.schriften}</p>
+            <p class="probe__charakter">{r.charakter}</p>
+            <div class="probe__abwaegung">
+              <ul class="probe__liste probe__liste--plus">
+                {r.dafuer.map((punkt) => <li>{punkt}</li>)}
+              </ul>
+              <ul class="probe__liste probe__liste--minus">
+                {r.dagegen.map((punkt) => <li>{punkt}</li>)}
+              </ul>
+            </div>
+          </header>
+
+          <div class="probe__flaeche">
+            <div class="probe__marke" aria-hidden="true">
+              <Signet />
+              <span class="probe__marke-text">
+                <span class="probe__marke-zeile1">{praxis.nameZeile1}</span>
+                <span class="probe__marke-zeile2">{praxis.nameZeile2}</span>
+              </span>
+            </div>
+
+            <p class="probe__display">
+              {heroDavor}
+              <em>{heroBetont}</em>
+              {heroDanach}{heroPunkt}
+            </p>
+            <p class="probe__vorspann">{startseite.hero.text}</p>
+
+            <p class="probe__h2">
+              {h2Davor}
+              <em>{h2Betont}</em>
+              {h2Danach}
+            </p>
+
+            <ul class="probe__kacheln" role="list">
+              {kacheln.map((k) => (
+                <li class="probe__kachel">
+                  <span class="probe__nummer">{k.nummer}</span>
+                  <span class="probe__h3">{k.titel}</span>
+                  <span class="probe__claim">{k.claim}</span>
+                </li>
+              ))}
+            </ul>
+
+            <p class="probe__telefon">
+              <span class="probe__telefon-label">Telefon</span>
+              <span class="probe__telefon-nummer">{telefon}</span>
+            </p>
+          </div>
+        </div>
+      </Abschnitt>
+    ))
+  }
+</Basis>
+
+<style>
+  /* ---------- Schriften nur für diese Seite (lokal, nur Latin) ---------- */
+  @font-face {
+    font-family: 'Manrope Variable';
+    font-style: normal;
+    font-weight: 200 800;
+    font-display: swap;
+    src: url('../../../node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2') format('woff2');
+  }
+  @font-face {
+    font-family: 'Instrument Sans Variable';
+    font-style: normal;
+    font-weight: 400 700;
+    font-display: swap;
+    src: url('../../../node_modules/@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2') format('woff2');
+  }
+  @font-face {
+    font-family: 'Instrument Serif';
+    font-style: italic;
+    font-weight: 400;
+    font-display: swap;
+    src: url('../../../node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff2') format('woff2');
+  }
+  @font-face {
+    font-family: 'Newsreader Variable';
+    font-style: normal;
+    font-weight: 200 800;
+    font-display: swap;
+    src: url('../../../node_modules/@fontsource-variable/newsreader/files/newsreader-latin-opsz-normal.woff2') format('woff2');
+  }
+  @font-face {
+    font-family: 'Newsreader Variable';
+    font-style: italic;
+    font-weight: 200 800;
+    font-display: swap;
+    src: url('../../../node_modules/@fontsource-variable/newsreader/files/newsreader-latin-opsz-italic.woff2') format('woff2');
+  }
+
+  /* ---------- Werte je Richtung ---------- */
+  .probe--heute {
+    --p-familie: var(--schrift-serif);
+    --p-display: 360;
+    --p-display-ls: -0.024em;
+    --p-display-lh: 1.03;
+    --p-h2: 380;
+    --p-h2-ls: -0.018em;
+    --p-h2-lh: 1.1;
+    --p-h3: 400;
+    --p-h3-ls: -0.012em;
+    --p-em-familie: inherit;
+    --p-em-stil: italic;
+    --p-em-gewicht: 340;
+    --p-em-groesse: 1em;
+    --p-nummer-stil: italic;
+    --p-nummer-gewicht: 380;
+  }
+  .probe--a {
+    --p-familie: 'Manrope Variable', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+    --p-display: 640;
+    --p-display-ls: -0.032em;
+    --p-display-lh: 1.04;
+    --p-h2: 620;
+    --p-h2-ls: -0.022em;
+    --p-h2-lh: 1.12;
+    --p-h3: 600;
+    --p-h3-ls: -0.012em;
+    --p-em-familie: inherit;
+    --p-em-stil: normal;
+    --p-em-gewicht: inherit;
+    --p-em-groesse: 1em;
+    --p-nummer-stil: normal;
+    --p-nummer-gewicht: 600;
+  }
+  .probe--b {
+    --p-familie: 'Instrument Sans Variable', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+    --p-display: 560;
+    --p-display-ls: -0.03em;
+    --p-display-lh: 1.04;
+    --p-h2: 560;
+    --p-h2-ls: -0.02em;
+    --p-h2-lh: 1.1;
+    --p-h3: 600;
+    --p-h3-ls: -0.01em;
+    --p-em-familie: 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
+    --p-em-stil: italic;
+    --p-em-gewicht: 400;
+    --p-em-groesse: 1.07em;
+    --p-nummer-stil: normal;
+    --p-nummer-gewicht: 600;
+  }
+  .probe--c {
+    --p-familie: 'Newsreader Variable', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+    --p-display: 430;
+    --p-display-ls: -0.022em;
+    --p-display-lh: 1.03;
+    --p-h2: 450;
+    --p-h2-ls: -0.015em;
+    --p-h2-lh: 1.1;
+    --p-h3: 480;
+    --p-h3-ls: -0.01em;
+    --p-em-familie: inherit;
+    --p-em-stil: italic;
+    --p-em-gewicht: 400;
+    --p-em-groesse: 1em;
+    --p-nummer-stil: italic;
+    --p-nummer-gewicht: 420;
+  }
+
+  /* ---------- Gemeinsame Probe ---------- */
+  .probe :is(.probe__display, .probe__h2, .probe__h3, .probe__nummer, .probe__telefon-nummer) {
+    font-family: var(--p-familie);
+    font-optical-sizing: auto;
+    font-synthesis-style: none;
+    text-wrap: balance;
+    color: var(--text);
+  }
+  .probe em {
+    font-family: var(--p-em-familie);
+    font-style: var(--p-em-stil);
+    font-weight: var(--p-em-gewicht);
+    font-size: var(--p-em-groesse);
+    color: var(--akzent);
+  }
+  .probe__display {
+    max-width: 18ch;
+    margin: 0;
+    font-size: var(--fs-display);
+    font-weight: var(--p-display);
+    letter-spacing: var(--p-display-ls);
+    line-height: var(--p-display-lh);
+  }
+  .probe__h2 {
+    max-width: 22ch;
+    margin: 0;
+    font-size: var(--fs-h2);
+    font-weight: var(--p-h2);
+    letter-spacing: var(--p-h2-ls);
+    line-height: var(--p-h2-lh);
+  }
+  .probe__h3 {
+    display: block;
+    font-size: var(--fs-h3);
+    font-weight: var(--p-h3);
+    letter-spacing: var(--p-h3-ls);
+    line-height: 1.18;
+  }
+
+  /* Namen der Richtungen: neutral in Figtree, damit sie nicht mit den Proben konkurrieren */
+  .probe-name {
+    margin: 0;
+    font-family: var(--schrift-sans);
+    font-size: var(--fs-label);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    line-height: 1.3;
+    text-transform: uppercase;
+    color: var(--akzent);
+  }
+
+  /* ---------- Überblick ---------- */
+  .ueberblick {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: var(--abstand-m, 1.25rem);
+    margin: 1.25rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .ueberblick__link {
+    display: grid;
+    gap: 1rem;
+    height: 100%;
+    padding: 1.5rem 1.5rem 1.75rem;
+    border: 1px solid color-mix(in srgb, var(--blau-900) 12%, transparent);
+    border-radius: var(--r-l);
+    background: var(--sand-100);
+    color: inherit;
+    text-decoration: none;
+    transition: border-color 0.2s;
+  }
+  .ueberblick__link:hover {
+    border-color: var(--akzent);
+  }
+  .ueberblick__kennung {
+    font-size: var(--fs-mini);
+    font-weight: 600;
+    color: var(--text-weich);
+  }
+  .probe__display--klein {
+    max-width: none;
+    font-size: clamp(1.625rem, 1.3rem + 0.9vw, 2.125rem);
+  }
+
+  /* ---------- Kopf je Richtung ---------- */
+  .probe__kopf {
+    display: grid;
+    gap: 0.5rem;
+    max-width: 52rem;
+    margin-bottom: clamp(2rem, 1.5rem + 2vw, 3.5rem);
+  }
+  .probe__schriften {
+    margin: 0.25rem 0 0;
+    font-size: var(--fs-vorspann);
+    font-weight: 600;
+  }
+  .probe__charakter {
+    margin: 0;
+    color: var(--text-weich);
+  }
+  .probe__abwaegung {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: 0.25rem 2rem;
+    margin-top: 0.5rem;
+  }
+  .probe__liste {
+    display: grid;
+    gap: 0.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--fs-klein);
+  }
+  .probe__liste li {
+    position: relative;
+    padding-left: 1.5rem;
+  }
+  .probe__liste li::before {
+    position: absolute;
+    left: 0;
+    font-weight: 700;
+    color: var(--akzent);
+  }
+  .probe__liste--plus li::before {
+    content: '+';
+  }
+  .probe__liste--minus li::before {
+    content: '–';
+    color: var(--text-weich);
+  }
+
+  /* ---------- Probefläche ---------- */
+  /* Fläche und Kacheln heben sich je nach Abschnittsgrund ab (sand ↔ hell) */
+  .probe--auf-sand {
+    --p-flaeche: var(--sand-50);
+    --p-kachel: var(--sand-100);
+  }
+  .probe--auf-hell {
+    --p-flaeche: var(--sand-100);
+    --p-kachel: var(--sand-50);
+  }
+  .probe__flaeche {
+    display: grid;
+    gap: clamp(1.25rem, 1rem + 1vw, 2rem);
+    padding: clamp(1.5rem, 1rem + 3vw, 3.5rem);
+    border-radius: var(--r-xl);
+    background: var(--p-flaeche);
+    box-shadow: 0 1px 0 color-mix(in srgb, var(--blau-900) 6%, transparent);
+  }
+  .probe__marke {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: clamp(0.5rem, 0.25rem + 1vw, 1.5rem);
+    color: var(--blau-900);
+    --signet-groesse: 3.25rem;
+  }
+  .probe__marke-text {
+    display: grid;
+    line-height: 1.1;
+  }
+  .probe__marke-zeile1 {
+    font-size: 0.875rem;
+    font-weight: 650;
+    letter-spacing: 0.035em;
+  }
+  .probe__marke-zeile2 {
+    margin-top: 0.1rem;
+    font-family: var(--schrift-serif);
+    font-size: 1.5625rem;
+    font-weight: 420;
+    letter-spacing: -0.012em;
+    line-height: 1.05;
+  }
+  .probe__vorspann {
+    max-width: 38rem;
+    margin: 0 0 clamp(1rem, 0.5rem + 2vw, 2.5rem);
+    font-size: var(--fs-vorspann);
+    line-height: 1.5;
+  }
+  .probe__kacheln {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .probe__kachel {
+    display: grid;
+    align-content: start;
+    gap: 0.5rem;
+    padding: 1.5rem;
+    border-radius: var(--r-l);
+    background: var(--p-kachel);
+  }
+  .probe__nummer {
+    font-size: 1.25rem;
+    font-style: var(--p-nummer-stil);
+    font-weight: var(--p-nummer-gewicht);
+    font-variant-numeric: tabular-nums;
+    color: var(--akzent) !important;
+  }
+  .probe__claim {
+    font-size: var(--fs-klein);
+    color: var(--text-weich);
+  }
+  .probe__telefon {
+    display: grid;
+    gap: 0.25rem;
+    margin: clamp(0.5rem, 0.25rem + 1vw, 1.5rem) 0 0;
+  }
+  .probe__telefon-label {
+    font-size: var(--fs-label);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-weich);
+  }
+  .probe__telefon-nummer {
+    font-size: var(--fs-h1);
+    font-weight: var(--p-h2);
+    letter-spacing: var(--p-h2-ls);
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums;
+  }
+</style>
