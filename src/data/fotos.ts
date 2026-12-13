@@ -2,7 +2,7 @@
  * Fotos der Website – alle Bilder werden nur hier gepflegt.
  *
  * Die Dateien liegen in src/assets/fotos/, schon im Seitenverhältnis ihres Platzes
- * zugeschnitten: bogen und portrait 4:5 (1600 × 2000 px), quer 3:2 (1800 × 1200 px).
+ * zugeschnitten: gross und portrait 4:5 (1600 × 2000 px), quer 3:2 (1800 × 1200 px).
  * Astro erzeugt daraus beim Build AVIF, WebP und JPEG in passenden Breiten (Baustein Foto).
  *
  * Bis zum Fotoshooting stehen hier Symbolbilder von Unsplash. Die Unsplash-Lizenz
@@ -112,7 +112,7 @@ export interface Fotos {
 }
 
 export const fotos: Fotos = {
-  /** Startseite, großer Bogen neben der Überschrift (Handy: quadratisch) */
+  /** Startseite, große Kachel neben der Überschrift (Handy: quadratisch) */
   hero: {
     src: hero,
     alt: 'Zwei Frauen sitzen sich an einem hellen Tisch gegenüber und lächeln sich an; die eine legt ihre Hand auf die der anderen.',

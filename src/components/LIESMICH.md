@@ -189,9 +189,9 @@ Im Fließtext die Pille (Standard), unter Blöcken und in Listen `offen`.
 Der Aufklapptext bleibt immer im Bild: höchstens `min(28rem, 100vw − 2rem)` breit, höchstens `min(60vh, 26rem)` hoch (längere Texte scrollen), `seite.ts` verschiebt ihn seitlich und öffnet ihn nach oben, wenn unten kein Platz ist; unter 600 px steht er als Notiz am unteren Rand. Escape schließt ihn, Fokuswechsel ebenso. `rechts` ist nur noch die Startausrichtung.
 
 ### Foto
-`format` bogen · portrait · quer — `bild?` (Eintrag aus `src/data/fotos.ts`) — `groessen?` (sizes, Standard je Format) — `vorrang?` (nur Hero: sofort laden) — `beschriftung?` (Pille unten links) — `echo?` (feine Linie um den Bogen). Breite bestimmt das Elternelement.
+`format` gross · portrait · quer (alle als Kachel: Rechteck mit `--r-l`-Ecken, kein Rundbogen) — `bild?` (Eintrag aus `src/data/fotos.ts`) — `groessen?` (sizes, Standard je Format) — `vorrang?` (nur Hero: sofort laden) — `beschriftung?` (Pille unten links) — `echo?` (feine, versetzte Linie hinter der Kachel). Breite bestimmt das Elternelement.
 ```astro
-<Foto format="bogen" echo bild={fotos.hero} groessen="(min-width: 900px) 27rem, min(21rem, 100vw - 3.5rem)" vorrang />
+<Foto format="gross" echo bild={fotos.hero} groessen="(min-width: 900px) 27rem, min(21rem, 100vw - 3.5rem)" vorrang />
 <Foto format="portrait" bild={fotos.portraits[a.slug]} />
 <Foto format="quer" motiv={2} beschriftung="Teamfoto folgt" />      ohne bild: Platzhalter
 ```

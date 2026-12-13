@@ -1,20 +1,21 @@
 ---
 /**
- * Foto – Bild in der Formsprache der Website: Bogen oben oder weich gerundet.
+ * Foto – Bild in der Formsprache der Website: als Kachel, ein Rechteck mit weich gerundeten Ecken
+ * (kein Rundbogen mehr – Kundenwunsch 13.12.2026).
  *
  * Mit `bild` (Eintrag aus src/data/fotos.ts) zeigt es das Foto, optimiert über astro:assets
  * (AVIF, WebP, JPEG in passenden Breiten). Ohne `bild` zeigt es den Platzhalter: feine
  * Ginkgo-Linienzeichnung in Türkis auf einem Verlauf von Sand zu zartem Türkis.
  *
  * Formate (zugleich die Vorgabe für das Shooting):
- *   bogen     4:5, Bogen oben – Hero und große Bilder; Motiv mittig, Köpfe im oberen Drittel
- *   portrait  4:5, Bogen oben – Ärztinnen und Team
- *   quer      3:2, weich gerundet – Teamfoto, Praxisräume
+ *   gross     4:5 – Hero und große Bilder; Motiv mittig, Köpfe im oberen Drittel
+ *   portrait  4:5 – Ärztinnen und Team
+ *   quer      3:2 – Teamfoto, Praxisräume
  * Seiten dürfen die Form überschreiben (z. B. Hero mobil quadratisch:
  * `.auftakt__bild :global(.foto) { --form: 1 }`). Das Foto füllt die Form immer ganz,
  * `fokus` in fotos.ts legt fest, welcher Teil dabei sichtbar bleibt.
  *
- * <Foto format="bogen" echo bild={fotos.hero} groessen="(min-width: 900px) 28rem, min(22rem, 100vw - 2.5rem)" vorrang />
+ * <Foto format="gross" echo bild={fotos.hero} groessen="(min-width: 900px) 28rem, min(22rem, 100vw - 2.5rem)" vorrang />
  * <Foto format="portrait" bild={fotos.portraits.schmidt} />
  * <Foto format="quer" motiv={2} beschriftung="Teamfoto folgt" />          Platzhalter
  *
@@ -30,7 +31,7 @@ import Icon from './Icon.astro';
 import { BLATT_BOX, blattViewBox } from '../lib/ginkgo';
 import type { Bild } from '../data/fotos';
 
-type Format = 'bogen' | 'portrait' | 'quer';
+type Format = 'gross' | 'portrait' | 'quer';
 
 interface Props {
   format?: Format;
@@ -46,12 +47,12 @@ interface Props {
   alt?: string;
   /** Platzhalter: Anschnitt der Blattzeichnung: 1 mittig · 2 von links unten · 3 von rechts */
   motiv?: 1 | 2 | 3;
-  /** Feine Echo-Linie um den Bogen (nur Format bogen) */
+  /** Feine Echo-Linie hinter der Kachel, leicht versetzt (Hero) */
   echo?: boolean;
   class?: string;
 }
 const {
-  format = 'bogen',
+  format = 'gross',
   bild,
   groessen,
   vorrang = false,
@@ -64,12 +65,12 @@ const {
 
 /** Breiten für srcset – bis etwa zur doppelten Anzeigebreite */
 const BREITEN: Record<Format, number[]> = {
-  bogen: [360, 480, 640, 800, 960, 1200],
+  gross: [360, 480, 640, 800, 960, 1200],
   portrait: [240, 320, 480, 640, 800],
   quer: [480, 640, 800, 1000, 1200, 1500],
 };
 const GROESSEN: Record<Format, string> = {
-  bogen: '(min-width: 720px) 28rem, min(22rem, 100vw - 2.5rem)',
+  gross: '(min-width: 720px) 28rem, min(22rem, 100vw - 2.5rem)',
   portrait: '(min-width: 640px) 18rem, 40vw',
   quer: '(min-width: 900px) 34rem, min(34rem, 100vw - 2.5rem)',
 };
@@ -110,7 +111,7 @@ const breiten = bild ? BREITEN[format].filter((b) => b <= bild.src.width) : [];
       <div class:list={['foto', `foto--${format}`, `foto--motiv-${motiv}`]} role="img" aria-label={alt}>
         <svg class="foto__blatt" viewBox={blattViewBox} aria-hidden="true">
           <use
-            href={format === 'bogen' ? '#ginkgo-linie' : '#ginkgo-linie-ruhig'}
+            href={format === 'gross' ? '#ginkgo-linie' : '#ginkgo-linie-ruhig'}
             x={BLATT_BOX.x}
             y={BLATT_BOX.y}
             width={BLATT_BOX.w}
@@ -137,7 +138,7 @@ const breiten = bild ? BREITEN[format].filter((b) => b <= bild.src.width) : [];
     aspect-ratio: var(--form);
     overflow: hidden;
     isolation: isolate;
-    border-radius: 50% 50% var(--r-l) var(--r-l) / calc(50% * var(--form)) calc(50% * var(--form)) var(--r-l) var(--r-l);
+    border-radius: var(--r-l);
     background:
       radial-gradient(95% 60% at 24% 10%, rgb(251 248 242 / 0.6), transparent 66%),
       linear-gradient(168deg, var(--sand-200) 8%, #e6e2d0 46%, var(--tuerkis-100) 96%);
@@ -145,7 +146,6 @@ const breiten = bild ? BREITEN[format].filter((b) => b <= bild.src.width) : [];
   }
   .foto--quer {
     --form: 1.5;
-    border-radius: var(--r-l);
   }
 
   /* ---------- Foto ---------- */
@@ -289,7 +289,7 @@ const breiten = bild ? BREITEN[format].filter((b) => b <= bild.src.width) : [];
     }
   }
 
-  /* Echo: feine Linie, leicht versetzt – gibt dem frei stehenden Bogen Halt */
+  /* Echo: feine Linie, leicht versetzt – gibt der frei stehenden Kachel Halt */
   .foto-rahmen--echo {
     padding: 1.1rem 1.1rem 0 0;
   }
@@ -298,7 +298,7 @@ const breiten = bild ? BREITEN[format].filter((b) => b <= bild.src.width) : [];
     position: absolute;
     inset: 0 0 1.1rem 1.1rem;
     border: 1px solid var(--linie);
-    border-radius: 50% 50% var(--r-l) var(--r-l) / calc(50% * 0.8) calc(50% * 0.8) var(--r-l) var(--r-l);
+    border-radius: var(--r-l);
     pointer-events: none;
   }
 </style>

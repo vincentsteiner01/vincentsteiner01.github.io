@@ -81,7 +81,7 @@ Zur Abstimmung mit der Praxis liegt der Entwurf unter https://vincentsteiner01.g
 ## Livegang auf Strato
 
 1. `npm run build` ausführen (leert `dist/` vorher), `node design/pruefe-build.mjs dist` muss ohne „fremddatei“ durchlaufen, dann den Inhalt von `dist/` per SFTP in das Webverzeichnis der Domain laden (auch die versteckte Datei `.htaccess`).
-2. Im Strato-Kundenbereich PHP 8.2 oder neuer einstellen.
+2. Im Strato-Kundenbereich PHP 8.3 oder neuer einstellen (8.2 bietet Strato nicht mehr an).
 3. Postfächer anlegen bzw. prüfen: `rezepte@…` (Empfang) und `website@…` (Absender des Formulars).
 4. Auf dem Server `api/konfiguration.beispiel.php` als `api/konfiguration.php` kopieren und das Passwort des Absender-Postfachs eintragen. Die Datei gehört nicht ins Repository.
 5. Im Strato-DNS den SPF-Eintrag „Standard STRATO Mailserver“ setzen. Die Domain hat eine strenge DMARC-Regel (`p=reject`); ohne angemeldeten Versand über den Strato-Mailserver können Formular-Mails abgewiesen werden.

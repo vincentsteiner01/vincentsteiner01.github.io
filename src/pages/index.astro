@@ -207,7 +207,7 @@ const wege: { icon: IconName; titel: string; zeilen: { fett?: string; text: stri
       </div>
 
       <div class="auftakt__bild">
-        <Foto format="bogen" echo bild={fotos.hero} groessen="(min-width: 900px) 27rem, (min-width: 600px) 21rem, calc(100vw - 2.5rem)" vorrang />
+        <Foto format="gross" echo bild={fotos.hero} groessen="(min-width: 900px) 27rem, (min-width: 600px) 21rem, calc(100vw - 2.5rem)" vorrang />
       </div>
     </div>
   </section>
@@ -710,7 +710,7 @@ const wege: { icon: IconName; titel: string; zeilen: { fett?: string; text: stri
     gap: 0.35rem;
     margin-top: 1.1rem;
   }
-  /* Schmal: Bild über die volle Breite, quadratischer Bogen statt 4:5 – sonst drei sehr hohe Bilder untereinander */
+  /* Schmal: Bild über die volle Breite, quadratische Kachel statt 4:5 – sonst drei sehr hohe Bilder untereinander */
   @media (max-width: 639px) {
     .team__person :global(.foto) {
       --form: 1;
