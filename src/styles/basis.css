@@ -11,6 +11,8 @@
 
 html {
   overflow-x: clip;
+  /* Die Titelschrift Manrope hat keine Kursive: nirgends eine künstlich schräggestellte Fassung */
+  font-synthesis-style: none;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   scroll-padding-top: calc(var(--kopf-h) + 1rem);
@@ -112,7 +114,7 @@ a {
 }
 
 /* ---------------------------------------------------------------------
-   Überschriften: weiche Serif, leicht, Kursive nur als Betonung
+   Überschriften: Manrope (klar, geometrisch), Betonung durch Farbe – keine Kursive
    --------------------------------------------------------------------- */
 h1,
 h2,
@@ -124,10 +126,11 @@ h4,
 .titel-3,
 .titel-4,
 .serif {
-  font-family: var(--schrift-serif);
-  font-optical-sizing: auto;
-  font-weight: 380;
-  letter-spacing: -0.012em;
+  font-family: var(--schrift-titel);
+  font-weight: var(--gewicht-titel);
+  letter-spacing: -0.015em;
+  /* Manrope hat keine Kursive: nie eine künstlich schräggestellte Fassung erzeugen */
+  font-synthesis-style: none;
   text-wrap: balance;
   /* Keine automatische Trennung: zusammen mit text-wrap: balance trennt der Browser sonst
      auch Wörter, die ungetrennt passen („Selbstzah-lerleistungen“). Weiche Trennstellen (&shy;,
@@ -166,35 +169,35 @@ html.js :is(h1, h2, h3, h4, .titel-display, .titel-1, .titel-2, .titel-3, .titel
 }
 .titel-display {
   font-size: var(--fs-display);
-  line-height: 1.03;
-  letter-spacing: -0.024em;
-  font-weight: 360;
+  line-height: 1.04;
+  letter-spacing: -0.032em;
+  font-weight: var(--gewicht-display);
 }
 h1,
 .titel-1 {
   font-size: var(--fs-h1);
-  line-height: 1.06;
-  letter-spacing: -0.022em;
-  font-weight: 360;
+  line-height: 1.08;
+  letter-spacing: -0.028em;
+  font-weight: var(--gewicht-gross);
 }
 h2,
 .titel-2 {
   font-size: var(--fs-h2);
-  line-height: 1.1;
-  letter-spacing: -0.018em;
+  line-height: 1.12;
+  letter-spacing: -0.022em;
+  font-weight: var(--gewicht-gross);
 }
 h3,
 .titel-3 {
   font-size: var(--fs-h3);
-  line-height: 1.18;
-  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: -0.012em;
 }
 h4,
 .titel-4 {
   font-size: var(--fs-h4);
   line-height: 1.25;
-  font-weight: 420;
-  letter-spacing: -0.005em;
+  letter-spacing: -0.006em;
 }
 h1 em,
 h2 em,
@@ -203,8 +206,9 @@ h3 em,
 .titel-1 em,
 .titel-2 em,
 .titel-3 em {
-  font-style: italic;
-  font-weight: 340;
+  /* Betonung (betonung=… in den Bausteinen, „ganzen“ im Hero): aufrecht, nur die Farbe wechselt */
+  font-style: normal;
+  font-weight: inherit;
   color: var(--akzent);
 }
 
@@ -300,10 +304,11 @@ html.ohne-brotkrumen .seitenkopf {
 .weich {
   color: var(--text-weich);
 }
-.kursiv-serif {
-  font-family: var(--schrift-serif);
-  font-style: italic;
-  font-weight: 380;
+/* leise Zählzeile („12 Fragen“, „3 Treffer“) */
+.zaehler {
+  font-weight: 500;
+  color: var(--text-weich);
+  font-variant-numeric: tabular-nums;
 }
 .ziffern {
   font-variant-numeric: tabular-nums lining-nums;
@@ -649,8 +654,8 @@ html.ohne-brotkrumen .seitenkopf {
 }
 .prosa h2 {
   font-size: var(--fs-h3);
-  line-height: 1.18;
-  font-weight: 400;
+  line-height: 1.2;
+  font-weight: var(--gewicht-titel);
   margin-top: 2.4em;
   padding-top: 1.1em;
   border-top: 1px solid var(--linie);
@@ -663,7 +668,7 @@ html.ohne-brotkrumen .seitenkopf {
 .prosa h3 {
   font-size: var(--fs-h4);
   line-height: 1.25;
-  font-weight: 420;
+  font-weight: var(--gewicht-titel);
   margin-top: 1.9em;
 }
 .prosa h4 {

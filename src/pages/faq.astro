@@ -95,7 +95,7 @@ const schema = [
         <div class="suche" role="search">
           <div class="suche__kopf">
             <label class="etikett" for="faq-suche">Fragen durchsuchen</label>
-            <p class="suche__treffer kursiv-serif" id="faq-treffer" role="status" aria-live="polite" aria-atomic="true"></p>
+            <p class="suche__treffer zaehler" id="faq-treffer" role="status" aria-live="polite" aria-atomic="true"></p>
           </div>
           <div class="suche__feld">
             <Icon name="lupe" />
@@ -121,7 +121,7 @@ const schema = [
             <section class="gruppe" id={g.slug} aria-labelledby={`${g.slug}-titel`}>
               <div class="gruppe__kopf">
                 <h2 id={`${g.slug}-titel`}>{titelText(g.titel)}</h2>
-                <p class="gruppe__zahl kursiv-serif">{anzahl(g.fragen.length)}</p>
+                <p class="gruppe__zahl zaehler">{anzahl(g.fragen.length)}</p>
               </div>
               <Akkordeon eintraege={g.fragen} praefix={`frage-${g.slug}`} ebene="h3" />
             </section>
@@ -376,7 +376,7 @@ const schema = [
     line-height: 1.2;
     color: var(--akzent);
   }
-  /* Schmal: Anzahl als kursive Unterzeile, die Überschrift nutzt die volle Breite */
+  /* Schmal: Anzahl als leise Unterzeile, die Überschrift nutzt die volle Breite */
   @media (max-width: 599px) {
     .gruppe__kopf {
       flex-direction: column;

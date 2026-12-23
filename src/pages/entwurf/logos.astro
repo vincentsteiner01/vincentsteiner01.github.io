@@ -102,7 +102,7 @@ const konzepte = [
             <header class="konzept__kopf">
               <div>
                 <h3 class="titel-2">{k.name}</h3>
-                <p class="kursiv-serif konzept__kurz">{k.kurz}</p>
+                <p class="weich konzept__kurz">{k.kurz}</p>
               </div>
               {k.empfehlung && <Chip ton="tuerkis" icon="haken">{k.empfehlung}</Chip>}
             </header>
@@ -206,7 +206,7 @@ const konzepte = [
     width: min(4.5rem, 15vw);
   }
   .empfehlung__plus {
-    font-family: var(--schrift-serif);
+    font-family: var(--schrift-titel);
     font-size: 2rem;
     color: var(--text-weich);
   }
@@ -340,7 +340,7 @@ const konzepte = [
   }
   .wortmarke__zeile2 {
     margin-top: 0.1rem;
-    font-family: var(--schrift-serif);
+    font-family: var(--schrift-marke);
     font-size: 1.625rem;
     font-weight: 420;
     letter-spacing: -0.012em;

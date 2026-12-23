@@ -130,7 +130,7 @@ export interface Kopf {
 /** Kopf und SEO der Leistungsübersicht /leistungen/ */
 export interface LeistungenUebersicht {
   kopf: Kopf & {
-    /** kursive Zeile unter der H1 (das Praxismotto) */
+    /** leisere Zeile unter der H1 (das Praxismotto) */
     untertitel: string;
   };
   seo: Seo;

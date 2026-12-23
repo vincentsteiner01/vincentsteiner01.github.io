@@ -7,22 +7,24 @@
    ===================================================================== */
 
 /* Schriften: lokal, nur die benötigten Achsen und Zeichen.
-   Fraunces „Weich“ = Fraunces Variable mit fest eingestellten Achsen
-   SOFT 100 und WONK 0 (erzeugt mit design/schrift-reduzieren.py),
-   variabel bleiben Gewicht und optische Größe. */
+   Überschriften: Manrope (Richtung A „Klar & geometrisch“, Schriftwahl vom 23.12.2026,
+   Vergleich unter /entwurf/schriften/). Fließtext: Figtree.
+   Wortmarke „Fuhlsbüttel“: Fraunces Weich (Fraunces Variable mit SOFT 100 und WONK 0, siehe
+   design/schrift-reduzieren.py), beschnitten auf die Zeichen der Wortmarke
+   (design/schrift-marke.py, rund 6 KB); variabel bleiben Gewicht und optische Größe. */
 @font-face {
-  font-family: 'Fraunces Weich';
+  font-family: 'Manrope Variable';
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('../../node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Fraunces Marke';
   font-style: normal;
   font-weight: 100 900;
   font-display: swap;
-  src: url('../assets/schriften/fraunces-weich-normal.woff2') format('woff2');
-}
-@font-face {
-  font-family: 'Fraunces Weich';
-  font-style: italic;
-  font-weight: 100 900;
-  font-display: swap;
-  src: url('../assets/schriften/fraunces-weich-italic.woff2') format('woff2');
+  src: url('../assets/schriften/fraunces-marke.woff2') format('woff2');
 }
 @font-face {
   font-family: 'Figtree Variable';
@@ -88,8 +90,17 @@
   --fokus: var(--petrol-700);
 
   /* ---------- Schrift ---------- */
-  --schrift-serif: 'Fraunces Weich', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  /* Überschriften, Titel in Bausteinen, große Nummern (Manrope hat keine Kursive: font-synthesis-style
+     none in basis.css verhindert eine künstlich schräggestellte Schrift) */
+  --schrift-titel: 'Manrope Variable', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+  /* nur die Wortmarke „Fuhlsbüttel“ */
+  --schrift-marke: 'Fraunces Marke', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
   --schrift-sans: 'Figtree Variable', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+  /* Gewichte der Titelschrift – eine Stelle für alle Bausteine */
+  --gewicht-display: 640; /* Startseiten-H1 */
+  --gewicht-gross: 620; /* H1, H2, große Titel und Nummern */
+  --gewicht-titel: 600; /* H3, H4, Titel in Karten, Kacheln und Listen */
+  --gewicht-titel-leise: 500; /* Untertitel und Zeiten in der Titelschrift */
 
   --fs-display: clamp(2.5rem, 1.32rem + 4.7vw, 5.125rem); /* Startseiten-H1 */
   --fs-h1: clamp(2.25rem, 1.55rem + 2.9vw, 3.875rem); /* H1 der Unterseiten */

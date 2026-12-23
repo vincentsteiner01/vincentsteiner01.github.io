@@ -1,7 +1,7 @@
 ---
 /**
  * Leistungsliste – die sechs Leistungsbereiche als Inhaltsverzeichnis:
- * Nummer (01–06), Titel in weicher Serif, kurze Unterzeile, Stichworte.
+ * Nummer (01–06), Titel in der Titelschrift (Manrope), kurze Unterzeile, Stichworte.
  * Die ganze Zeile ist Linkfläche und führt auf /leistungen/<slug>/.
  * Ein `verweis` (z. B. zur Preisübersicht) bleibt als eigener Link bedienbar.
  *
@@ -97,8 +97,8 @@ const { bereiche, basis = '/leistungen/', ebene: Titel = 'h3', class: klasse } =
     opacity: 1;
   }
   .leistung__nr {
-    font-family: var(--schrift-serif);
-    font-style: italic;
+    font-family: var(--schrift-titel);
+    font-weight: var(--gewicht-titel);
     font-size: 1.3125rem;
     line-height: 1.75;
     color: var(--akzent);
@@ -122,8 +122,8 @@ const { bereiche, basis = '/leistungen/', ebene: Titel = 'h3', class: klasse } =
   }
   .leistung__claim {
     margin-top: 0.3rem;
-    font-family: var(--schrift-serif);
-    font-style: italic;
+    font-family: var(--schrift-sans);
+    font-weight: 500;
     font-size: 1.125rem;
     line-height: 1.4;
     color: var(--text-weich);

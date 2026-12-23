@@ -1,7 +1,7 @@
 /**
  * Kleine Texthilfen für Bausteine.
  *
- *   betone(titel, betonung)  Titel für die kursive Betonung teilen
+ *   betone(titel, betonung)  Titel für die Betonung (Petrol) teilen
  *   mailTeile(adresse)       E-Mail-Adresse am @ teilen (Umbruch nur dort, nie am Bindestrich der Domain)
  *   mailHtml(adresse)        dasselbe als HTML-Text mit <wbr> nach dem @
  *   preisText(text)          Preisangabe für Kurzlisten: Umbruch nur nach dem Komma
@@ -16,7 +16,7 @@
  * Die eingefügten Zeichen sind unsichtbar: U+2060 (WORD JOINER, wird nie gezeichnet,
  * braucht also keine Glyphe), U+00A0 (geschütztes Leerzeichen) und U+00AD (weiches
  * Trennzeichen). U+2011 (geschützter Bindestrich) wird bewusst NICHT verwendet:
- * Weder Figtree noch Fraunces enthalten das Zeichen.
+ * Weder Figtree noch Manrope noch Fraunces enthalten das Zeichen.
  */
 
 const WJ = '\u2060';
@@ -25,7 +25,7 @@ const SHY = '\u00ad';
 
 /**
  * Teilt einen Titel in [davor, betont, danach]. `betonung` ist ein Wort oder
- * eine Wortgruppe, die im Titel vorkommt und kursiv gesetzt werden soll.
+ * eine Wortgruppe, die im Titel vorkommt und betont (in Petrol) gesetzt werden soll.
  * Kommt sie nicht vor, bleibt der Titel unverändert.
  */
 export function betone(titel: string, betonung?: string): [string, string, string] {

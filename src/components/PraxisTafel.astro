@@ -118,16 +118,16 @@ const { adresse } = praxis;
 
   /* Heute */
   .praxistafel__tag {
-    font-family: var(--schrift-serif);
+    font-family: var(--schrift-titel);
     font-size: clamp(1.625rem, 1.4rem + 0.9vw, 2.125rem);
-    font-weight: 380;
+    font-weight: var(--gewicht-titel);
     line-height: 1.12;
     letter-spacing: -0.015em;
   }
   .praxistafel__zeiten {
-    font-family: var(--schrift-serif);
+    font-family: var(--schrift-titel);
     font-size: clamp(1.3125rem, 1.2rem + 0.5vw, 1.5625rem);
-    font-weight: 400;
+    font-weight: var(--gewicht-titel-leise);
     line-height: 1.3;
     color: var(--tuerkis-300);
     font-variant-numeric: lining-nums;
@@ -146,6 +146,8 @@ const { adresse } = praxis;
   .praxistafel__zeiten :global(.zeit) {
     position: relative;
     padding-left: 1.1em;
+    /* proportionale Ziffern: in Manrope ist die tabellarische „1“ sehr breit („1 1:30“) */
+    font-variant-numeric: lining-nums proportional-nums;
   }
   .praxistafel__zeiten :global(.zeit)::before {
     content: '·';
@@ -188,9 +190,9 @@ const { adresse } = praxis;
     display: inline-flex;
     align-items: center;
     min-height: 2.75rem;
-    font-family: var(--schrift-serif);
+    font-family: var(--schrift-titel);
     font-size: clamp(2rem, 1.7rem + 1.1vw, 2.5rem);
-    font-weight: 380;
+    font-weight: var(--gewicht-gross);
     line-height: 1.1;
     letter-spacing: -0.01em;
     font-variant-numeric: lining-nums;

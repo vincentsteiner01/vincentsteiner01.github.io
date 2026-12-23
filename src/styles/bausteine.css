@@ -459,7 +459,7 @@ html:not(.js) [data-kopieren] {
   outline: 2px solid color-mix(in srgb, var(--fehler) 45%, transparent);
   outline-offset: 3px;
 }
-/* Groß: für längere Hinweise mit Liste – mehr Raum, Titel in Serif, Text in Lesegröße */
+/* Groß: für längere Hinweise mit Liste – mehr Raum, Titel in der Titelschrift, Text in Lesegröße */
 .hinweis--gross {
   column-gap: 1.25rem;
   padding: clamp(1.4rem, 3vw, 2.25rem) clamp(1.25rem, 3.4vw, 2.5rem);
@@ -480,9 +480,9 @@ html:not(.js) [data-kopieren] {
 }
 .hinweis--gross .hinweis__titel {
   margin-top: 0.3rem;
-  font-family: var(--schrift-serif);
+  font-family: var(--schrift-titel);
   font-size: var(--fs-h4);
-  font-weight: 420;
+  font-weight: var(--gewicht-titel);
   line-height: 1.25;
   letter-spacing: -0.005em;
 }

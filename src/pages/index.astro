@@ -718,7 +718,7 @@ const wege: { icon: IconName; titel: string; zeilen: { fett?: string; text: stri
   }
   .team__name {
     font-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem);
-    font-weight: 400;
+    font-weight: var(--gewicht-titel);
     line-height: 1.2;
     letter-spacing: -0.01em;
     text-wrap: balance;
@@ -799,9 +799,9 @@ const wege: { icon: IconName; titel: string; zeilen: { fett?: string; text: stri
     display: block;
     padding-bottom: 0.85rem;
     border-bottom: 1px solid var(--petrol-700);
-    font-family: var(--schrift-serif);
+    font-family: var(--schrift-titel);
     font-size: clamp(1.0625rem, 0.38rem + 3.75vw, 3.375rem);
-    font-weight: 360;
+    font-weight: var(--gewicht-gross);
     line-height: 1.12;
     letter-spacing: -0.022em;
     color: var(--blau-900);
@@ -873,7 +873,7 @@ const wege: { icon: IconName; titel: string; zeilen: { fett?: string; text: stri
   }
   .aktion__titel {
     font-size: var(--fs-h4);
-    font-weight: 400;
+    font-weight: var(--gewicht-titel);
     line-height: 1.22;
     text-wrap: balance;
     transition: color var(--dauer) var(--kurve);

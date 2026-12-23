@@ -5,7 +5,7 @@
  *
  * <KontaktBlock />
  * <KontaktBlock fax={false} sprechzeiten />   mit Zeile „Sprechzeiten“
- * <KontaktBlock grosseNummer />                Telefonnummer groß in Fraunces (wie auf der Praxis-Tafel)
+ * <KontaktBlock grosseNummer />                Telefonnummer groß in der Titelschrift (wie auf der Praxis-Tafel)
  * Im Slot können weitere Zeilen stehen: <div><dt>…</dt><dd>…</dd></div>
  *
  * In schmalen Spalten (unter 33rem) stehen Bezeichnung und Wert von selbst untereinander,
@@ -22,7 +22,7 @@ interface Props {
   rezepte?: boolean;
   /** Zeile mit kompakten Sprechzeiten anzeigen */
   sprechzeiten?: boolean;
-  /** Telefonnummer groß in der Serif setzen */
+  /** Telefonnummer groß in der Titelschrift setzen */
   grosseNummer?: boolean;
   class?: string;
 }
@@ -107,9 +107,9 @@ const rez = mailTeile(email.rezepte);
     white-space: nowrap;
   }
   .kontaktblock--gross-nummer .kontaktblock__gross {
-    font-family: var(--schrift-serif);
+    font-family: var(--schrift-titel);
     font-size: clamp(1.875rem, 1.6rem + 1.1vw, 2.375rem);
-    font-weight: 400;
+    font-weight: var(--gewicht-gross);
     line-height: 1.15;
     letter-spacing: -0.012em;
     font-variant-numeric: lining-nums;

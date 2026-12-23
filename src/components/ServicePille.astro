@@ -825,7 +825,7 @@ const ids = {
   }
   .pille-dialog__titel {
     font-size: clamp(1.625rem, 1.35rem + 0.9vw, 2.0625rem);
-    font-weight: 380;
+    font-weight: var(--gewicht-gross);
     line-height: 1.1;
     letter-spacing: -0.016em;
   }
@@ -952,9 +952,9 @@ const ids = {
     color: var(--tuerkis-300);
   }
   .anrufkarte__nummer {
-    font-family: var(--schrift-serif);
+    font-family: var(--schrift-titel);
     font-size: clamp(1.75rem, 1.4rem + 1.3vw, 2.375rem);
-    font-weight: 380;
+    font-weight: var(--gewicht-gross);
     line-height: 1.05;
     letter-spacing: -0.01em;
     font-variant-numeric: lining-nums;
@@ -1014,16 +1014,16 @@ const ids = {
     border-top: 1px solid var(--linie-zart);
   }
   .pille-heute__tag {
-    font-family: var(--schrift-serif);
+    font-family: var(--schrift-titel);
     font-size: 1.5rem;
-    font-weight: 380;
+    font-weight: var(--gewicht-titel);
     line-height: 1.15;
     letter-spacing: -0.012em;
   }
   .pille-heute__zeiten {
-    font-family: var(--schrift-serif);
+    font-family: var(--schrift-titel);
     font-size: 1.3125rem;
-    font-weight: 400;
+    font-weight: var(--gewicht-titel-leise);
     line-height: 1.3;
     color: var(--petrol-700);
     font-variant-numeric: lining-nums;
@@ -1042,6 +1042,8 @@ const ids = {
   .pille-heute__zeiten :global(.zeit) {
     position: relative;
     padding-left: 1.1em;
+    /* proportionale Ziffern: in Manrope ist die tabellarische „1“ sehr breit („1 1:30“) */
+    font-variant-numeric: lining-nums proportional-nums;
   }
   .pille-heute__zeiten :global(.zeit)::before {
     content: '·';

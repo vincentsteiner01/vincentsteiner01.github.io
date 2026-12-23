@@ -2,7 +2,7 @@
 /**
  * Pinnwand – Fotos als angepinnte Sofortbilder auf einer warmen Filzwand.
  *
- * Jedes Foto steht in einem hellen Rahmen mit Bildzeile darunter (kursive Serif),
+ * Jedes Foto steht in einem hellen Rahmen mit Bildzeile darunter (Figtree, leise),
  * leicht schräg (−3° … 3°, fest je Position – sieht zufällig aus, ist es aber nicht)
  * und mit einer Pinnnadel in Türkis oder Ziegel. Beim Überfahren oder Fokussieren richtet
  * sich ein Bild auf und hebt sich leicht an; bei „Bewegung reduzieren“ nur der Schatten.
@@ -323,9 +323,8 @@ const altText = (b: Bild) => (b.symbolbild && b.alt ? `Symbolbild: ${b.alt}` : b
     place-items: center;
     min-height: 3.4em;
     padding: 0.55em 0.15em 0.75em;
-    font-family: var(--schrift-serif);
-    font-style: italic;
-    font-weight: 380;
+    font-family: var(--schrift-sans);
+    font-weight: 500;
     font-size: 1rem;
     line-height: 1.22;
     text-align: center;
@@ -348,9 +347,8 @@ const altText = (b: Bild) => (b.symbolbild && b.alt ? `Symbolbild: ${b.alt}` : b
       var(--tuerkis-50);
   }
   .zettel__titel {
-    font-family: var(--schrift-serif);
-    font-optical-sizing: auto;
-    font-weight: 400;
+    font-family: var(--schrift-titel);
+    font-weight: var(--gewicht-titel);
     font-size: 1.3125rem;
     line-height: 1.18;
     letter-spacing: -0.008em;

@@ -28,7 +28,8 @@
 import '../styles/tokens.css';
 import '../styles/basis.css';
 import '../styles/bausteine.css';
-import frauncesUrl from '../assets/schriften/fraunces-weich-normal.woff2?url';
+import manropeUrl from '@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2?url';
+import markeUrl from '../assets/schriften/fraunces-marke.woff2?url';
 import figtreeUrl from '@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2?url';
 import { ENTWURF, PRUEFHINWEISE, BILDMARKEN, BROTKRUMEN, DACHZEILEN, praxis } from '../data/praxis';
 import GinkgoSprite from '../components/GinkgoSprite.astro';
@@ -87,7 +88,8 @@ const mitEinwilligung = praxis.karten.laden === 'einwilligung';
     <meta name="format-detection" content="telephone=no" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="preload" href={frauncesUrl} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={manropeUrl} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={markeUrl} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={figtreeUrl} as="font" type="font/woff2" crossorigin />
 
     <meta property="og:type" content="website" />

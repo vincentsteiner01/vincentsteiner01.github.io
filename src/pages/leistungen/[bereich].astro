@@ -700,9 +700,9 @@ const schema = [
     min-width: 0;
   }
   .wechsel__titel {
-    font-family: var(--schrift-serif);
+    font-family: var(--schrift-titel);
     font-size: var(--fs-h3);
-    font-weight: 400;
+    font-weight: var(--gewicht-titel);
     line-height: 1.18;
     letter-spacing: -0.012em;
     text-wrap: balance;
@@ -710,13 +710,12 @@ const schema = [
   }
   .wechsel__nr {
     margin-right: 0.45em;
-    font-style: italic;
     color: var(--akzent);
     font-variant-numeric: lining-nums;
   }
   .wechsel__claim {
-    font-family: var(--schrift-serif);
-    font-style: italic;
+    font-family: var(--schrift-sans);
+    font-weight: 500;
     font-size: 1.125rem;
     line-height: 1.4;
     color: var(--text-weich);

@@ -53,7 +53,7 @@ Darstellungsschalter in `praxis.ts` (alle `false`): `PRUEFHINWEISE` (Marken „n
 Vor dem Livegang: Angaben bestätigen lassen, die `pruefen`-Felder und `==OFFEN==`-Stellen auflösen und `ENTWURF = false` setzen. Dann gilt beim Build:
 
 - Stehen in Impressum oder Datenschutzerklärung noch `==OFFEN==`-Stellen, bricht der Build mit einer Meldung ab. Nur für einen Probe-Build des Live-Zustands: `OFFEN_ERLAUBT=1 npm run build` (dann nur Warnung – so nicht hochladen).
-- `/entwurf/` und `/proto/` werden nach dem Build automatisch aus `dist/` gelöscht. Aufräumen sollte man die Quellordner `src/pages/entwurf/` und `src/pages/proto/` und die dann ungenutzten Schrift-Pakete (alle `@fontsource…` außer Figtree; Fraunces nur behalten, wenn „Fraunces Weich“ neu erzeugt werden soll, siehe `src/components/LIESMICH.md`) trotzdem, sonst liegen deren Stile und Schriften unverlinkt in `dist/_astro/`.
+- `/entwurf/` und `/proto/` werden nach dem Build automatisch aus `dist/` gelöscht. Aufräumen sollte man die Quellordner `src/pages/entwurf/` und `src/pages/proto/` und die dann ungenutzten Schrift-Pakete (alle `@fontsource…` außer Figtree und Manrope; Fraunces nur behalten, wenn „Fraunces Weich“ oder die Wortmarken-Datei neu erzeugt werden soll, siehe `src/components/LIESMICH.md`) trotzdem, sonst liegen deren Stile und Schriften unverlinkt in `dist/_astro/`.
 
 ## Suche und KI-Antworten (SEO/GEO)
 

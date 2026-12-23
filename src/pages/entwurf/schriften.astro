@@ -1,7 +1,8 @@
 ---
 /**
  * Schriften im Vergleich (noindex, nur im Entwurf) – Rückmeldung der Praxis vom 13.12.2026:
- * „Schriften gern etwas moderner“. Zeigt die heutige Fraunces neben drei Richtungen, jeweils mit
+ * „Schriften gern etwas moderner“. Umgesetzt ist seit dem 23.12.2026 Richtung A (Manrope).
+ * Zeigt die bisherige Fraunces neben drei Richtungen, jeweils mit
  * Startseiten-Überschrift, Abschnittstitel, drei Leistungskacheln und der großen Telefonnummer.
  *
  * Fließtext bleibt in allen Richtungen Figtree; es ändern sich Überschriften und Betonungen.
@@ -9,10 +10,10 @@
  * Die Proben sind bewusst keine echten Überschriften (nur die Namen der Richtungen sind h2),
  * damit die Gliederung der Seite stimmt. Die Schriften lädt nur diese Seite.
  *
+ * Die bisherige Fraunces lädt nur diese Seite (Website: nur noch die Wortmarke, design/schrift-marke.py).
  * Gewichte und Abstände: Recherche vom 13.12.2026 (Breiten über alle 230 Überschriften der Website
- * gemessen: A +2–8 %, B +1–6 %, C −8 bis +2 % gegenüber heute). Nach der Entscheidung wandern die
- * Werte der gewählten Richtung in tokens.css und basis.css, die Bausteine mit eigenen Gewichten
- * (rund 30 Stellen) und kursiven Akzenten (rund 16 Stellen) werden angepasst.
+ * gemessen: A +2–8 %, B +1–6 %, C −8 bis +2 % gegenüber Fraunces). Die Werte von A stehen jetzt in
+ * tokens.css (--schrift-titel, --gewicht-*) und basis.css.
  */
 import Basis from '../../layouts/Basis.astro';
 import Abschnitt from '../../components/Abschnitt.astro';
@@ -44,8 +45,8 @@ interface Richtung {
 
 const richtungen: Richtung[] = [
   {
-    id: 'heute',
-    kurz: 'Heute',
+    id: 'bisher',
+    kurz: 'Bisher',
     name: 'Weiche Antiqua',
     schriften: 'Fraunces (Überschriften) · Figtree (Text)',
     charakter: 'Warm und freundlich, mit Anklängen an Buchschriften der 1970er-Jahre. Betonung kursiv in Petrol.',
@@ -56,7 +57,7 @@ const richtungen: Richtung[] = [
   {
     id: 'a',
     kurz: 'A',
-    name: 'Klar & geometrisch',
+    name: 'Klar & geometrisch (umgesetzt)',
     schriften: 'Manrope (Überschriften) · Figtree (Text)',
     charakter: 'Moderne, ruhige Grotesk mit großen Kleinbuchstaben. Betonung durch Farbe statt Kursive. Am nächsten an der Referenz-Website.',
     dafuer: ['Deutlich moderner, sehr gut lesbar', 'Keine Kursive – gut für die Barrierefreiheit', 'Leichteste Variante (rund 24 KB)'],
@@ -68,7 +69,7 @@ const richtungen: Richtung[] = [
     kurz: 'B',
     name: 'Zeitgemäß-editorial',
     schriften: 'Instrument Sans (Überschriften) · Instrument Serif kursiv (Betonung) · Figtree (Text)',
-    charakter: 'Klare Grotesk, dazu eine schmale Antiqua-Kursive für die Betonung. Modern, behält aber die kursive Handschrift von heute.',
+    charakter: 'Klare Grotesk, dazu eine schmale Antiqua-Kursive für die Betonung. Modern, behält aber die bisherige kursive Handschrift.',
     dafuer: ['Modern und trotzdem mit Charakter', 'Kursive Betonung bleibt wie gewohnt'],
     dagegen: ['Zwei neue Schriften statt einer', 'Kursive nur in großen Größen gut lesbar'],
     grund: 'sand',
@@ -78,9 +79,9 @@ const richtungen: Richtung[] = [
     kurz: 'C',
     name: 'Moderne Antiqua',
     schriften: 'Newsreader (Überschriften) · Figtree (Text)',
-    charakter: 'Klarere, schärfere Serifenschrift. Kleinster Schritt: Aufbau und kursive Betonung bleiben wie heute.',
+    charakter: 'Klarere, schärfere Serifenschrift. Kleinster Schritt: Aufbau und kursive Betonung bleiben wie bisher.',
     dafuer: ['Kaum Umbau nötig', 'Seriös, wie eine gute Zeitung'],
-    dagegen: ['Wirkt nur wenig moderner als heute', 'Kleine Schriftgrößen wirken kleiner, größere Dateien'],
+    dagegen: ['Wirkt nur wenig moderner als bisher', 'Kleine Schriftgrößen wirken kleiner, größere Dateien'],
     grund: 'hell',
   },
 ];
@@ -95,7 +96,7 @@ const richtungen: Richtung[] = [
     brotkrumen={[{ titel: 'Entwurf', href: '/entwurf/bausteine/' }, { titel: 'Schriften' }]}
     dachzeile="Zur Auswahl"
     titel="Schriften im Vergleich"
-    text="Heute und drei modernere Richtungen. Der Fließtext bleibt überall Figtree, es ändern sich Überschriften und Betonungen. Die Wortmarke „Fuhlsbüttel“ im Logo bleibt in jeder Richtung, wie sie ist."
+    text="Die bisherige Schrift und drei modernere Richtungen. Umgesetzt ist Richtung A. Der Fließtext bleibt überall Figtree, die Wortmarke „Fuhlsbüttel“ im Logo bleibt, wie sie ist."
   />
 
   <Abschnitt grund="hell" abstand="klein" titelId="s-ueberblick">
@@ -106,7 +107,7 @@ const richtungen: Richtung[] = [
           <li class={`ueberblick__karte probe probe--${r.id}`}>
             <a href={`#s-${r.id}`} class="ueberblick__link">
               <span class="ueberblick__kennung">
-                {r.kurz === 'Heute' ? 'Heute' : `Richtung ${r.kurz}`} · {r.name}
+                {r.kurz === 'Bisher' ? 'Bisher' : `Richtung ${r.kurz}`} · {r.name}
               </span>
               <span class="probe__display probe__display--klein">
                 {heroDavor}
@@ -126,7 +127,7 @@ const richtungen: Richtung[] = [
         <div class={`probe probe--${r.id} probe--auf-${r.grund}`}>
           <header class="probe__kopf">
             <h2 id={`s-${r.id}`} class="probe-name">
-              {r.kurz === 'Heute' ? 'Heute' : `Richtung ${r.kurz}`}: {r.name}
+              {r.kurz === 'Bisher' ? 'Bisher' : `Richtung ${r.kurz}`}: {r.name}
             </h2>
             <p class="probe__schriften">{r.schriften}</p>
             <p class="probe__charakter">{r.charakter}</p>
@@ -186,6 +187,20 @@ const richtungen: Richtung[] = [
 <style>
   /* ---------- Schriften nur für diese Seite (lokal, nur Latin) ---------- */
   @font-face {
+    font-family: 'Fraunces Weich';
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+    src: url('../../assets/schriften/fraunces-weich-normal.woff2') format('woff2');
+  }
+  @font-face {
+    font-family: 'Fraunces Weich';
+    font-style: italic;
+    font-weight: 100 900;
+    font-display: swap;
+    src: url('../../assets/schriften/fraunces-weich-italic.woff2') format('woff2');
+  }
+  @font-face {
     font-family: 'Manrope Variable';
     font-style: normal;
     font-weight: 200 800;
@@ -222,8 +237,8 @@ const richtungen: Richtung[] = [
   }
 
   /* ---------- Werte je Richtung ---------- */
-  .probe--heute {
-    --p-familie: var(--schrift-serif);
+  .probe--bisher {
+    --p-familie: 'Fraunces Weich', 'Iowan Old Style', Georgia, serif;
     --p-display: 360;
     --p-display-ls: -0.024em;
     --p-display-lh: 1.03;
@@ -461,7 +476,7 @@ const richtungen: Richtung[] = [
   }
   .probe__marke-zeile2 {
     margin-top: 0.1rem;
-    font-family: var(--schrift-serif);
+    font-family: var(--schrift-marke);
     font-size: 1.5625rem;
     font-weight: 420;
     letter-spacing: -0.012em;

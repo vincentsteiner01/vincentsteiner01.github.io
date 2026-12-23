@@ -11,7 +11,7 @@
  * die gerade in der Bildschirmmitte steht (IntersectionObserver), Antippen wählt sie ebenfalls.
  *
  *   variante  bild   Startseite: je Hälfte ein Foto unter einer Tönung (links Dunkelblau,
- *                    rechts tiefes Petrol), weiße Serif-Titel, kurzer Text, optional ein Link
+ *                    rechts tiefes Petrol), weiße Titel, kurzer Text, optional ein Link
  *                    (dann ist die ganze Hälfte klickbar). Ohne Foto: ruhige Farbfläche mit
  *                    feiner Blattzeichnung.
  *            farbe  Seite Praxis: Farbflächen (Dunkelblau | Petrol), 1–2 Absätze je Hälfte;
@@ -312,7 +312,7 @@ const blattLabel = `Ginkgoblatt, das Zeichen der Praxis: Die eine Blatthälfte s
     font-size: clamp(1.75rem, 0.9rem + 2.1vw, 3rem);
     line-height: 1.08;
     letter-spacing: -0.018em;
-    font-weight: 360;
+    font-weight: var(--gewicht-gross);
     color: #fff;
     text-wrap: balance;
   }
@@ -591,9 +591,8 @@ const blattLabel = `Ginkgoblatt, das Zeichen der Praxis: Die eine Blatthälfte s
   .split__satz {
     margin-top: calc(var(--ring) + 1.15rem);
     max-width: var(--mitte-b);
-    font-family: var(--schrift-serif);
-    font-style: italic;
-    font-weight: 380;
+    font-family: var(--schrift-sans);
+    font-weight: 500;
     font-size: clamp(1.0625rem, 0.95rem + 0.3vw, 1.25rem);
     line-height: 1.38;
     text-align: center;

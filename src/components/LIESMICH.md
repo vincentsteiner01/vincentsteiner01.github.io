@@ -1,6 +1,6 @@
 # Bausteine – Referenz
 
-Designsystem der Website „Internistische Hausarztpraxis Fuhlsbüttel“: Sand als Grund, Dunkelblau für Text und ruhige Flächen, Petrol/Türkis für Aktionen. Überschriften in Fraunces (weich), Text in Figtree. Alles Vanilla-CSS und Astro-Bausteine, keine externen Anfragen.
+Designsystem der Website „Internistische Hausarztpraxis Fuhlsbüttel“: Sand als Grund, Dunkelblau für Text und ruhige Flächen, Petrol/Türkis für Aktionen. Überschriften in Manrope, Text in Figtree, die Wortmarke „Fuhlsbüttel“ in Fraunces (weich). Alles Vanilla-CSS und Astro-Bausteine, keine externen Anfragen.
 
 **Live ansehen:** `/entwurf/bausteine/` (alle Bausteine, Formular, Tabellen, Prosa) · `/entwurf/logos/` (Signets)
 
@@ -22,7 +22,7 @@ src/inhalte/               Texte (nur lesen)
 
 - Jede Seite beginnt mit `<Basis titel beschreibung>` und einem `<SeitenKopf>`; danach folgen `<Abschnitt>`e. Die Seite endet in der Regel mit `<TerminBand />`.
 - Genau eine `h1` pro Seite (kommt aus `SeitenKopf`). Abschnitte tragen `h2`, darin `h3`. Schriftgrad und Ebene sind getrennt: `.titel-1` bis `.titel-4` setzen nur das Aussehen.
-- Kursive Betonung höchstens einmal pro Überschrift (Prop `betonung`). `h2` stehen ohne Schlusspunkt.
+- Betonung (aufrecht, in Petrol) höchstens einmal pro Überschrift (Prop `betonung`). Keine Kursive in der Titelschrift: Manrope hat keine, `font-synthesis-style: none` verhindert eine künstliche. `h2` stehen ohne Schlusspunkt.
 - Praxisdaten nie abtippen – immer aus `praxis.ts` lesen. Zeitspannen mit `spanne()` aus `lib/zeiten.ts` oder in `<span class="zeit">` setzen (bricht nie um).
 - Unbestätigtes nur über `<Pruefen text={…} />` zeigen. `offen`-Listen aus den Inhaltsmodulen nie ausgeben.
 - Texte aus `src/inhalte/` sind reiner Text mit geschützten Leerzeichen – einfach ausgeben: `{absaetze.map((a) => <p>{a}</p>)}`. Bausteine schützen ihre Texte selbst vor schlechten Umbrüchen (`fest()`, `titelText()` aus `lib/text.ts`); in eigenem Seiten-Markup diese Helfer selbst benutzen.
@@ -83,7 +83,7 @@ Form: `--r-s` 10 px · `--r-m` 18 px · `--r-l` 28 px · `--r-xl` 40 px · `--r-
 | `.dachzeile` (`--ohne-strich`) | kleine Zeile in Versalien über Überschriften (Petrol, mit Strich). Raster statt Flex: lange Wörter laufen nie über; unter 380 px kürzerer Strich und Trennung erlaubt |
 | `.etikett` | Beschriftung in Versalien (Sekundärfarbe), z. B. über Blöcken |
 | `.vorspann` | Einleitung, größer, Sekundärfarbe, max. 36em |
-| `.klein` · `.mini` · `.weich` · `.kursiv-serif` · `.mitte` | 17 px · 16 px · Sekundärfarbe · kursive Serif · zentriert |
+| `.klein` · `.mini` · `.weich` · `.zaehler` · `.mitte` | 17 px · 16 px · Sekundärfarbe · leise Zählzeile („12 Fragen“; bis 23.12.2026 `.kursiv-serif`) · zentriert |
 | `.zeit` · `.ziffern` · `.nicht-umbrechen` | Zeitspanne (nowrap, Tabellenziffern) · Tabellenziffern · nowrap |
 | `.link` · `.textlink` | Link im Text · eigenständiger Link mit Pfeil (`<Icon name="pfeil" />` dahinter) |
 | `.stapel` (`--eng`, `--weit`, `--gestreckt`) | Kinder untereinander mit gleichem Abstand |
@@ -118,7 +118,7 @@ Seitenabschnitt mit Grund, Breite und Rhythmus.
 Rhythmus: Gründe abwechseln (sand → hell → sand → sandtief …); höchstens eine Türkis-Fläche und eine dunkle Fläche pro Seite.
 
 ### AbschnittsKopf
-`dachzeile?` — `titel` — `betonung?` (Wortgruppe aus dem Titel, kursiv in Petrol) — `text?` — `ebene` h1 · h2 · h3 (Standard h2) — `grad?` display · 1 · 2 · 3 — `anordnung` gestapelt · geteilt · mitte — **`ausrichtung?` unten · oben** (nur geteilt; Standard unten = Text auf Höhe der letzten Titelzeile, oben = kein Loch über dem Text bei langer Einleitung oder Ein-Wort-Titel) — `id?` — `class?` — Slot: Zusätzliches unter dem Text — **Slot `rechts`**: freier Inhalt rechts (z. B. Sprungmarken); Text und Standard-Slot stehen dann links unter dem Titel.
+`dachzeile?` — `titel` — `betonung?` (Wortgruppe aus dem Titel, aufrecht in Petrol) — `text?` — `ebene` h1 · h2 · h3 (Standard h2) — `grad?` display · 1 · 2 · 3 — `anordnung` gestapelt · geteilt · mitte — **`ausrichtung?` unten · oben** (nur geteilt; Standard unten = Text auf Höhe der letzten Titelzeile, oben = kein Loch über dem Text bei langer Einleitung oder Ein-Wort-Titel) — `id?` — `class?` — Slot: Zusätzliches unter dem Text — **Slot `rechts`**: freier Inhalt rechts (z. B. Sprungmarken); Text und Standard-Slot stehen dann links unter dem Titel.
 ```astro
 <AbschnittsKopf dachzeile="Ablauf" titel="So läuft der Check-up ab" betonung="Check-up" text="…" id="ablauf-titel" />
 <AbschnittsKopf dachzeile="Team" titel="Wer Sie bei uns erwartet" text="…" anordnung="geteilt" ausrichtung="oben" />
@@ -130,7 +130,7 @@ Titel laufen durch `titelText()` (weiche Trennstellen an Wortfugen), Dachzeile u
 Der Kopf bringt unten Abstand mit. Soll er entfallen: `class="x"` und in der Seite `:global(.x) { margin-bottom: 0 }`.
 
 ### SeitenKopf
-Kopf jeder Unterseite. `brotkrumen?` `{ titel, href? }[]` (ohne „Startseite“, letzter Eintrag = aktuelle Seite) — `dachzeile?` — `titel` — `betonung?` — **`untertitel?`** (kursive Serif-Zeile direkt unter der H1, z. B. der Claim eines Leistungsbereichs) — `text?` — `deko?` (Ginkgo-Zeichnung, Standard an) — `grund?` sand · sandtief · tuerkis · hell — Slot: Knöpfe, Chips oder `<Sprungmarken>` — **Slot `motiv`**: eigenes Bild statt der Zeichnung (ab 900 px rechts neben dem Text, darunter klein über der Brotkrumen-Zeile) — **`hintergrund?`** (`Bild`, seit 25.11.2026): Foto ganzflächig und sehr zart hinter dem ganzen Kopf (Deckkraft über `--hintergrund-deckkraft`, Standard 0.16, zur Textseite auf etwa ein Drittel auslaufend, multipliziert, alt="") mit `hintergrundFokus?` (object-position) – auf den sechs Leistungsseiten — **`foto?`** (`Bild`): gerundetes Foto rechts neben dem Text (ab 960 px eigene Spalte), darunter nach dem Text in voller Breite – auf `/selbstzahler/`. Je Seite nur eine Bildart; `foto` hat Vorrang vor `motiv`. Die Brotkrumen rendert der Kopf nur bei `BROTKRUMEN = true`.
+Kopf jeder Unterseite. `brotkrumen?` `{ titel, href? }[]` (ohne „Startseite“, letzter Eintrag = aktuelle Seite) — `dachzeile?` — `titel` — `betonung?` — **`untertitel?`** (leisere Zeile in der Titelschrift direkt unter der H1, z. B. der Claim eines Leistungsbereichs) — `text?` — `deko?` (Ginkgo-Zeichnung, Standard an) — `grund?` sand · sandtief · tuerkis · hell — Slot: Knöpfe, Chips oder `<Sprungmarken>` — **Slot `motiv`**: eigenes Bild statt der Zeichnung (ab 900 px rechts neben dem Text, darunter klein über der Brotkrumen-Zeile) — **`hintergrund?`** (`Bild`, seit 25.11.2026): Foto ganzflächig und sehr zart hinter dem ganzen Kopf (Deckkraft über `--hintergrund-deckkraft`, Standard 0.16, zur Textseite auf etwa ein Drittel auslaufend, multipliziert, alt="") mit `hintergrundFokus?` (object-position) – auf den sechs Leistungsseiten — **`foto?`** (`Bild`): gerundetes Foto rechts neben dem Text (ab 960 px eigene Spalte), darunter nach dem Text in voller Breite – auf `/selbstzahler/`. Je Seite nur eine Bildart; `foto` hat Vorrang vor `motiv`. Die Brotkrumen rendert der Kopf nur bei `BROTKRUMEN = true`.
 - Die Zeichnung steht nur ab 900 px im Freiraum rechts (der Text lässt ihr dann Platz, zwischen 900 und ca. 1200 px etwas schmaler); darunter entfällt sie – sie liegt nie hinter Text.
 - Brotkrumen: Der Trenner „›“ steht am Ende der Krume – bricht die Zeile um, bleibt er am Zeilenende.
 - Titel und Untertitel laufen durch `titelText()`, Dachzeile und Text durch `fest()`.
@@ -325,7 +325,7 @@ Dunkelblaues Bord: Heute · Woche · Kontakt, darunter das Notfallband. `adressZ
 `angedockt?` — `titel?` — `text?` (Standard: `notfall.band.text` aus `src/inhalte/notfall.ts` – alle Leitsymptome für die 112, im Entwurf mit Prüf-Marke). Eigenständig z. B. über Formularen: `<Notfallband />`. Unter 720 px folgt die Beschriftung direkt auf die Nummer (keine Lücke nach „112“).
 
 ### KontaktBlock
-Faktenliste aus `praxis.ts`. `fax?` — `rezepte?` — `sprechzeiten?` — **`grosseNummer?`** (Telefonnummer groß in Fraunces wie auf der Praxis-Tafel). Slot: weitere Zeilen `<div><dt>…</dt><dd>…</dd></div>`.
+Faktenliste aus `praxis.ts`. `fax?` — `rezepte?` — `sprechzeiten?` — **`grosseNummer?`** (Telefonnummer groß in der Titelschrift wie auf der Praxis-Tafel). Slot: weitere Zeilen `<div><dt>…</dt><dd>…</dd></div>`.
 In schmalen Spalten (unter 33rem) stehen Bezeichnung und Wert von selbst untereinander – die E-Mail-Adressen bleiben einzeilig (Container-Abfrage auf der `dl`, keine Seitenregel nötig).
 
 ### Lageplan (Stand 25.11.2026)
@@ -642,7 +642,18 @@ Rechtstexte, 404, Danke und Fehler haben kein JSON-LD. Bewusst noch nicht: Bewer
 
 ## Schriften
 
-`Fraunces Weich` liegt als reduzierte Variable-Datei in `src/assets/schriften/` (SIL Open Font License, `OFL.txt` daneben) (Achsen Gewicht und optische Größe; SOFT 100 und WONK 0 fest eingestellt; 60 KB + 76 KB kursiv statt 271 KB). Neu erzeugen: `python3 design/schrift-reduzieren.py node_modules/@fontsource-variable/fraunces/files src/assets/schriften` (braucht fontTools). Figtree kommt direkt aus `@fontsource-variable/figtree` (latin, 20 KB). Vorgeladen werden Fraunces normal und Figtree normal.
+Schriftwahl vom 23.12.2026 (Rückmeldung der Praxis „Schriften gern etwas moderner“, Vergleich unter `/entwurf/schriften/`): **Manrope** für Überschriften, Titel und große Nummern, **Figtree** für den Text, **Fraunces Weich** nur noch in der Wortmarke.
+
+| Token | Wert | Wofür |
+|---|---|---|
+| `--schrift-titel` | Manrope Variable (`@fontsource-variable/manrope`, latin, 24 KB, Gewicht 200–800, keine Kursive) | h1–h4, `.titel-*`, Titel und Nummern in Bausteinen |
+| `--schrift-sans` | Figtree Variable (`@fontsource-variable/figtree`, latin, 20 KB, mit Kursive) | Fließtext, Knöpfe, Claims, Legenden |
+| `--schrift-marke` | Fraunces Marke (`src/assets/schriften/fraunces-marke.woff2`, 6 KB) | nur „Fuhlsbüttel“ in Kopfzeile, Fußzeile und Vorschaubild |
+| `--gewicht-display` · `--gewicht-gross` · `--gewicht-titel` · `--gewicht-titel-leise` | 640 · 620 · 600 · 500 | Startseiten-H1 · H1, H2, große Nummern · H3, H4, Karten- und Kacheltitel · Untertitel, Zeiten |
+
+Betonungen stehen aufrecht in Petrol (auf Dunkel Türkis), nicht kursiv. Kleine Zusatzzeilen, die früher kursiv in Fraunces standen (Claims, Legenden, Bildunterschriften), stehen jetzt in Figtree 500 in der Sekundärfarbe; Nummern („01“, Registerbuchstaben) in Manrope 600 in Petrol. Die aktuelle Seite im Handymenü ist unterstrichen statt kursiv.
+
+`Fraunces Weich` (SIL Open Font License, `OFL.txt` daneben) ist Fraunces Variable mit fest eingestellten Achsen SOFT 100 und WONK 0, erzeugt mit `python3 design/schrift-reduzieren.py node_modules/@fontsource-variable/fraunces/files src/assets/schriften` (braucht fontTools). Daraus schneidet `python3 design/schrift-marke.py` die Wortmarken-Datei mit den Zeichen von „Fuhlsbüttel“ (bei neuem Praxisnamen mit dem neuen Text neu erzeugen). Die vollen Fraunces-Dateien lädt nur noch die Vergleichsseite. Vorgeladen werden Manrope, die Wortmarke und Figtree normal.
 
 ## Änderungen (Fertigstellung)
 

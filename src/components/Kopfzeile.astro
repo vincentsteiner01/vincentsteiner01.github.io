@@ -174,7 +174,7 @@ const telefon = geschuetzt(praxis.telefon.anzeige);
   }
   .marke__zeile2 {
     margin-top: 0.1rem;
-    font-family: var(--schrift-serif);
+    font-family: var(--schrift-marke);
     font-size: 1.5625rem;
     font-weight: 420;
     letter-spacing: -0.012em;
@@ -316,9 +316,9 @@ const telefon = geschuetzt(praxis.telefon.anzeige);
     gap: 1rem;
     min-height: 3.75rem;
     border-bottom: 1px solid var(--linie);
-    font-family: var(--schrift-serif);
+    font-family: var(--schrift-titel);
     font-size: 1.6875rem;
-    font-weight: 380;
+    font-weight: var(--gewicht-titel);
     letter-spacing: -0.012em;
     line-height: 1.15;
     text-decoration: none;
@@ -328,7 +328,9 @@ const telefon = geschuetzt(praxis.telefon.anzeige);
   }
   .menue__liste a[aria-current='page'] {
     color: var(--petrol-700);
-    font-style: italic;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.22em;
   }
   .menue__aktionen {
     display: grid;

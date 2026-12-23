@@ -157,22 +157,22 @@ const mitEinstellungen = praxis.karten.laden === 'einwilligung';
   }
   .fusszeile__zeile2 {
     margin-top: 0.12rem;
-    font-family: var(--schrift-serif);
+    font-family: var(--schrift-marke);
     font-size: 1.6875rem;
     font-weight: 400;
     letter-spacing: -0.012em;
   }
   .fusszeile__leitsatz {
     max-width: 21em;
-    font-family: var(--schrift-serif);
+    font-family: var(--schrift-titel);
     font-size: clamp(1.4375rem, 1.1rem + 1.2vw, 2.125rem);
-    font-weight: 340;
+    font-weight: var(--gewicht-titel-leise);
     line-height: 1.2;
     letter-spacing: -0.012em;
     text-wrap: balance;
   }
   .fusszeile__leitsatz em {
-    font-style: italic;
+    font-style: normal;
     color: var(--tuerkis-300);
   }
   .fusszeile__raster {
